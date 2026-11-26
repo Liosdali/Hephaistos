@@ -19,7 +19,7 @@ Kurallar:
 ## Faz 1 — Dönüşüm (çekirdek)
 - [x] 1.1 (2026-11-27) `core/transform.py`: taşı/döndür/ölçek, plakaya indir, ortala, yüzeye yatır, ayna + testler
 - [x] 1.2 (2026-11-27) Komut deseni + geri al/yinele (`core/commands.py`)
-- [ ] 1.3 [TASARIM] Taşı/Döndür/Ölçekle yüzen panelleri + gizmo
+- [~] 1.3 [TASARIM] onay bekliyor (https://claude.ai/artifact/Cqtwjr3fmRz1iP3jr64CbM — A yayında; B/C yerelde, yayın izni bekleniyor) Taşı/Döndür/Ölçekle yüzen panelleri + gizmo
 - [ ] 1.4 Panellerin uygulanması (onaydan sonra)
 
 ## Faz 2 — Dilimleme → .goo

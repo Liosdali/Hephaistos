@@ -41,3 +41,6 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   `core/commands.py`: SetMatrices / AddObjects / RemoveObjects + UndoStack (limit 200, değişim geri çağrısı).
   Uygulama: Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, başlıktaki geri/yinele düğmeleri, içe aktarma ve "Plakaya"
   geri alınabilir. Test: 56 geçti.
+- **1.3 [TASARIM] taslak** — Dönüşüm panelleri için A (ayrı Tango tarzı paneller), B (sekmeli tek panel),
+  C (gizmo + model yanında mini araç çubuğu) hazırlandı. A yayınlandı; B'nin yayını otomatik izin
+  denetleyicisince engellendi (C de yerelde). Kullanıcı izni/onayı bekleniyor; 1.4 onaya kadar beklemede.
