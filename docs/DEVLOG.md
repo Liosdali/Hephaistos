@@ -132,3 +132,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   ankraj + çubuk, en fazla 3 tur. Gerçek parçalar (ada ≥0.05 mm² / atlanan): dva-head 13→**0** / 10→**0**,
   cockpit 0/0, dva-legs 0/2, dva-body 1/1. Bedel: çubuk sayısı Tango'nun 1.25–1.6×'i, süre 2.6–9 s →
   Faz 11.3 eklendi. Test: 126 geçti.
+- **6.2 Ağaç destek** — `supports/tree.py`: plakaya inen çubukların uç-altı noktalarından yukarıdan aşağı
+  açgözlü birleştirme (en yakın komşu ≤10 mm, dal açısı ≤35°, ağırlıklı orta nokta, dal ve altındaki dikey
+  yolun model çarpışma kontrolü), gövde yarıçapı ağırlıkla büyür, eklem küreleri. `SupportSettings.style =
+  "tree"`, CLI `--tree`. dva-head: ayak sayısı 151 → 26, ada (≥0.05 mm²) 0→1. Görsel kontrolde gövdeler
+  kalın/köşeli çıktı → büyüme üssü 0.5→0.35, maks yarıçap 1.8→1.2 mm; görünüm iyileştirmesi Faz 11.4'e.
+  Not: birleştirilmiş mesh hacmi üst üste binen dalları iki kez sayar (dilimlenmiş hacim doğru).
+  Test: tüm paket geçti.

@@ -39,6 +39,7 @@ class SupportSettings:
     anchors: AnchorSettings = field(default_factory=AnchorSettings)
     bars: BarSettings = field(default_factory=BarSettings)
     base: BaseSettings = field(default_factory=BaseSettings)
+    style: str = "bar"               # bar | tree
     verify_rounds: int = 3           # kalan adaları yeniden destekleme turu
     verify_min_area: float = 0.05    # bundan küçük adalar (mm²) baskıda tolere edilir (Tango plakalarında ≤0.46)
 
@@ -94,9 +95,11 @@ class SupportResult:
     structure: SupportStructure
     base: trimesh.Trimesh | None
     outline: object = None
+    tree: object = None
 
     def mesh(self) -> trimesh.Trimesh | None:
-        parts = [m for m in (self.structure.mesh(), self.base) if m is not None]
+        sup = [self.structure.mesh()] if self.tree is None else [self.tree.mesh(), self.structure.mesh()]
+        parts = [m for m in (*sup, self.base) if m is not None]
         return trimesh.util.concatenate(parts) if parts else None
 
 
@@ -133,6 +136,13 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None) -> tup
         anchors = Anchors(np.vstack([anchors.points, P]), np.vstack([anchors.normals, N]),
                           np.concatenate([anchors.kinds, extra.kinds]))
         rounds += 1
-    feet = np.array([b.end[:2] for b in st.bars if not b.on_model]).reshape(-1, 2)
+    tree = None
+    if s.style == "tree":
+        from .tree import build_tree
+        tree, st = build_tree(m, st)
+        feet = [f[0][:2] for f in tree.feet] + [b.end[:2] for b in st.bars if not b.on_model]
+    else:
+        feet = [b.end[:2] for b in st.bars if not b.on_model]
+    feet = np.array(feet).reshape(-1, 2)
     outline = base_outline(feet, s.base)
-    return m, SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline)
+    return m, SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline, tree)

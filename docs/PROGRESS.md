@@ -54,7 +54,7 @@ Kurallar:
 
 ## Faz 6 — Destek v2
 - [x] 6.1 (2026-11-27) Akıllı destek (küme, kısa destek filtresi, dik uç, top temas, alçak nokta güçlendirme)
-- [ ] 6.2 Ağaç destek
+- [x] 6.2 (2026-11-27) Ağaç destek
 - [ ] 6.3 Desteksiz bölge işaretleme, ankraj düzenleme
 
 ## Faz 7 — Boşaltma
@@ -81,4 +81,5 @@ Kurallar:
 - [x] 11.1 (2026-11-27, 6.1 içinde) Destek doğrulama turu: destekli modelde kalan adaları (dva-head: 34→11) yeniden ankrajla ve kurulamayan ankrajları (7) yandan/ağaç destekle çöz — döngü ada=0 olana dek
 - [ ] 11.2 Yönlendirmede "görünür yüz" koruması: kullanıcı işaretlediği yüzeye destek düşürmeyen yönleri tercih et
 - [ ] 11.3 Destek yoğunluğu: doğrulama sonrası çubuk sayısı Tango'nun 1.25–1.6×'i → küçük adalar için kümelenmiş/paylaşılan destek, ankraj aralığını uyarlamalı yap
+- [ ] 11.4 Ağaç destek görünümü: köşeli kalın sütunlar yerine organik konik dallar, gövdede daha çok kesit; hacim ölçümünü pikselden yap
 - [ ] 11.0 Onarım hızı: 200k köşeli parçada 11–13 s (check()/split tekrarları, MeshFix tüm gövdede) — hedef < 3 s

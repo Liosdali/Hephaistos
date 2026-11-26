@@ -50,7 +50,7 @@ def cmd_slice(a) -> int:
         print("onarım: " + "; ".join(rep.steps), file=sys.stderr)
     if a.supports:
         from .core.supports.base import SupportSettings, auto_support
-        ss = SupportSettings(z_lift=a.z_lift)
+        ss = SupportSettings(z_lift=a.z_lift, style="tree" if a.tree else "bar")
         ss.anchors.spacing = a.anchor_spacing
         mesh, res = auto_support(mesh, ss)
         sup = res.mesh()
@@ -106,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--repair", action="store_true", help="dilimlemeden önce otomatik onar")
     s.add_argument("--supports", action="store_true", help="otomatik destek + taban ekle (Z kaldırma ile)")
     s.add_argument("--z-lift", type=float, default=5.0, help="destekli modelde Z kaldırma (mm)")
+    s.add_argument("--tree", action="store_true", help="ağaç destek kullan")
     s.add_argument("--anchor-spacing", type=float, default=2.0, help="ankraj mesafesi (mm)")
     s.set_defaults(fn=cmd_slice)
     i = sub.add_parser("info", help=".goo dosyası özeti")
