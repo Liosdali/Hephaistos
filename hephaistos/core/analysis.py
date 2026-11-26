@@ -84,3 +84,69 @@ def check(mesh: trimesh.Trimesh) -> Health:
         non_manifold_edges=nonmanifold, degenerate_faces=degenerate, duplicate_faces=dup,
         volume=abs(vol), area=float(m.area),
     )
+
+
+# ---------------------------------------------------------------- overhang ve adalar
+
+def overhang_severity(mesh: trimesh.Trimesh, critical_angle: float = 45.0) -> np.ndarray:
+    """Üçgen başına overhang şiddeti 0..1 (0: destek gerekmez, 1: tam yatay aşağı bakan).
+
+    Kritik açı Tango ile aynı anlamda: yataydan ölçülen eğim bu açının altında kalan aşağı bakan
+    yüzeyler desteklenmelidir → n·(−z) > cos(kritik açı).
+    """
+    down = -mesh.face_normals[:, 2]
+    c = np.cos(np.radians(critical_angle))
+    return np.clip((down - c) / (1.0 - c), 0.0, 1.0)
+
+
+def overhang_mask(mesh: trimesh.Trimesh, critical_angle: float = 45.0, ignore_below: float = 0.05) -> np.ndarray:
+    """Destek isteyen üçgenler. Plakaya (z≈0) oturan alt yüzler hariç; havadaki model tamamen sayılır."""
+    sev = overhang_severity(mesh, critical_angle) > 0
+    zmax = mesh.triangles[:, :, 2].max(axis=1)
+    return sev & (zmax > ignore_below)
+
+
+@dataclass
+class Island:
+    layer: int
+    z: float
+    x: float
+    y: float
+    area_mm2: float
+
+
+def find_islands(mesh: trimesh.Trimesh, layer_height: float = 0.05, cell_mm: float = 0.1,
+                 min_area_mm2: float = 0.01) -> list[Island]:
+    """Katman bazlı ada tespiti: bir katmandaki bağlı bölge, alttaki katmanla hiç örtüşmüyorsa adadır.
+
+    Hız için kaba ızgarada (cell_mm) rasterize edilir. İlk katman (plakaya oturan) ada sayılmaz.
+    """
+    import cv2
+
+    from .slicing.slicer import rasterize, slice_mesh
+
+    lo, hi = mesh.bounds
+    m = mesh.copy()
+    m.apply_translation((-lo[0] + cell_mm, -lo[1] + cell_mm, 0))
+    w = int(np.ceil((hi[0] - lo[0]) / cell_mm)) + 3
+    h = int(np.ceil((hi[1] - lo[1]) / cell_mm)) + 3
+    sr = slice_mesh(m, layer_height, top=hi[2])
+    prev = None
+    out: list[Island] = []
+    buf = np.zeros((h, w), np.uint8)
+    for i in range(sr.n_layers):
+        cur = rasterize(sr.layer_segments(i), (w, h), (cell_mm, cell_mm), out=buf).copy()
+        if prev is not None and cur.any():
+            n, labels, stats, cents = cv2.connectedComponentsWithStats((cur > 0).astype(np.uint8), connectivity=8)
+            touching = np.unique(labels[(prev > 0) & (cur > 0)])
+            for lab in range(1, n):
+                if lab in touching:
+                    continue
+                area = stats[lab, cv2.CC_STAT_AREA] * cell_mm * cell_mm
+                if area < min_area_mm2:
+                    continue
+                cx, cy = cents[lab]
+                out.append(Island(i, float(sr.z[i]),
+                                  float(cx * cell_mm + lo[0] - cell_mm), float(cy * cell_mm + lo[1] - cell_mm), float(area)))
+        prev = cur
+    return out

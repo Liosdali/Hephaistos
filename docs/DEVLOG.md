@@ -74,3 +74,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Gerçek veri (D.va parçaları): sorun manifold olmayan kenarlardı (4–31 adet); onarım sonrası hepsi
   temiz, hacim değişimi ≤ %0.5. Performans notu: büyük parçalarda 11–13 s → Faz 11.0'a eklendi.
   Test: 8 geçti (bozuk fixture'lar: delik, ters/tutarsız yönler, çorba+dejenere, boşaltma iç kabuğu, birleştirme).
+- **3.3 Overhang + ada tespiti** — `analysis.overhang_severity/overhang_mask` (Tango "kritik açı" anlamında;
+  plakaya oturan yüzler hariç), `analysis.find_islands` (kaba ızgarada katman rasterizasyonu + bağlı
+  bileşenler; alttaki katmanla örtüşmeyen bölge = ada; konum/z/alan döner). dva-head desteksiz: 34 ada
+  0.5 s'de. **Gözlem:** Tango'nun desteklediği D.va plaka 2'de de 20–24 küçük ada (≤0.46 mm², z 5–12 mm)
+  kalıyor → Tango küçük adaları tolere ediyor olabilir; 4.1/4.4'te eşik kalibrasyonunda kullanılacak.
+  Test: 5 geçti.
