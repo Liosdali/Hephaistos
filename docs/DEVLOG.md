@@ -24,3 +24,6 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
 - **0.5 Profiller** — `profiles/saturn3ultra.json`, `profiles/resins/normal.json`, `core/profiles.py`.
   Değerler referans .goo başlığıyla test ediliyor (çözünürlük, hacim, piksel boyutu, Y ayna, iki aşamalı
   kaldırma/geri dönüş, geçiş katmanları). Test: 2 geçti.
+- **0.6 Model G/Ç + sahne** — `core/mesh_io.py` (STL ikili/ASCII, OBJ, 3MF çok nesneli, PLY; birim/ölçek
+  uyarıları), `core/scene.py` (SceneObject: orijinal mesh + 4×4 matris, plaka, görünürlük, destek mesh'i;
+  Scene: yazıcı hacmi, plakaya ortalayarak ekleme, sığma kontrolü, plaka mesh'i). Test: 40 geçti.
