@@ -1,0 +1,80 @@
+# Hephaistos — İlerleme Listesi (döngü bunu takip eder)
+
+Kurallar:
+- Her turda **ilk açık `[ ]` madde** alınır. `[TASARIM]` etiketli maddede önce alternatifli taslak
+  yayınlanır, madde `[~] onay bekliyor` yapılır ve bir sonraki tasarım dışı maddeye geçilir.
+- Bir madde bitince: testler geçer → `[x]` + tarih → `DEVLOG.md`'ye kayıt → yerel git commit.
+- Tıkanan madde `[!]` + nedeni ile işaretlenir, sonraki maddeye geçilir.
+- Plan bitince: iyileştirme araştırması → yeni maddeler "Faz 11 — İyileştirmeler" altına eklenir.
+
+## Faz 0 — Temel
+- [ ] 0.1 Python 3.12 `.venv`, `pyproject.toml`, paket iskeleti (`hephaistos/core`, `hephaistos/app`, `tests/`), bağımlılıklar
+- [ ] 0.2 `core/formats/goo.py` okuyucu: başlık, önizlemeler, katman tanımları, RLE katman çözme → numpy bitmap
+- [ ] 0.3 GOO yazıcı + 18 referans dosyada round-trip testi (bayt bayt eşit)
+- [ ] 0.4 `core/formats/vxp.py`: Document.xml ayarları + `.bms` mesh/destek çözme → trimesh
+- [ ] 0.5 Profiller: `profiles/saturn3ultra.json` + `resins/normal.json` (referans .goo'dan)
+- [ ] 0.6 `core/mesh_io.py` (STL/OBJ/3MF yükle-kaydet, birim uyarısı) + `core/scene.py` (model + matris + plaka)
+- [ ] 0.7 Uygulama iskeleti: PySide6 ana pencere (onaylı A düzeni, docs/03-tasarim.md) + PyVista görünüm + plaka/yapı hacmi
+
+## Faz 1 — Dönüşüm (çekirdek)
+- [ ] 1.1 `core/transform.py`: taşı/döndür/ölçek, plakaya indir, ortala, yüzeye yatır, ayna + testler
+- [ ] 1.2 Komut deseni + geri al/yinele (`core/commands.py`)
+- [ ] 1.3 [TASARIM] Taşı/Döndür/Ölçekle yüzen panelleri + gizmo
+- [ ] 1.4 Panellerin uygulanması (onaydan sonra)
+
+## Faz 2 — Dilimleme → .goo
+- [ ] 2.1 `slicing/slicer.py`: mesh → katman poligonları (section_multiplane)
+- [ ] 2.2 `slicing/rasterizer.py`: 11520×5120, 19×24 µm, Y ayna, even-odd dolgu, (ops.) AA
+- [ ] 2.3 GOO dışa aktarma: başlık + iki aşamalı hareket + geçiş katmanları + önizleme resimleri
+- [ ] 2.4 Doğrulama: D.va.vxp → kendi .goo'muz ↔ Meka-D.va_*.goo katman karşılaştırması (piksel farkı raporu)
+- [ ] 2.5 Süre / hacim / ağırlık tahmini (Tango değerleriyle karşılaştır)
+- [ ] 2.6 CLI: `hephaistos slice model.stl -o out.goo`
+- [ ] 2.7 [TASARIM] DİLİMLEME sekmesi (katman önizleme + parametreler)
+- [ ] 2.8 DİLİMLEME sekmesinin uygulanması
+
+## Faz 3 — Analiz & Onarım
+- [ ] 3.1 Sağlık raporu (manifold, delik, ters normal, dejenere, kabuklar)
+- [ ] 3.2 Otomatik onarım hattı + bozuk fixture testleri
+- [ ] 3.3 Overhang haritası, ada tespiti (katman bazlı)
+- [ ] 3.4 Mesh azaltma, küçük kabuk filtresi
+- [ ] 3.5 [TASARIM] Otomatik Onar paneli / sağlık raporu
+- [ ] 3.6 Onar panelinin uygulanması
+
+## Faz 4 — Destek v1
+- [ ] 4.1 Ankraj noktası üretimi (overhang + yerel min + ada), Poisson-disk
+- [ ] 4.2 Çubuk destek geometrisi (uç, gövde, top bağlantı), çarpışma ray-cast
+- [ ] 4.3 Taban plakası (standart + izdüşüm alanı), tabanda delik, Z kaldırma
+- [ ] 4.4 `.vxp` desteklerinden referans istatistikleri (yoğunluk/çap/açı) → varsayılan profiller
+- [ ] 4.5 [TASARIM] Destek Modülü paneli + düzenleme modu
+- [ ] 4.6 Destek Modülünün uygulanması → **MVP: model → desteklenmiş .goo**
+
+## Faz 5 — Otomatik yönlendirme & yerleşim
+- [ ] 5.1 Aday üretimi + puanlama (overhang, destek hacmi, kesit/peel, yükseklik)
+- [ ] 5.2 Diz (destekleri hesaba katarak), çoğalt, çoklu plaka
+
+## Faz 6 — Destek v2
+- [ ] 6.1 Akıllı destek (küme, kısa destek filtresi, dik uç, top temas, alçak nokta güçlendirme)
+- [ ] 6.2 Ağaç destek
+- [ ] 6.3 Desteksiz bölge işaretleme, ankraj düzenleme
+
+## Faz 7 — Boşaltma
+- [ ] 7.1 SDF boşaltma, kendini destekleyen boşaltma
+- [ ] 7.2 Delik (yuvarlak/yarık/petek), suction cup + reçine tuzağı tespiti
+- [ ] 7.3 Dolgu (bal peteği, FCC)
+- [ ] 7.4 [TASARIM] Boşalt / Delik / Petek panelleri
+- [ ] 7.5 Panellerin uygulanması
+
+## Faz 8 — Model düzenleme
+- [ ] 8.1 Boolean (manifold3d), shrink wrap
+- [ ] 8.2 Etiket (yüzeye yazı)
+
+## Faz 9 — Akış & ek formatlar
+- [ ] 9.1 Proje dosyası (.hep), otomatik kurtarma
+- [ ] 9.2 STL/3MF/ZIP-PNG dışa aktarma, UVtools ile diğer formatlar
+- [ ] 9.3 [TASARIM] Plaka Tanımları (yazıcı + reçine profili) penceresi
+- [ ] 9.4 Plaka Tanımlarının uygulanması
+
+## Faz 10 — Paketleme
+- [ ] 10.1 Windows .exe (PyInstaller), başlatma kısayolu
+
+## Faz 11 — İyileştirmeler (plan bitince araştırmayla doldurulur)
