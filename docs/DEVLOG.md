@@ -6,3 +6,11 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
 - **Hazırlık** — Araştırma (`01`), plan (`02`), onaylı tasarım (`03`), ilerleme listesi (`PROGRESS.md`) oluşturuldu.
   Git deposu başlatıldı; `3D print/` (5.5 GB referans veri) `.gitignore`'da. Kullanıcı döngüyle otomatik
   geliştirmeyi onayladı; tasarım maddelerinde taslak yayınlanıp onay beklenirken diğer işlere devam edilecek.
+- **0.1 İskelet** — `pyproject.toml` (Python 3.12, editable kurulum), `hephaistos/{core,app,profiles}`, `tests/`.
+  `.venv`: numpy 2.5, trimesh 5.2, numba 0.68, PySide6 6.12, pyvista 0.49, manifold3d, pymeshfix, opencv.
+- **0.2–0.3 GOO okuyucu/yazıcı** — `core/formats/goo.py`. Başlık/önizleme/katman tanımı alanları,
+  numba RLE çözücü/kodlayıcı, RGB565 önizleme dönüşümü (bit tekrarı ile kayıpsız).
+  Sonuç: **18/18 referans .goo dosyası oku→yaz bayt bayt aynı**; kendi kodlayıcımız Tango katmanlarıyla
+  **birebir aynı RLE baytlarını** üretiyor (tür seçimi, uzunluk kodlaması, checksum aynı).
+  Test: 25 geçti (4.5 s). Not: gri (01) ve fark (10) RLE parçaları referanslarda yok (AA kapalı) —
+  belirtime göre yazıldı, yalnızca kendi tur testimizle doğrulandı; AA eklenirken yeniden doğrulanacak.

@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hephaistos"
+version = "0.1.0"
+description = "Saturn 3 Ultra için reçine baskı hazırlama ve dilimleme uygulaması"
+requires-python = ">=3.12"
+dependencies = [
+  "numpy", "scipy", "trimesh", "manifold3d", "pymeshfix", "opencv-python-headless",
+  "numba", "scikit-image", "shapely", "rtree", "networkx", "lxml",
+  "PySide6", "pyvista", "pyvistaqt",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+hephaistos = "hephaistos.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["hephaistos*"]
+
+[tool.setuptools.package-data]
+hephaistos = ["profiles/*.json", "profiles/resins/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: büyük referans dosyalarla çalışan testler"]
