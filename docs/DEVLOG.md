@@ -125,3 +125,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Uygulama: içe aktarmada çakışma varsa otomatik dizme (0.7'deki "üst üste binme" sorunu çözüldü), "Diz" ve
   "Çoğalt" araçları, taşmada plaka sekmeleri otomatik açılır, sekmeye tıklayınca o plaka gösterilir.
   Test: tüm paket geçti.
+- **6.1 Akıllı destek** — `supports/geometry.py` yeniden yazıldı: uç yüzey normaline dik (dikeyden ≤45°),
+  uç ekseni model içinden geçiyorsa düz aşağı; dikey yol kapalıysa **eğik gövde** (30/45/60°, 12 yön, en kısa
+  diz noktası, sonra dikey), olmazsa model-üstü; isteğe bağlı küre temas, plaka sınırı kontrolü.
+  `auto_support` → **doğrulama turu** (11.1): destekli modelde ≥0.05 mm² ada kalırsa yukarı ışınla yeni
+  ankraj + çubuk, en fazla 3 tur. Gerçek parçalar (ada ≥0.05 mm² / atlanan): dva-head 13→**0** / 10→**0**,
+  cockpit 0/0, dva-legs 0/2, dva-body 1/1. Bedel: çubuk sayısı Tango'nun 1.25–1.6×'i, süre 2.6–9 s →
+  Faz 11.3 eklendi. Test: 126 geçti.

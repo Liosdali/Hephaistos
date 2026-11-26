@@ -17,7 +17,8 @@ from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 
 from .geometry import BarSettings, SupportStructure, build_bars
-from .points import AnchorSettings, Anchors, generate_anchors
+from ..analysis import find_islands
+from .points import AnchorSettings, Anchors, _project_up, generate_anchors
 
 
 @dataclass
@@ -38,6 +39,8 @@ class SupportSettings:
     anchors: AnchorSettings = field(default_factory=AnchorSettings)
     bars: BarSettings = field(default_factory=BarSettings)
     base: BaseSettings = field(default_factory=BaseSettings)
+    verify_rounds: int = 3           # kalan adaları yeniden destekleme turu
+    verify_min_area: float = 0.05    # bundan küçük adalar (mm²) baskıda tolere edilir (Tango plakalarında ≤0.46)
 
 
 def base_outline(feet_xy: np.ndarray, s: BaseSettings) -> Polygon | MultiPolygon | None:
@@ -108,6 +111,28 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None) -> tup
     bar_s = BarSettings(**{**bar_s.__dict__, "base_z": base_z})
     anchors = generate_anchors(m, s.anchors)
     st = build_bars(m, anchors, bar_s)
+    rounds = 0
+    for _ in range(s.verify_rounds):  # doğrulama: destekli modelde kalan adalara yeni ankraj
+        sup = st.mesh()
+        comb = trimesh.util.concatenate([m, sup]) if sup is not None else m
+        isl = find_islands(comb, cell_mm=s.anchors.island_cell_mm, min_area_mm2=s.verify_min_area)
+        if not isl:
+            break
+        P, N = _project_up(m, np.array([[i.x, i.y, i.z] for i in isl]))
+        ok = ~np.isnan(P[:, 0])
+        if not ok.any():
+            break
+        P, N = P[ok], N[ok]
+        from scipy.spatial import cKDTree
+        d, _ = cKDTree(anchors.points).query(P) if len(anchors) else (np.full(len(P), np.inf), None)
+        P, N = P[d > 0.3], N[d > 0.3]
+        if not len(P):
+            break
+        extra = Anchors(P, N, np.full(len(P), 1))
+        st.extend(build_bars(m, extra, bar_s))
+        anchors = Anchors(np.vstack([anchors.points, P]), np.vstack([anchors.normals, N]),
+                          np.concatenate([anchors.kinds, extra.kinds]))
+        rounds += 1
     feet = np.array([b.end[:2] for b in st.bars if not b.on_model]).reshape(-1, 2)
     outline = base_outline(feet, s.base)
     return m, SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline)
