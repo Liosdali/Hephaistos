@@ -1,0 +1,17 @@
+# Büyük referans veriler (5+ GB) — repoya girmez
+/3D print/
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+# Çıktılar
+/out/
+*.goo
+# Yerel ayarlar
+.claude/settings.local.json
+.remember/
+.idea/
