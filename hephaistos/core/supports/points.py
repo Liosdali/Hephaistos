@@ -44,6 +44,8 @@ class AnchorSettings:
     islands: bool = True
     island_cell_mm: float = 0.1
     seed: int = 0
+    exclude_faces: np.ndarray | None = None   # bool maske ya da indeks listesi: desteksiz bölge (Tango "mark unsupported area")
+    exclude_spheres: list = None              # [(merkez xyz, yarıçap)] fırça ile işaretlenmiş bölgeler
 
 
 def local_minima(mesh: trimesh.Trimesh, clearance: float) -> np.ndarray:
@@ -137,4 +139,63 @@ def generate_anchors(mesh: trimesh.Trimesh, s: AnchorSettings | None = None) -> 
 
     if not pts:
         return Anchors(np.empty((0, 3)), np.empty((0, 3)), np.empty(0, int))
-    return Anchors(np.vstack(pts), np.vstack(nrms), np.concatenate(kinds).astype(int))
+    out = Anchors(np.vstack(pts), np.vstack(nrms), np.concatenate(kinds).astype(int))
+    return apply_exclusions(mesh, out, s)
+
+
+def _excluded_mask(mesh: trimesh.Trimesh, a: Anchors, s: AnchorSettings) -> np.ndarray:
+    bad = np.zeros(len(a), bool)
+    if s.exclude_faces is not None and len(a):
+        ex = np.asarray(s.exclude_faces)
+        face_mask = ex if ex.dtype == bool else np.isin(np.arange(len(mesh.faces)), ex)
+        if face_mask.any():
+            # işaretli yüzeylere çok yakın (kenar/köşe dahil) noktalar dışlanır
+            sub = mesh.submesh([np.nonzero(face_mask)[0]], append=True)
+            _, dist, _ = trimesh.proximity.closest_point(sub, a.points)
+            bad |= dist < 1e-2
+    for c, r in (s.exclude_spheres or []):
+        bad |= np.linalg.norm(a.points - np.asarray(c, float), axis=1) <= r
+    return bad
+
+
+def apply_exclusions(mesh: trimesh.Trimesh, a: Anchors, s: AnchorSettings) -> Anchors:
+    """Desteksiz işaretli bölgelerdeki ankrajları çıkarır."""
+    if s.exclude_faces is None and not s.exclude_spheres:
+        return a
+    keep = ~_excluded_mask(mesh, a, s)
+    return Anchors(a.points[keep], a.normals[keep], a.kinds[keep])
+
+
+# ---------------------------------------------------------------- elle düzenleme (Tango "Edit Support")
+
+KIND_MANUAL = 3
+KIND_NAMES[KIND_MANUAL] = "elle"
+
+
+def _snap(mesh: trimesh.Trimesh, p) -> tuple[np.ndarray, np.ndarray]:
+    pts, _, tri = trimesh.proximity.closest_point(mesh, np.asarray([p], float))
+    return pts[0], mesh.face_normals[tri[0]]
+
+
+def add_anchor(mesh: trimesh.Trimesh, a: Anchors, point) -> Anchors:
+    """Noktayı en yakın yüzeye oturtup ekler."""
+    p, n = _snap(mesh, point)
+    return Anchors(np.vstack([a.points, p]), np.vstack([a.normals, n]), np.append(a.kinds, KIND_MANUAL))
+
+
+def remove_near(a: Anchors, point, radius: float = 1.0) -> Anchors:
+    keep = np.linalg.norm(a.points - np.asarray(point, float), axis=1) > radius
+    return Anchors(a.points[keep], a.normals[keep], a.kinds[keep])
+
+
+def remove_in_box(a: Anchors, lo, hi) -> Anchors:
+    """CTRL + pencere ile toplu silme (dünya koordinatında eksen hizalı kutu)."""
+    inside = np.all((a.points >= np.asarray(lo, float)) & (a.points <= np.asarray(hi, float)), axis=1)
+    return Anchors(a.points[~inside], a.normals[~inside], a.kinds[~inside])
+
+
+def move_anchor(mesh: trimesh.Trimesh, a: Anchors, index: int, point) -> Anchors:
+    p, n = _snap(mesh, point)
+    P, N, K = a.points.copy(), a.normals.copy(), a.kinds.copy()
+    P[index], N[index], K[index] = p, n, KIND_MANUAL
+    return Anchors(P, N, K)

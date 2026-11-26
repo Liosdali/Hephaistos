@@ -103,8 +103,14 @@ class SupportResult:
         return trimesh.util.concatenate(parts) if parts else None
 
 
-def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None) -> tuple[trimesh.Trimesh, SupportResult]:
-    """Modeli Z'de kaldırır, ankraj → çubuk → taban üretir. Döner: (kaldırılmış model, destek sonucu)."""
+def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None,
+                 anchors: Anchors | None = None) -> tuple[trimesh.Trimesh, SupportResult]:
+    """Modeli Z'de kaldırır, ankraj → çubuk → taban üretir. Döner: (kaldırılmış model, destek sonucu).
+
+    `anchors` verilirse (elle düzenlenmiş, kaldırılmış model koordinatında) üretim atlanır ve
+    doğrulama turu çalışmaz — kullanıcının kararına dokunulmaz.
+    """
+    user_anchors = anchors
     s = s or SupportSettings()
     m = mesh.copy()
     lift = s.z_lift - m.bounds[0][2]
@@ -112,10 +118,10 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None) -> tup
     bar_s = s.bars
     base_z = s.base.thickness if s.base.kind != "none" else 0.0
     bar_s = BarSettings(**{**bar_s.__dict__, "base_z": base_z})
-    anchors = generate_anchors(m, s.anchors)
+    anchors = user_anchors if user_anchors is not None else generate_anchors(m, s.anchors)
     st = build_bars(m, anchors, bar_s)
     rounds = 0
-    for _ in range(s.verify_rounds):  # doğrulama: destekli modelde kalan adalara yeni ankraj
+    for _ in range(0 if user_anchors is not None else s.verify_rounds):  # doğrulama: destekli modelde kalan adalara yeni ankraj
         sup = st.mesh()
         comb = trimesh.util.concatenate([m, sup]) if sup is not None else m
         isl = find_islands(comb, cell_mm=s.anchors.island_cell_mm, min_area_mm2=s.verify_min_area)

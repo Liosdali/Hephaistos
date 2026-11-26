@@ -139,3 +139,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   kalın/köşeli çıktı → büyüme üssü 0.5→0.35, maks yarıçap 1.8→1.2 mm; görünüm iyileştirmesi Faz 11.4'e.
   Not: birleştirilmiş mesh hacmi üst üste binen dalları iki kez sayar (dilimlenmiş hacim doğru).
   Test: tüm paket geçti.
+- **6.3 Desteksiz bölge + ankraj düzenleme (çekirdek)** — `AnchorSettings.exclude_faces` (yüz maskesi; kenar/
+  köşe noktaları da 0.01 mm yakınlıkla dışlanır) ve `exclude_spheres` (fırça bölgeleri); `add_anchor`
+  (yüzeye oturtur, tür "elle"), `remove_near`, `remove_in_box` (Tango CTRL+pencere silme), `move_anchor`.
+  `auto_support(anchors=...)`: elle düzenlenmiş ankrajlarla kurulum, doğrulama turu çalıştırılmaz.
+  Arayüz tarafı 4.5/4.6 (Destek Modülü) tasarım onayına bağlı. Test: 5 yeni, tüm paket geçti.

@@ -55,7 +55,7 @@ Kurallar:
 ## Faz 6 — Destek v2
 - [x] 6.1 (2026-11-27) Akıllı destek (küme, kısa destek filtresi, dik uç, top temas, alçak nokta güçlendirme)
 - [x] 6.2 (2026-11-27) Ağaç destek
-- [ ] 6.3 Desteksiz bölge işaretleme, ankraj düzenleme
+- [x] 6.3 (2026-11-27, çekirdek) Desteksiz bölge işaretleme, ankraj düzenleme
 
 ## Faz 7 — Boşaltma
 - [ ] 7.1 SDF boşaltma, kendini destekleyen boşaltma
