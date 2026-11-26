@@ -94,7 +94,7 @@ def text(v: bytes) -> str:
 
 # ---------------------------------------------------------------- RLE
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _decode(data, out):
     """data: [0x55, parçalar..., checksum]. out: düz uint8 dizi. Yazılan piksel sayısını döner."""
     i = 1
@@ -146,7 +146,7 @@ def _decode(data, out):
     return pos
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def _encode(flat, out):
     """flat: düz uint8 bitmap. out: yeterince büyük tampon. Yazılan bayt sayısını döner."""
     o = 0

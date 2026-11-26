@@ -23,10 +23,10 @@ Kurallar:
 - [ ] 1.4 Panellerin uygulanması (onaydan sonra)
 
 ## Faz 2 — Dilimleme → .goo
-- [ ] 2.1 `slicing/slicer.py`: mesh → katman poligonları (section_multiplane)
-- [ ] 2.2 `slicing/rasterizer.py`: 11520×5120, 19×24 µm, Y ayna, even-odd dolgu, (ops.) AA
-- [ ] 2.3 GOO dışa aktarma: başlık + iki aşamalı hareket + geçiş katmanları + önizleme resimleri
-- [ ] 2.4 Doğrulama: D.va.vxp → kendi .goo'muz ↔ Meka-D.va_*.goo katman karşılaştırması (piksel farkı raporu)
+- [x] 2.1 (2026-11-27) `slicing/slicer.py`: mesh → katman poligonları (section_multiplane)
+- [x] 2.2 (2026-11-27) `slicing/rasterizer.py`: 11520×5120, 19×24 µm, Y ayna, even-odd dolgu, (ops.) AA
+- [x] 2.3 (2026-11-27) GOO dışa aktarma: başlık + iki aşamalı hareket + geçiş katmanları + önizleme resimleri
+- [x] 2.4 (2026-11-27) Doğrulama: D.va.vxp → kendi .goo'muz ↔ Meka-D.va_*.goo katman karşılaştırması (piksel farkı raporu)
 - [ ] 2.5 Süre / hacim / ağırlık tahmini (Tango değerleriyle karşılaştır)
 - [ ] 2.6 CLI: `hephaistos slice model.stl -o out.goo`
 - [ ] 2.7 [TASARIM] DİLİMLEME sekmesi (katman önizleme + parametreler)

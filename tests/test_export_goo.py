@@ -1,0 +1,69 @@
+import numpy as np
+import pytest
+import trimesh
+
+from hephaistos.core import profiles
+from hephaistos.core.formats import goo
+from hephaistos.core.formats.vxp import VxpProject
+from hephaistos.core.slicing.export_goo import export_goo, layer_exposures
+from hephaistos.core.slicing.slicer import rasterize, slice_mesh
+from tests.conftest import GOO_DIR, REF_DIR
+
+DVA = REF_DIR / "D.va.vxp"
+REF3 = GOO_DIR / "Meka-D.va_3.goo"
+need_ref = pytest.mark.skipif(not (DVA.exists() and REF3.exists()), reason="referans dosyalar yok")
+
+
+def test_transition_exposures_match_tango(small_goo):
+    ref = goo.GooFile.read(small_goo)
+    ours = layer_exposures(len(ref.layers), profiles.resin())
+    assert ours[:12] == pytest.approx([l.params["exposure_time"] for l in ref.layers[:12]], abs=1e-4)
+
+
+def test_export_small_box(tmp_path):
+    box = trimesh.creation.box((10, 10, 2))
+    box.apply_translation((50, 40, 1))
+    out = tmp_path / "kutu.goo"
+    g = export_goo(box, out)
+    back = goo.GooFile.read(out)
+    assert len(back.layers) == 40
+    assert back.params["total_layers"] == 40
+    assert goo.text(back.header["software_info"]) == "Hephaistos"
+    assert back.params["total_volume"] == pytest.approx(200, rel=0.01)
+    bm = back.layer_bitmap(20)
+    assert (bm > 0).sum() * 0.019 * 0.024 == pytest.approx(100, rel=0.01)
+    assert back.layers[0].params["z"] == pytest.approx(0.05)
+
+
+@need_ref
+@pytest.mark.slow
+def test_dva_plate3_matches_tango(tmp_path):
+    """Kendi .goo'muz ↔ Tango çıktısı: katman sayısı, katman parametreleri ve bitmap'ler."""
+    with VxpProject(DVA) as p:
+        m = p.plate_mesh((1, 0))
+    out = tmp_path / "dva3.goo"
+    export_goo(m, out)
+    ours, ref = goo.GooFile.read(out), goo.GooFile.read(REF3)
+    assert len(ours.layers) == len(ref.layers) == 769
+    for a, b in zip(ours.layers, ref.layers):
+        for k, v in b.params.items():
+            assert float(a.params[k]) == pytest.approx(float(v), abs=1e-4), k
+    for k in ("x_resolution", "y_resolution", "y_mirror", "layer_thickness", "bottom_layers", "transition_layers"):
+        assert ours.params[k] == ref.params[k]
+    for i in range(0, 769, 48):
+        a, b = ours.layer_bitmap(i) > 0, ref.layer_bitmap(i) > 0
+        assert (a & b).sum() / max(1, (a | b).sum()) > 0.999
+
+
+@need_ref
+@pytest.mark.slow
+@pytest.mark.parametrize("k,cell", [(1, (0, 0)), (2, (0, 1)), (3, (1, 0))])
+def test_dva_slices_match_tango(k, cell):
+    ref = goo.GooFile.read(GOO_DIR / f"Meka-D.va_{k}.goo")
+    with VxpProject(DVA) as p:
+        sr = slice_mesh(p.plate_mesh(cell), 0.05)
+    assert sr.n_layers == len(ref.layers)
+    for i in np.linspace(0, sr.n_layers - 1, 8).astype(int):
+        a = rasterize(sr.layer_segments(i), (11520, 5120), (0.019, 0.024)) > 0
+        b = ref.layer_bitmap(i) > 0
+        assert (a & b).sum() / max(1, (a | b).sum()) > 0.999

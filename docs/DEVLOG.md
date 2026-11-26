@@ -44,3 +44,14 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
 - **1.3 [TASARIM] taslak** — Dönüşüm panelleri için A (ayrı Tango tarzı paneller), B (sekmeli tek panel),
   C (gizmo + model yanında mini araç çubuğu) hazırlandı. A yayınlandı; B'nin yayını otomatik izin
   denetleyicisince engellendi (C de yerelde). Kullanıcı izni/onayı bekleniyor; 1.4 onaya kadar beklemede.
+- **2.1–2.4 Dilimleme → .goo + Tango doğrulaması** — `core/slicing/slicer.py`: numba ile üçgen×düzlem
+  kesiti, normale göre yönlendirilmiş parçalar, satır tarama + sıfır olmayan sarım doldurma (üst üste
+  binen parçalar birleşir, iç kabuklar boş kalır), isteğe bağlı süper örneklemeli AA.
+  `core/slicing/export_goo.py`: katman parametreleri (alt/geçiş/normal pozlama, iki aşamalı hareket),
+  ayak izi önizlemesi, hacim/ağırlık, paralel kodlama.
+  **Doğrulama (D.va.vxp ↔ Tango Meka-D.va_1/2/3.goo):** kesit düzlemi z=(i+0.5)·h ile katman sayıları
+  birebir (1831/1564/769), IoU min 0.9993 / ort 0.9999; dışa aktarılan .goo'da 769 katmanın tüm
+  katman parametreleri Tango ile aynı; dosya boyutu farkı 10 bayt.
+  Kararlar: katman sayısı = ceil(tepe/h − 0.5) (Tango'nun son kısmi katmanı atması); geçiş pozlaması
+  yarımda yukarı 2 ondalık (10.625→10.63). Hız: ~15–30 ms/katman rasterizasyon (numba nogil).
+  Açık: baskı süresi (6547 s vs Tango 8469 s) ve hacim (6061 vs 6425 mm³) → 2.5. Test: 68 geçti.
