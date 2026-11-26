@@ -41,7 +41,7 @@ Kurallar:
 - [ ] 3.6 Onar panelinin uygulanması
 
 ## Faz 4 — Destek v1
-- [ ] 4.1 Ankraj noktası üretimi (overhang + yerel min + ada), Poisson-disk
+- [x] 4.1 (2026-11-27) Ankraj noktası üretimi (overhang + yerel min + ada), Poisson-disk
 - [ ] 4.2 Çubuk destek geometrisi (uç, gövde, top bağlantı), çarpışma ray-cast
 - [ ] 4.3 Taban plakası (standart + izdüşüm alanı), tabanda delik, Z kaldırma
 - [ ] 4.4 `.vxp` desteklerinden referans istatistikleri (yoğunluk/çap/açı) → varsayılan profiller

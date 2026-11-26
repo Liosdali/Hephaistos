@@ -84,3 +84,7 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   sapması < %2, kapalılık korunuyor), `repair.filter_small_shells` (hacim < 0.5 mm³ kırıntıları siler,
   ters yönlü iç/boşaltma kabuklarını korur). Hata yakalandı: `Trimesh.split()` varsayılan `repair=True`
   iç kabuk yönünü bozuyor → `repair=False`. Test: tüm paket geçti.
+- **4.1 Ankraj noktaları** — `core/supports/points.py`: yerel minimumlar (öncelikli), adalar (yukarı ışınla
+  yüzeye oturtulmuş), overhang yüzeylerinde alan ağırlıklı örnekleme + alttan yukarı açgözlü seyreltme
+  (ankraj mesafesi 3.5 mm, kritik açı 45° — Tango varsayılanları). Gerçek parçalar: dva-head 62 ankraj
+  (1.7 s), meka-cockpit 57 (0.3 s). Test: 6 geçti (alt yüz kapsama ≤ 1.15×mesafe, sivri uç, dik duvar).
