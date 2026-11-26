@@ -1,0 +1,60 @@
+import os
+
+import pytest
+import trimesh
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from hephaistos.app.main_window import MainWindow, TOOLS  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def test_window_layout(app):
+    w = MainWindow(use_3d=False)
+    w.show()
+    assert w.windowTitle() == "Hephaistos"
+    assert list(w.tool_buttons) == [k for k, _, _ in TOOLS]
+    assert w.module_group.button(0).isChecked()
+    assert "Saturn 3 Ultra" in w.info.text()
+    w.close()
+
+
+def test_load_and_stats(app, tmp_path):
+    p = tmp_path / "kup.stl"
+    trimesh.creation.box((20, 20, 20)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    s = w.stats()
+    assert s["objects"] == 1
+    assert s["ml"] == pytest.approx(8.0)
+    assert s["layers"] == 400
+    assert w.obj_list.count() == 1
+    assert "kup" in w.title_label.text()
+    w.close()
+
+
+def test_multiple_objects_stats(app, tmp_path):
+    paths = []
+    for i, size in enumerate([(10, 10, 10), (20, 5, 30)]):
+        p = tmp_path / f"m{i}.stl"
+        trimesh.creation.box(size).export(p)
+        paths.append(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths(paths)
+    s = w.stats()
+    assert s["objects"] == 2
+    assert s["ml"] == pytest.approx(4.0)
+    assert s["size"][2] == pytest.approx(30)
+    w.close()
+
+
+def test_plates(app):
+    w = MainWindow(use_3d=False)
+    w.add_plate()
+    assert w.scene.plate_count == 2 and w.current_plate == 1
+    w.close()

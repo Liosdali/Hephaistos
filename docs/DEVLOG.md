@@ -27,3 +27,11 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
 - **0.6 Model G/Ç + sahne** — `core/mesh_io.py` (STL ikili/ASCII, OBJ, 3MF çok nesneli, PLY; birim/ölçek
   uyarıları), `core/scene.py` (SceneObject: orijinal mesh + 4×4 matris, plaka, görünürlük, destek mesh'i;
   Scene: yazıcı hacmi, plakaya ortalayarak ekleme, sığma kontrolü, plaka mesh'i). Test: 40 geçti.
+- **0.7 Uygulama iskeleti** — `app/{theme,icons,viewport,main_window,__main__}.py`. Onaylı A düzeni:
+  başlık satırı (HAZIRLIK/DİLİMLEME), ortalanmış 17 araçlı çubuk, yüzen nesne paneli, bilgi kaplaması
+  (makine/reçine/katman/hacim/ağırlık/boyut), plaka sekmeleri, katman kaydırıcısı, ipucu satırı.
+  PyVista görünüm: plaka + 10 mm ızgara + yapı hacmi + ÖN etiketi, lavanta model rengi, Tango sayı tuşu
+  kısayolları, sürükle-bırak, Ctrl+O. Başlatma: `.venv/Scripts/python -m hephaistos.app [dosyalar]`.
+  Gerçek ekran görüntüsüyle görsel kontrol yapıldı. Bulunan hata: çoklu nesnede istatistik (düzeltildi + test).
+  Bilinen: her yeni model plaka ortasına eklenir → üst üste biner (5.2 Diz ile çözülecek); "Baskı süresi" 2.5'te.
+  Test: 44 geçti.

@@ -14,7 +14,7 @@ Kurallar:
 - [x] 0.4 (2026-11-27) `core/formats/vxp.py`: Document.xml ayarları + `.bms` mesh/destek çözme → trimesh
 - [x] 0.5 (2026-11-27) Profiller: `profiles/saturn3ultra.json` + `resins/normal.json` (referans .goo'dan)
 - [x] 0.6 (2026-11-27) `core/mesh_io.py` (STL/OBJ/3MF yükle-kaydet, birim uyarısı) + `core/scene.py` (model + matris + plaka)
-- [ ] 0.7 Uygulama iskeleti: PySide6 ana pencere (onaylı A düzeni, docs/03-tasarim.md) + PyVista görünüm + plaka/yapı hacmi
+- [x] 0.7 (2026-11-27) Uygulama iskeleti: PySide6 ana pencere (onaylı A düzeni, docs/03-tasarim.md) + PyVista görünüm + plaka/yapı hacmi
 
 ## Faz 1 — Dönüşüm (çekirdek)
 - [ ] 1.1 `core/transform.py`: taşı/döndür/ölçek, plakaya indir, ortala, yüzeye yatır, ayna + testler

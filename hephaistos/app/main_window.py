@@ -1,0 +1,364 @@
+"""Ana pencere — onaylı A tasarımı (docs/03-tasarim.md): Tango düzeni.
+
+Başlık satırı (proje adı · HAZIRLIK/DİLİMLEME · geri/yinele/ayar/yardım)
+Araç çubuğu (Plaka Tanımları, Geçmiş | ortalanmış tek sıra araçlar)
+3D görünüm + kaplamalar (nesne listesi düğmesi, yüzen panel, bilgi, plaka sekmeleri, katman kaydırıcısı)
+Durum satırı (ipucu)
+"""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import numpy as np
+
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (
+    QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QMainWindow, QMessageBox, QPushButton, QSlider, QToolButton, QVBoxLayout, QWidget,
+)
+
+from ..core import mesh_io, profiles
+from ..core.scene import Scene
+from . import theme
+from .icons import icon
+
+# (anahtar, etiket, ikon, uygulandı mı)
+TOOLS = [
+    ("file", "Dosya", "dosya"), ("export", "Parçayı\nDışa Aktar", "disa"), ("repair", "Otomatik\nOnar", "onar"),
+    ("move", "Taşı", "tasi"), ("rotate", "Döndür", "dondur"), ("scale", "Ölçekle", "olcek"),
+    ("duplicate", "Çoğalt", "cogalt"), ("onplate", "Plakaya", "plakaya"), ("orient", "Yönlendir", "yon"),
+    ("arrange", "Diz", "diz"), ("hollow", "Boşalt", "bosalt"), ("hole", "Delik", "delik"),
+    ("label", "Etiket", "etiket"), ("honeycomb", "Petek", "petek"), ("boolean", "Boolean", "bool"),
+    ("support", "Destek\nModülü", "destek"), ("slice", "Dilimle", "dilim"),
+]
+HINTS = {
+    "file": "Model dosyası açın (STL, OBJ, 3MF) — dosyaları pencereye sürükleyip bırakabilirsiniz",
+    "default": "Sol tık: döndür · Orta tık: kaydır · Tekerlek: yakınlaştır · 1/7 ön · 5 izometrik · 8 üst",
+}
+
+
+class FloatingPanel(QFrame):
+    """Görünüm üzerinde yüzen araç paneli (Tango'daki 'Run Support Script' gibi)."""
+    closed = Signal()
+
+    def __init__(self, parent: QWidget, title: str):
+        super().__init__(parent)
+        self.setObjectName("floatPanel")
+        self.setFixedWidth(300)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 8)
+        lay.setSpacing(6)
+        head = QHBoxLayout()
+        head.setContentsMargins(10, 7, 6, 4)
+        self.title = QLabel(title)
+        self.title.setObjectName("panelTitle")
+        close = QToolButton()
+        close.setObjectName("iconBtn")
+        close.setIcon(icon("kapat", "#bdbdbd", 14))
+        close.setAccessibleName("Kapat")
+        close.clicked.connect(self.hide)
+        close.clicked.connect(self.closed)
+        head.addWidget(self.title)
+        head.addStretch(1)
+        head.addWidget(close)
+        lay.addLayout(head)
+        self.body = QVBoxLayout()
+        self.body.setContentsMargins(10, 0, 10, 0)
+        lay.addLayout(self.body)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, use_3d: bool = True):
+        super().__init__()
+        self.printer = profiles.printer()
+        self.resin = profiles.resin()
+        self.scene = Scene(self.printer)
+        self.project_name = "Adsız proje"
+        self.setWindowTitle("Hephaistos")
+        self.resize(1440, 900)
+        self.setStyleSheet(theme.QSS)
+        self.setAcceptDrops(True)
+
+        root = QWidget(objectName="root")
+        self.setCentralWidget(root)
+        v = QVBoxLayout(root)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        v.addWidget(self._build_titlebar())
+        v.addWidget(self._build_toolbar())
+        self.view_host = QWidget()
+        v.addWidget(self.view_host, 1)
+        v.addWidget(self._build_status())
+
+        self.viewport = None
+        if use_3d:
+            from .viewport import Viewport
+            self.viewport = Viewport(self.view_host, self.printer.build_volume)
+            hl = QVBoxLayout(self.view_host)
+            hl.setContentsMargins(0, 0, 0, 0)
+            hl.addWidget(self.viewport.interactor if hasattr(self.viewport, "interactor") else self.viewport)
+        self._build_overlays()
+        self._build_shortcuts()
+        self.refresh()
+
+    # ------------------------------------------------------------ yapı
+    def _build_titlebar(self) -> QWidget:
+        w = QWidget(objectName="chrome")
+        w.setFixedHeight(32)
+        g = QGridLayout(w)
+        g.setContentsMargins(10, 0, 6, 0)
+        left = QHBoxLayout()
+        logo = QLabel()
+        logo.setFixedSize(16, 16)
+        logo.setStyleSheet(f"background:{theme.LOGO}; border-radius:3px;")
+        self.title_label = QLabel(objectName="title")
+        left.addWidget(logo)
+        left.addWidget(self.title_label)
+        left.addStretch(1)
+        g.addLayout(left, 0, 0)
+        mid = QHBoxLayout()
+        mid.setSpacing(28)
+        self.module_group = QButtonGroup(self)
+        for i, name in enumerate(["HAZIRLIK", "DİLİMLEME"]):
+            b = QPushButton(name, objectName="moduleTab")
+            b.setCheckable(True)
+            b.setChecked(i == 0)
+            self.module_group.addButton(b, i)
+            mid.addWidget(b)
+        self.module_group.idClicked.connect(self._module_changed)
+        g.addLayout(mid, 0, 1, Qt.AlignCenter)
+        right = QHBoxLayout()
+        right.addStretch(1)
+        for key, ic, tip in [("undo", "geri", "Geri al (Ctrl+Z)"), ("redo", "ileri", "Yinele (Ctrl+Y)"),
+                             ("settings", "ayar", "Ayarlar"), ("help", "yardim", "Yardım")]:
+            b = QToolButton(objectName="iconBtn")
+            b.setIcon(icon(ic, "#c4c4c4", 15, 2))
+            b.setToolTip(tip)
+            b.setAccessibleName(tip)
+            right.addWidget(b)
+        g.addLayout(right, 0, 2)
+        for c in range(3):
+            g.setColumnStretch(c, 1)
+        return w
+
+    def _build_toolbar(self) -> QWidget:
+        w = QWidget(objectName="chrome")
+        w.setFixedHeight(58)
+        w.setStyleSheet(f"QWidget#chrome {{ border-top: 1px solid #333333; background: {theme.CHROME}; }}")
+        h = QHBoxLayout(w)
+        h.setContentsMargins(8, 2, 8, 2)
+        h.setSpacing(1)
+        for label, ic in [("Plaka\nTanımları", "plaka"), ("Geçmiş", "gecmis")]:
+            h.addWidget(self._tool_button(label, ic, width=62))
+        h.addStretch(1)
+        self.tool_buttons: dict[str, QToolButton] = {}
+        for key, label, ic in TOOLS:
+            b = self._tool_button(label, ic)
+            b.setProperty("tool", key)
+            b.clicked.connect(lambda _=False, k=key: self.on_tool(k))
+            self.tool_buttons[key] = b
+            h.addWidget(b)
+        h.addStretch(1)
+        h.addSpacing(124)  # sol grupla simetri → orta grup gerçekten ortalanır
+        return w
+
+    def _tool_button(self, label: str, ic: str, width: int = 54) -> QToolButton:
+        b = QToolButton(objectName="tool")
+        b.setText(label)
+        b.setIcon(icon(ic))
+        b.setIconSize(QSize(20, 20))
+        b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+        b.setFixedSize(width, 52)
+        b.setAccessibleName(label.replace("\n", " "))
+        return b
+
+    def _build_status(self) -> QWidget:
+        w = QWidget(objectName="chrome")
+        w.setFixedHeight(22)
+        h = QHBoxLayout(w)
+        h.setContentsMargins(8, 0, 8, 0)
+        self.hint = QLabel(HINTS["default"], objectName="hint")
+        h.addStretch(1)
+        h.addWidget(self.hint)
+        h.addStretch(1)
+        return w
+
+    def _build_overlays(self) -> None:
+        host = self.view_host
+        self.list_btn = QToolButton(host, objectName="iconBtn")
+        self.list_btn.setIcon(icon("ok_sag", "#d0d0d0", 12, 3))
+        self.list_btn.setFixedSize(22, 22)
+        self.list_btn.setStyleSheet("background:#3a3a3a; border-radius:11px;")
+        self.list_btn.setToolTip("Nesne listesi")
+        self.list_btn.clicked.connect(self.toggle_objects)
+
+        self.obj_panel = FloatingPanel(host, "Nesneler")
+        self.obj_list = QListWidget()
+        self.obj_list.setMinimumHeight(240)
+        self.obj_panel.body.addWidget(self.obj_list)
+        self.obj_panel.hide()
+
+        self.info = QLabel(host, objectName="info")
+        self.info.setTextFormat(Qt.RichText)
+
+        self.plate_bar = QWidget(host)
+        pl = QHBoxLayout(self.plate_bar)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setSpacing(2)
+        self.plate_group = QButtonGroup(self)
+        self.plate_layout = pl
+        self._add_plate_tab(0)
+        add = QPushButton("+", objectName="plateTab")
+        add.setToolTip("Plaka ekle")
+        add.clicked.connect(self.add_plate)
+        pl.addWidget(add)
+        self.plate_add_btn = add
+
+        self.layer_slider = QSlider(Qt.Vertical, host)
+        self.layer_slider.setToolTip("Kesit yüksekliği")
+        self.layer_slider.setRange(0, 1000)
+        self.layer_slider.setValue(1000)
+
+    def _add_plate_tab(self, idx: int) -> None:
+        b = QPushButton(f"Plaka {idx + 1}", objectName="plateTab")
+        b.setCheckable(True)
+        self.plate_group.addButton(b, idx)
+        self.plate_layout.insertWidget(idx, b)
+        b.setChecked(True)
+        self.current_plate = idx
+
+    def _build_shortcuts(self) -> None:
+        keys = {"1": "front", "7": "front", "2": "bottom", "4": "left", "5": "iso", "6": "right", "8": "top", "9": "back"}
+        for k, name in keys.items():
+            a = QAction(self)
+            a.setShortcut(QKeySequence(k))
+            a.triggered.connect(lambda _=False, n=name: self.viewport and self.viewport.view(n))
+            self.addAction(a)
+        o = QAction(self)
+        o.setShortcut(QKeySequence.Open)
+        o.triggered.connect(self.open_files)
+        self.addAction(o)
+
+    def resizeEvent(self, e) -> None:  # kaplamaları konumlandır
+        super().resizeEvent(e)
+        self._place_overlays()
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self._place_overlays()
+
+    def _place_overlays(self) -> None:
+        r = self.view_host.rect()
+        self.list_btn.move(12, 10)
+        self.obj_panel.move(44, 18)
+        self.obj_panel.adjustSize()
+        self.info.adjustSize()
+        self.info.move(16, r.height() - self.info.height() - 14)
+        self.plate_bar.adjustSize()
+        self.plate_bar.move((r.width() - self.plate_bar.width()) // 2, r.height() - self.plate_bar.height() - 10)
+        self.layer_slider.setGeometry(r.width() - 30, 110, 20, max(100, r.height() - 200))
+        for w in (self.list_btn, self.obj_panel, self.info, self.plate_bar, self.layer_slider):
+            w.raise_()
+
+    # ------------------------------------------------------------ davranış
+    def _module_changed(self, idx: int) -> None:
+        self.hint.setText("DİLİMLEME modülü yakında (PROGRESS 2.7–2.8)" if idx == 1 else HINTS["default"])
+
+    def on_tool(self, key: str) -> None:
+        if key == "file":
+            self.open_files()
+        elif key == "onplate":
+            self.drop_selected_to_plate()
+        else:
+            self.hint.setText(f"“{dict((k, l) for k, l, _ in TOOLS)[key].replace(chr(10), ' ')}” henüz uygulanmadı — bkz. docs/PROGRESS.md")
+
+    def toggle_objects(self) -> None:
+        self.obj_panel.setVisible(not self.obj_panel.isVisible())
+        self._place_overlays()
+
+    def add_plate(self) -> None:
+        self.scene.plate_count += 1
+        self._add_plate_tab(self.scene.plate_count - 1)
+        self._place_overlays()
+        self.refresh()
+
+    def open_files(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(self, "Model aç", "", "Modeller (*.stl *.obj *.3mf *.ply)")
+        self.load_paths([Path(p) for p in paths])
+
+    def load_paths(self, paths: list[Path]) -> None:
+        warnings = []
+        for p in paths:
+            try:
+                for res in mesh_io.load(p):
+                    obj = self.scene.add(res.name, res.mesh, plate=getattr(self, "current_plate", 0))
+                    warnings += [f"{res.name}: {w}" for w in res.warnings]
+                    if self.viewport:
+                        self.viewport.set_object(obj.id, obj.world_mesh())
+            except Exception as ex:  # kullanıcıya göster, uygulamayı düşürme
+                warnings.append(f"{p.name}: {ex}")
+        if paths and self.project_name == "Adsız proje":
+            self.project_name = paths[0].stem
+        if warnings:
+            QMessageBox.warning(self, "Uyarı", "\n".join(warnings))
+        self.refresh()
+
+    def drop_selected_to_plate(self) -> None:
+        import trimesh
+        for o in self.scene.on_plate(self.current_plate):
+            lo, _ = o.world_bounds()
+            o.matrix = trimesh.transformations.translation_matrix((0, 0, -lo[2])) @ o.matrix
+            if self.viewport:
+                self.viewport.set_object(o.id, o.world_mesh(), o.supports)
+        self.refresh()
+
+    def dragEnterEvent(self, e) -> None:
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e) -> None:
+        paths = [Path(u.toLocalFile()) for u in e.mimeData().urls()]
+        self.load_paths([p for p in paths if p.suffix.lower() in mesh_io.SUPPORTED])
+
+    # ------------------------------------------------------------ bilgi
+    def stats(self) -> dict:
+        objs = self.scene.on_plate(self.current_plate)
+        vol_mm3 = 0.0
+        top = 0.0
+        lo = hi = None
+        for o in objs:
+            m = o.world_mesh()
+            vol_mm3 += abs(m.volume) if m.is_watertight else abs(m.volume)
+            if o.supports is not None:
+                vol_mm3 += abs(o.supports.volume)
+            b = o.world_bounds()
+            lo = b[0] if lo is None else np.minimum(lo, b[0])
+            hi = b[1] if hi is None else np.maximum(hi, b[1])
+            top = max(top, b[1][2])
+        lh = self.resin["layer_thickness_mm"]
+        ml = vol_mm3 / 1000.0
+        size = (hi - lo) if lo is not None else [0, 0, 0]
+        return {
+            "machine": self.printer["name"].replace("ELEGOO ", ""), "resin": self.resin["name"],
+            "layers": math.ceil(top / lh) if top else 0, "ml": ml, "g": ml * self.resin["density_g_ml"],
+            "size": size, "thickness_um": lh * 1000, "objects": len(objs),
+        }
+
+    def refresh(self) -> None:
+        self.title_label.setText(f"Hephaistos - [{self.project_name}]")
+        s = self.stats()
+        rows = [("Makine:", "", s["machine"]), ("Reçine:", "", s["resin"]), ("Baskı süresi:", "", "—"),
+                ("Kalınlık:", "", f"{s['thickness_um']:.0f} µm"), ("Katman:", "", str(s["layers"])),
+                ("Hacim:", "", f"{s['ml']:.2f} ml"), ("Ağırlık:", "", f"{s['g']:.2f} g"),
+                ("Boyut:", "X", f"{s['size'][0]:.2f} mm"), ("", "Y", f"{s['size'][1]:.2f} mm"),
+                ("", "Z", f"{s['size'][2]:.2f} mm")]
+        html = "<table cellspacing=0 cellpadding=1>" + "".join(
+            f"<tr><td width=84>{a}</td><td width=14 style='color:{theme.MUTED}'>{b}</td>"
+            f"<td align=right width=100>{c}</td></tr>" for a, b, c in rows) + "</table>"
+        self.info.setText(html)
+        self.obj_list.clear()
+        for o in self.scene.on_plate(getattr(self, "current_plate", 0)):
+            QListWidgetItem(o.name, self.obj_list)
+        self._place_overlays()
