@@ -132,3 +132,45 @@ def repair(mesh: trimesh.Trimesh, merge_tol: float = 1e-5, max_hole_fill: bool =
     if not rep.steps:
         rep.log("sorun bulunamadı")
     return m, rep
+
+
+def decimate(mesh: trimesh.Trimesh, target_faces: int | None = None, ratio: float | None = None) -> trimesh.Trimesh:
+    """Mesh azaltma (Tango 'mesh reduction'): VTK quadric decimation, sınırlar korunur.
+
+    target_faces veya ratio (kalacak oran 0..1) verilir.
+    """
+    import pyvista as pv
+
+    n = len(mesh.faces)
+    if target_faces is None:
+        if ratio is None:
+            raise ValueError("target_faces veya ratio gerekli")
+        target_faces = int(n * ratio)
+    if target_faces >= n:
+        return mesh.copy()
+    faces = np.hstack([np.full((n, 1), 3), mesh.faces]).ravel()
+    pd = pv.PolyData(np.asarray(mesh.vertices, float), faces)
+    red = pd.decimate(1.0 - target_faces / n)
+    out = trimesh.Trimesh(red.points, red.faces.reshape(-1, 4)[:, 1:], process=True)
+    return out
+
+
+def filter_small_shells(mesh: trimesh.Trimesh, min_volume: float = 0.5, min_faces: int = 4,
+                        keep_inner: bool = True) -> tuple[trimesh.Trimesh, int]:
+    """Küçük/serbest kabukları (kırıntı, tarama gürültüsü) siler. Döner: (mesh, silinen sayısı).
+
+    keep_inner=True: ters yönlü (iç/boşaltma) kabuklar hacmi küçük olsa da korunur.
+    """
+    bodies = mesh.split(only_watertight=False, repair=False)  # repair=True iç kabuk yönünü bozar
+    keep, removed = [], 0
+    for b in bodies:
+        vol = b.volume if b.is_watertight else 0.0
+        if keep_inner and b.is_watertight and vol < 0:
+            keep.append(b)
+        elif len(b.faces) < min_faces or abs(vol) < min_volume:
+            removed += 1
+        else:
+            keep.append(b)
+    if not removed:
+        return mesh.copy(), 0
+    return trimesh.util.concatenate(keep), removed

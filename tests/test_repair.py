@@ -88,3 +88,26 @@ def test_original_untouched():
     n = len(broken.faces)
     repair(broken)
     assert len(broken.faces) == n
+
+
+def test_decimate_keeps_shape():
+    from hephaistos.core.repair import decimate
+    s = trimesh.creation.icosphere(subdivisions=5, radius=10)
+    d = decimate(s, ratio=0.1)
+    assert len(d.faces) <= 0.12 * len(s.faces)
+    assert d.volume == pytest.approx(s.volume, rel=0.02)
+    assert d.is_watertight
+    assert decimate(s, target_faces=10 ** 9).faces.shape == s.faces.shape
+
+
+def test_filter_small_shells():
+    from hephaistos.core.repair import filter_small_shells
+    big = trimesh.creation.box((10, 10, 10))
+    crumb = trimesh.creation.box((0.2, 0.2, 0.2))
+    crumb.apply_translation((20, 0, 0))
+    inner = trimesh.creation.box((0.5, 0.5, 0.5))
+    inner.invert()  # iç kabuk (boşaltma) — korunmalı
+    m = trimesh.util.concatenate([big, crumb, inner])
+    out, n = filter_small_shells(m)
+    assert n == 1
+    assert out.body_count == 2

@@ -80,3 +80,7 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   0.5 s'de. **Gözlem:** Tango'nun desteklediği D.va plaka 2'de de 20–24 küçük ada (≤0.46 mm², z 5–12 mm)
   kalıyor → Tango küçük adaları tolere ediyor olabilir; 4.1/4.4'te eşik kalibrasyonunda kullanılacak.
   Test: 5 geçti.
+- **3.4 Mesh azaltma + küçük kabuk filtresi** — `repair.decimate` (VTK quadric; %10'a indirince hacim
+  sapması < %2, kapalılık korunuyor), `repair.filter_small_shells` (hacim < 0.5 mm³ kırıntıları siler,
+  ters yönlü iç/boşaltma kabuklarını korur). Hata yakalandı: `Trimesh.split()` varsayılan `repair=True`
+  iç kabuk yönünü bozuyor → `repair=False`. Test: tüm paket geçti.

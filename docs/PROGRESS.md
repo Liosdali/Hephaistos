@@ -36,7 +36,7 @@ Kurallar:
 - [x] 3.1 (2026-11-27) Sağlık raporu (manifold, delik, ters normal, dejenere, kabuklar)
 - [x] 3.2 (2026-11-27) Otomatik onarım hattı + bozuk fixture testleri
 - [x] 3.3 (2026-11-27) Overhang haritası, ada tespiti (katman bazlı)
-- [ ] 3.4 Mesh azaltma, küçük kabuk filtresi
+- [x] 3.4 (2026-11-27) Mesh azaltma, küçük kabuk filtresi
 - [ ] 3.5 [TASARIM] Otomatik Onar paneli / sağlık raporu
 - [ ] 3.6 Onar panelinin uygulanması
 
