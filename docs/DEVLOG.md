@@ -67,3 +67,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   İlerleme %10 adımlarla, yapı hacmi taşma uyarısı. Test: 4 geçti.
 - **2.7 [TASARIM]** — Taslak yayını önceki turda izin denetleyicisine takıldığı için kullanıcı izni
   beklenirken askıya alındı; döngü Faz 3 ile devam ediyor.
+- **3.1–3.2 Sağlık raporu + otomatik onarım** — `core/analysis.py` (`check`: kapalılık, yön tutarlılığı,
+  ters normal, delik/açık kenar döngüleri, manifold olmayan kenar, dejenere/tekrarlı üçgen, gövde sayısı),
+  `core/repair.py` (köşe birleştirme → dejenere/tekrar temizliği → delik kapama → gövde bazında MeshFix →
+  gövde bazında yönlendirme, iç kabukları içe baktırma → isteğe bağlı manifold3d birleştirme).
+  Gerçek veri (D.va parçaları): sorun manifold olmayan kenarlardı (4–31 adet); onarım sonrası hepsi
+  temiz, hacim değişimi ≤ %0.5. Performans notu: büyük parçalarda 11–13 s → Faz 11.0'a eklendi.
+  Test: 8 geçti (bozuk fixture'lar: delik, ters/tutarsız yönler, çorba+dejenere, boşaltma iç kabuğu, birleştirme).

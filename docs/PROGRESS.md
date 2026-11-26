@@ -33,8 +33,8 @@ Kurallar:
 - [ ] 2.8 DİLİMLEME sekmesinin uygulanması
 
 ## Faz 3 — Analiz & Onarım
-- [ ] 3.1 Sağlık raporu (manifold, delik, ters normal, dejenere, kabuklar)
-- [ ] 3.2 Otomatik onarım hattı + bozuk fixture testleri
+- [x] 3.1 (2026-11-27) Sağlık raporu (manifold, delik, ters normal, dejenere, kabuklar)
+- [x] 3.2 (2026-11-27) Otomatik onarım hattı + bozuk fixture testleri
 - [ ] 3.3 Overhang haritası, ada tespiti (katman bazlı)
 - [ ] 3.4 Mesh azaltma, küçük kabuk filtresi
 - [ ] 3.5 [TASARIM] Otomatik Onar paneli / sağlık raporu
@@ -78,3 +78,4 @@ Kurallar:
 - [ ] 10.1 Windows .exe (PyInstaller), başlatma kısayolu
 
 ## Faz 11 — İyileştirmeler (plan bitince araştırmayla doldurulur)
+- [ ] 11.0 Onarım hızı: 200k köşeli parçada 11–13 s (check()/split tekrarları, MeshFix tüm gövdede) — hedef < 3 s
