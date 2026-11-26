@@ -1,0 +1,35 @@
+import pytest
+import trimesh
+
+from hephaistos.cli import main
+from hephaistos.core.formats import goo
+from tests.conftest import REF_DIR
+
+
+def test_slice_stl(tmp_path, capsys):
+    p = tmp_path / "kup.stl"
+    trimesh.creation.box((10, 10, 3)).export(p)
+    out = tmp_path / "kup.goo"
+    assert main(["slice", str(p), "-o", str(out)]) == 0
+    g = goo.GooFile.read(out)
+    assert len(g.layers) == 60
+    assert "60 katman" in capsys.readouterr().out
+
+
+def test_info(tmp_path, capsys, small_goo):
+    assert main(["info", str(small_goo)]) == 0
+    assert "Voxeldance Tango" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(not (REF_DIR / "D.va.vxp").exists(), reason="referans yok")
+def test_slice_vxp_plate(tmp_path):
+    out = tmp_path / "p3.goo"
+    assert main(["slice", str(REF_DIR / "D.va.vxp"), "--plate", "3", "-o", str(out)]) == 0
+    assert len(goo.GooFile.read(out, layers=False).params) and goo.GooFile.read(out, layers=False).params["total_layers"] == 769
+
+
+def test_bad_plate():
+    if not (REF_DIR / "D.va.vxp").exists():
+        pytest.skip()
+    with pytest.raises(SystemExit):
+        main(["slice", str(REF_DIR / "D.va.vxp"), "--plate", "9", "-o", "x.goo"])

@@ -28,8 +28,8 @@ Kurallar:
 - [x] 2.3 (2026-11-27) GOO dışa aktarma: başlık + iki aşamalı hareket + geçiş katmanları + önizleme resimleri
 - [x] 2.4 (2026-11-27) Doğrulama: D.va.vxp → kendi .goo'muz ↔ Meka-D.va_*.goo katman karşılaştırması (piksel farkı raporu)
 - [x] 2.5 (2026-11-27) Süre / hacim / ağırlık tahmini (Tango değerleriyle karşılaştır)
-- [ ] 2.6 CLI: `hephaistos slice model.stl -o out.goo`
-- [ ] 2.7 [TASARIM] DİLİMLEME sekmesi (katman önizleme + parametreler)
+- [x] 2.6 (2026-11-27) CLI: `hephaistos slice model.stl -o out.goo`
+- [~] 2.7 [TASARIM] taslak yayın izni bekliyor (bkz. 1.3) — DİLİMLEME sekmesi (katman önizleme + parametreler)
 - [ ] 2.8 DİLİMLEME sekmesinin uygulanması
 
 ## Faz 3 — Analiz & Onarım

@@ -62,3 +62,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Tango'nun kendi bitmap'lerinden sayılan hacim bizim piksel hacmimizle aynı (6060.9 mm³). **Karar:**
   piksel tabanlı (gerçek reçine) hacim korunur. Arayüz katman sayısı formülü dilimleyiciyle eşitlendi.
   Test: 70 geçti.
+- **2.6 CLI** — `hephaistos slice model.stl … -o x.goo [--resin] [--keep-position]`,
+  `hephaistos slice proje.vxp --plate N -o x.goo` (Tango projesinden desteklerle), `hephaistos info x.goo`.
+  İlerleme %10 adımlarla, yapı hacmi taşma uyarısı. Test: 4 geçti.
+- **2.7 [TASARIM]** — Taslak yayını önceki turda izin denetleyicisine takıldığı için kullanıcı izni
+  beklenirken askıya alındı; döngü Faz 3 ile devam ediyor.

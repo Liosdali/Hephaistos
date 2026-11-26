@@ -1,0 +1,101 @@
+"""Komut satırı: hephaistos <komut> ...
+
+    hephaistos slice model.stl [model2.obj ...] -o cikti.goo [--resin normal|yol.json] [--keep-position]
+    hephaistos slice proje.vxp --plate 1 -o cikti.goo          (Tango projesinden, desteklerle)
+    hephaistos info dosya.goo                                   (başlık özeti)
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+import trimesh
+
+
+def _load_meshes(paths: list[Path], keep_position: bool, plate: int) -> trimesh.Trimesh:
+    from .core import mesh_io
+    from .core.formats.vxp import VxpProject
+    from .core.scene import Scene
+
+    if len(paths) == 1 and paths[0].suffix.lower() == ".vxp":
+        with VxpProject(paths[0]) as p:
+            cells = list(p.plates())
+            if not 1 <= plate <= len(cells):
+                raise SystemExit(f"Plaka {plate} yok; projede {len(cells)} plaka var.")
+            return p.plate_mesh(cells[plate - 1])
+    scene = Scene()
+    for path in paths:
+        for res in mesh_io.load(path):
+            for w in res.warnings:
+                print(f"uyarı: {res.name}: {w}", file=sys.stderr)
+            scene.add(res.name, res.mesh, center=not keep_position)
+    mesh = scene.plate_mesh(0)
+    if mesh is None:
+        raise SystemExit("Yüklenecek model yok.")
+    return mesh
+
+
+def cmd_slice(a) -> int:
+    from .core import profiles
+    from .core.slicing.export_goo import export_goo, format_duration
+
+    resin = profiles.resin(path=a.resin) if a.resin.endswith(".json") else profiles.resin(a.resin)
+    printer = profiles.printer()
+    mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate)
+    lo, hi = mesh.bounds
+    vol = printer.build_volume
+    if (lo < -1e-6).any() or (hi > vol).any():
+        print(f"uyarı: model yapı hacminin dışına taşıyor (sınırlar {lo.round(2)} – {hi.round(2)} mm)", file=sys.stderr)
+    t0 = time.time()
+    last = [0]
+
+    def progress(done, total):
+        pct = done * 100 // total
+        if pct >= last[0] + 10 or done == total:
+            last[0] = pct
+            print(f"  %{pct:3d}  ({done}/{total} katman)", file=sys.stderr)
+
+    g = export_goo(mesh, a.output, printer, resin, progress=progress)
+    p = g.params
+    print(f"{a.output}: {p['total_layers']} katman · {p['total_volume'] / 1000:.2f} ml · "
+          f"{p['total_weight']:.2f} g · tahmini baskı {format_duration(p['printing_time'])} "
+          f"· {time.time() - t0:.1f} s'de dilimlendi")
+    return 0
+
+
+def cmd_info(a) -> int:
+    from .core.formats import goo
+    from .core.slicing.export_goo import format_duration
+
+    g = goo.GooFile.read(a.file, layers=False)
+    s = goo.summary(g)
+    keys = ["software_info", "software_version", "file_time", "printer_name", "profile_name", "total_layers",
+            "layer_thickness", "exposure_time", "bottom_exposure_time", "bottom_layers", "transition_layers",
+            "total_volume", "total_weight"]
+    for k in keys:
+        print(f"{k:22} {s[k]}")
+    print(f"{'printing_time':22} {s['printing_time']} s ({format_duration(s['printing_time'])})")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="hephaistos", description="Saturn 3 Ultra için baskı hazırlama")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("slice", help="model(ler)i .goo dosyasına dilimle")
+    s.add_argument("inputs", nargs="+")
+    s.add_argument("-o", "--output", required=True)
+    s.add_argument("--resin", default="normal", help="reçine profili adı veya .json yolu")
+    s.add_argument("--keep-position", action="store_true", help="modeli plakaya ortalamadan konumunu koru")
+    s.add_argument("--plate", type=int, default=1, help=".vxp projelerinde plaka numarası (1'den)")
+    s.set_defaults(fn=cmd_slice)
+    i = sub.add_parser("info", help=".goo dosyası özeti")
+    i.add_argument("file")
+    i.set_defaults(fn=cmd_info)
+    a = ap.parse_args(argv)
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
