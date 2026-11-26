@@ -23,7 +23,7 @@ class BarSettings:
     tip_top_width: float = 0.48    # Tango: Top width
     tip_bottom_width: float = 0.8  # Tango: Bottom width
     tip_length: float = 1.5
-    body_width: float = 1.0
+    body_width: float = 1.25       # Tango D.va gövde kesiti medyanı 1.26 mm
     foot_width: float = 2.0
     foot_height: float = 0.6
     base_z: float = 0.0            # gövdenin indiği yükseklik (taban plakası üstü; 4.3'te ayarlanır)

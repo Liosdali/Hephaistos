@@ -101,3 +101,13 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Gerçek parça dva-head: 55 çubuk (3 model-üstü), 1.9 s; adalar 34 → 11, 7 ankraj kurulamadı
   (altında model var) → Faz 11.1'e "destek doğrulama turu" eklendi. Görsel kontrol yapıldı.
   Test: 10 geçti.
+- **4.4 Tango desteklerinden kalibrasyon** — Kayıt biçimini çözmek yerine D.va'daki 19 parçanın Tango destek
+  mesh'leri geometrik ölçüldü (modele 0.8 mm yakın destek köşeleri 0.7 mm'de kümelendi = temas noktası;
+  gövde kesiti 0.02 mm ızgarada rasterize). Sonuç (3810 temas): komşu temas mesafesi medyan **1.38 mm**,
+  gövde çapı medyan **1.26 mm**, taban ≈ **0.5 mm**, model alt z = **5.0 mm** (tüm parçalar).
+  Ankraj mesafesi taraması: 2.0 mm → temas sayısı Tango'nun medyan **0.96×**'i (1.5 → 1.47×, 2.5 → 0.68×).
+  **Varsayılanlar güncellendi:** ankraj 3.5→2.0 mm, gövde 1.0→1.25 mm, Z kaldırma 6→5 mm, taban 1.0→0.5 mm.
+  Not: ekran görüntüsündeki "Anchor distance 3.5" başka bir profilmiş; kullanıcının başarılı baskıları daha
+  sıkı. Yeni varsayılanlarla dva-head: 102 çubuk, 13 küçük ada (≤0.32 mm², Tango plakasındakiyle aynı
+  aralık); cockpit: 113 çubuk, 2 ada (0.02 mm²). Test: 106 geçti.
+- **4.5 [TASARIM]** — yayın izni beklenirken askıda; 4.6 (MVP arayüzü) 4.5 onayına bağlı. CLI ile MVP hazır.

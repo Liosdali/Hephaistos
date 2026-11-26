@@ -23,9 +23,9 @@ from .points import AnchorSettings, Anchors, generate_anchors
 @dataclass
 class BaseSettings:
     kind: str = "projected"       # projected | convex | none
-    thickness: float = 1.0
+    thickness: float = 0.5        # Tango D.va tabanı ≈ 0.5 mm
     margin: float = 2.5           # ayak çevresine tampon (mm)
-    chamfer: float = 0.5          # üst kenar pahı (sökmeyi kolaylaştırır)
+    chamfer: float = 0.2          # üst kenar pahı (sökmeyi kolaylaştırır)
     perforate: bool = True
     hole_diameter: float = 1.2
     hole_spacing: float = 3.0
@@ -34,7 +34,7 @@ class BaseSettings:
 
 @dataclass
 class SupportSettings:
-    z_lift: float = 6.0           # Tango "Z lift height"
+    z_lift: float = 5.0           # kullanıcının Tango projelerinde model alt z = 5.0 mm
     anchors: AnchorSettings = field(default_factory=AnchorSettings)
     bars: BarSettings = field(default_factory=BarSettings)
     base: BaseSettings = field(default_factory=BaseSettings)

@@ -9,13 +9,13 @@ from hephaistos.core.supports.base import BaseSettings, SupportSettings, auto_su
 def test_auto_support_lifts_and_connects():
     s = trimesh.creation.icosphere(subdivisions=4, radius=8)
     model, res = auto_support(s)
-    assert model.bounds[0][2] == pytest.approx(6.0)
+    assert model.bounds[0][2] == pytest.approx(5.0)
     sup = res.mesh()
     assert sup.bounds[0][2] == pytest.approx(0, abs=1e-6)
     assert res.base is not None
-    assert res.base.bounds[1][2] == pytest.approx(1.0)
+    assert res.base.bounds[1][2] == pytest.approx(0.5)
     feet = [b for b in res.structure.bars if not b.on_model]
-    assert all(b.end[2] == pytest.approx(1.0) for b in feet)  # ayaklar tabanın üstünde
+    assert all(b.end[2] == pytest.approx(0.5) for b in feet)  # ayaklar tabanın üstünde
     assert find_islands(trimesh.util.concatenate([model, sup])) == []
 
 

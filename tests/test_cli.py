@@ -42,6 +42,6 @@ def test_slice_with_repair_and_supports(tmp_path, capsys):
     assert main(["slice", str(p), "--repair", "--supports", "-o", str(out)]) == 0
     g = goo.GooFile.read(out)
     # 6 mm kaldırma + 12 mm küre → ~360 katman, ilk katmanda taban var
-    assert 355 <= len(g.layers) <= 362
+    assert 335 <= len(g.layers) <= 342  # 5 mm kaldırma + 12 mm küre
     assert g.layer_bitmap(0).any()
     assert "çubuk" in capsys.readouterr().err

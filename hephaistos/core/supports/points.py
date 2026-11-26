@@ -5,7 +5,7 @@ Kaynaklar, öncelik sırasıyla:
   2. Adalar: katman bazlı, alttaki katmana bağlanmayan bölgeler (analysis.find_islands)
   3. Overhang yüzeyleri: kritik açıdan yatık aşağı bakan yüzeylerde alanla orantılı örnekleme,
      alttan yukarı sıralı açgözlü (Poisson-disk benzeri) seyreltme, ankraj mesafesi kadar aralık
-Tango varsayılanları (kullanıcı ekran görüntüsü): kritik açı 45°, ankraj mesafesi 3.5 mm.
+Kritik açı 45°; ankraj mesafesi 2.0 mm (D.va projesindeki 3810 Tango temasına göre kalibre, DEVLOG 4.4).
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class Anchors:
 @dataclass
 class AnchorSettings:
     critical_angle: float = 45.0
-    spacing: float = 3.5          # ankraj mesafesi (mm)
+    spacing: float = 2.0          # ankraj mesafesi (mm) — kullanıcının başarılı Tango baskılarına kalibre (DEVLOG 4.4)
     min_spacing: float = 1.0      # öncelikli noktalar (minimum/ada) arası en az mesafe
     plate_clearance: float = 0.3  # bu yükseklikten alçak yüzeyler plakaya oturur, desteklenmez
     samples_per_mm2: float = 4.0

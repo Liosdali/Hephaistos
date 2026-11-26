@@ -23,12 +23,12 @@ def test_lifted_box_bottom_grid():
     box = lifted(trimesh.creation.box((14, 14, 4)))
     a = generate_anchors(box)
     assert np.allclose(a.points[:, 2], 5.0)
-    assert 9 <= len(a) <= 40
+    assert 30 <= len(a) <= 120
     d, _ = cKDTree(a.points).query(a.points, k=2)
     assert d[:, 1].min() >= 1.0 - 1e-9
     g = np.stack(np.meshgrid(np.linspace(-6.5, 6.5, 14), np.linspace(-6.5, 6.5, 14)), -1).reshape(-1, 2)
     dist, _ = cKDTree(a.points[:, :2]).query(g)
-    assert dist.max() < 3.5 * 1.15  # alt yüzün her yeri ankraj mesafesi içinde
+    assert dist.max() < 2.0 * 1.15  # alt yüzün her yeri ankraj mesafesi içinde
 
 
 def test_sphere_lowest_point_is_minimum():
