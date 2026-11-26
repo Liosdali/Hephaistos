@@ -43,7 +43,7 @@ Kurallar:
 ## Faz 4 — Destek v1
 - [x] 4.1 (2026-11-27) Ankraj noktası üretimi (overhang + yerel min + ada), Poisson-disk
 - [x] 4.2 (2026-11-27) Çubuk destek geometrisi (uç, gövde, top bağlantı), çarpışma ray-cast
-- [ ] 4.3 Taban plakası (standart + izdüşüm alanı), tabanda delik, Z kaldırma
+- [x] 4.3 (2026-11-27) Taban plakası (standart + izdüşüm alanı), tabanda delik, Z kaldırma
 - [ ] 4.4 `.vxp` desteklerinden referans istatistikleri (yoğunluk/çap/açı) → varsayılan profiller
 - [ ] 4.5 [TASARIM] Destek Modülü paneli + düzenleme modu
 - [ ] 4.6 Destek Modülünün uygulanması → **MVP: model → desteklenmiş .goo**
@@ -78,4 +78,5 @@ Kurallar:
 - [ ] 10.1 Windows .exe (PyInstaller), başlatma kısayolu
 
 ## Faz 11 — İyileştirmeler (plan bitince araştırmayla doldurulur)
+- [ ] 11.1 Destek doğrulama turu: destekli modelde kalan adaları (dva-head: 34→11) yeniden ankrajla ve kurulamayan ankrajları (7) yandan/ağaç destekle çöz — döngü ada=0 olana dek
 - [ ] 11.0 Onarım hızı: 200k köşeli parçada 11–13 s (check()/split tekrarları, MeshFix tüm gövdede) — hedef < 3 s

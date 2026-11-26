@@ -44,6 +44,20 @@ def cmd_slice(a) -> int:
     resin = profiles.resin(path=a.resin) if a.resin.endswith(".json") else profiles.resin(a.resin)
     printer = profiles.printer()
     mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate)
+    if a.repair:
+        from .core.repair import repair
+        mesh, rep = repair(mesh)
+        print("onarım: " + "; ".join(rep.steps), file=sys.stderr)
+    if a.supports:
+        from .core.supports.base import SupportSettings, auto_support
+        ss = SupportSettings(z_lift=a.z_lift)
+        ss.anchors.spacing = a.anchor_spacing
+        mesh, res = auto_support(mesh, ss)
+        sup = res.mesh()
+        if sup is not None:
+            mesh = trimesh.util.concatenate([mesh, sup])
+        print(f"destek: {len(res.structure.bars)} çubuk, {res.structure.skipped} atlandı, "
+              f"taban {'var' if res.base is not None else 'yok'}", file=sys.stderr)
     lo, hi = mesh.bounds
     vol = printer.build_volume
     if (lo < -1e-6).any() or (hi > vol).any():
@@ -89,6 +103,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--resin", default="normal", help="reçine profili adı veya .json yolu")
     s.add_argument("--keep-position", action="store_true", help="modeli plakaya ortalamadan konumunu koru")
     s.add_argument("--plate", type=int, default=1, help=".vxp projelerinde plaka numarası (1'den)")
+    s.add_argument("--repair", action="store_true", help="dilimlemeden önce otomatik onar")
+    s.add_argument("--supports", action="store_true", help="otomatik destek + taban ekle (Z kaldırma ile)")
+    s.add_argument("--z-lift", type=float, default=6.0, help="destekli modelde Z kaldırma (mm)")
+    s.add_argument("--anchor-spacing", type=float, default=3.5, help="ankraj mesafesi (mm)")
     s.set_defaults(fn=cmd_slice)
     i = sub.add_parser("info", help=".goo dosyası özeti")
     i.add_argument("file")

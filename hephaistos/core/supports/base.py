@@ -1,0 +1,113 @@
+"""Taban plakası (raft) ve otomatik destek hattı.
+
+Taban tipleri (Tango "Base" sekmesi):
+  - "projected": destek ayaklarının çevresinden (tampon) oluşan izdüşüm alanı — Tango'nun D.va
+    plakalarındaki yuvarlatılmış çokgenler
+  - "convex": tüm ayakları saran dışbükey taban
+  - "none": taban yok, ayaklar doğrudan plakaya
+Tabanda delikler (perforasyon) isteğe bağlıdır; reçinenin akmasını ve tabanın sökülmesini kolaylaştırır.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import trimesh
+from shapely.geometry import MultiPolygon, Point, Polygon
+from shapely.ops import unary_union
+
+from .geometry import BarSettings, SupportStructure, build_bars
+from .points import AnchorSettings, Anchors, generate_anchors
+
+
+@dataclass
+class BaseSettings:
+    kind: str = "projected"       # projected | convex | none
+    thickness: float = 1.0
+    margin: float = 2.5           # ayak çevresine tampon (mm)
+    chamfer: float = 0.5          # üst kenar pahı (sökmeyi kolaylaştırır)
+    perforate: bool = True
+    hole_diameter: float = 1.2
+    hole_spacing: float = 3.0
+    hole_keepout: float = 1.6     # ayak merkezine en yakın delik mesafesi
+
+
+@dataclass
+class SupportSettings:
+    z_lift: float = 6.0           # Tango "Z lift height"
+    anchors: AnchorSettings = field(default_factory=AnchorSettings)
+    bars: BarSettings = field(default_factory=BarSettings)
+    base: BaseSettings = field(default_factory=BaseSettings)
+
+
+def base_outline(feet_xy: np.ndarray, s: BaseSettings) -> Polygon | MultiPolygon | None:
+    if s.kind == "none" or len(feet_xy) == 0:
+        return None
+    pts = [Point(*p) for p in feet_xy]
+    if s.kind == "convex":
+        shape = unary_union(pts).convex_hull.buffer(s.margin, quad_segs=8)
+    else:
+        shape = unary_union([p.buffer(s.margin, quad_segs=8) for p in pts])
+        shape = shape.buffer(s.margin * 0.6, quad_segs=8).buffer(-s.margin * 0.6, quad_segs=8)  # boşlukları kapat
+    if s.perforate:
+        minx, miny, maxx, maxy = shape.bounds
+        xs = np.arange(minx + s.hole_spacing / 2, maxx, s.hole_spacing)
+        ys = np.arange(miny + s.hole_spacing / 2, maxy, s.hole_spacing)
+        g = np.stack(np.meshgrid(xs, ys), -1).reshape(-1, 2)
+        if len(g):
+            d = np.min(np.linalg.norm(g[:, None, :] - feet_xy[None, :, :], axis=2), axis=1)
+            inner = shape.buffer(-(s.hole_diameter / 2 + 0.8))
+            holes = [Point(*p).buffer(s.hole_diameter / 2, quad_segs=6) for p, dd in zip(g, d)
+                     if dd > s.hole_keepout and inner.contains(Point(*p))]
+            if holes:
+                shape = shape.difference(unary_union(holes))
+    return shape
+
+
+def base_mesh(outline, s: BaseSettings) -> trimesh.Trimesh | None:
+    if outline is None or outline.is_empty:
+        return None
+    polys = list(outline.geoms) if isinstance(outline, MultiPolygon) else [outline]
+    parts = []
+    for poly in polys:
+        if poly.area < 1e-3:
+            continue
+        lower_h = max(s.thickness - s.chamfer, s.thickness * 0.5)
+        parts.append(trimesh.creation.extrude_polygon(poly, lower_h))
+        if s.thickness - lower_h > 1e-6:
+            top = poly.buffer(-(s.thickness - lower_h))  # 45° pah
+            if not top.is_empty:
+                for tp in (list(top.geoms) if isinstance(top, MultiPolygon) else [top]):
+                    m = trimesh.creation.extrude_polygon(tp, s.thickness - lower_h)
+                    m.apply_translation((0, 0, lower_h))
+                    parts.append(m)
+    return trimesh.util.concatenate(parts) if parts else None
+
+
+@dataclass
+class SupportResult:
+    lift: float                     # modelin Z'de kaldırıldığı miktar
+    anchors: Anchors
+    structure: SupportStructure
+    base: trimesh.Trimesh | None
+    outline: object = None
+
+    def mesh(self) -> trimesh.Trimesh | None:
+        parts = [m for m in (self.structure.mesh(), self.base) if m is not None]
+        return trimesh.util.concatenate(parts) if parts else None
+
+
+def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None) -> tuple[trimesh.Trimesh, SupportResult]:
+    """Modeli Z'de kaldırır, ankraj → çubuk → taban üretir. Döner: (kaldırılmış model, destek sonucu)."""
+    s = s or SupportSettings()
+    m = mesh.copy()
+    lift = s.z_lift - m.bounds[0][2]
+    m.apply_translation((0, 0, lift))
+    bar_s = s.bars
+    base_z = s.base.thickness if s.base.kind != "none" else 0.0
+    bar_s = BarSettings(**{**bar_s.__dict__, "base_z": base_z})
+    anchors = generate_anchors(m, s.anchors)
+    st = build_bars(m, anchors, bar_s)
+    feet = np.array([b.end[:2] for b in st.bars if not b.on_model]).reshape(-1, 2)
+    outline = base_outline(feet, s.base)
+    return m, SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline)

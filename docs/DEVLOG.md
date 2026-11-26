@@ -94,3 +94,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   kontrolünden geçer. Gerçek parça meka-cockpit: 57 çubuk 0.7 s; adalar 6 → 2 (kalanlar 0.02 mm², boşaltılmış
   iç tavanda — Faz 7'de iç destek/boşaltma ile ele alınacak). Görsel kontrol: ekran görüntüsü alındı.
   Test: 5 geçti (desteklenen kutuda ada kalmıyor, model-üstü destek, uç/ayak genişlikleri).
+- **4.3 Taban + Z kaldırma + otomatik destek hattı** — `core/supports/base.py`: taban tipleri izdüşüm
+  (ayak tamponlarının birleşimi, boşluk kapatma) / dışbükey / yok; 0.5 mm pah; ayaklardan uzak delikler
+  (perforasyon); `auto_support()` = Z kaldırma (6 mm, Tango) → ankraj → çubuk → taban. CLI'ye
+  `--repair --supports --z-lift --anchor-spacing` eklendi → **komut satırından model → desteklenmiş .goo**.
+  Gerçek parça dva-head: 55 çubuk (3 model-üstü), 1.9 s; adalar 34 → 11, 7 ankraj kurulamadı
+  (altında model var) → Faz 11.1'e "destek doğrulama turu" eklendi. Görsel kontrol yapıldı.
+  Test: 10 geçti.

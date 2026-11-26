@@ -33,3 +33,15 @@ def test_bad_plate():
         pytest.skip()
     with pytest.raises(SystemExit):
         main(["slice", str(REF_DIR / "D.va.vxp"), "--plate", "9", "-o", "x.goo"])
+
+
+def test_slice_with_repair_and_supports(tmp_path, capsys):
+    p = tmp_path / "top.stl"
+    trimesh.creation.icosphere(subdivisions=3, radius=6).export(p)
+    out = tmp_path / "top.goo"
+    assert main(["slice", str(p), "--repair", "--supports", "-o", str(out)]) == 0
+    g = goo.GooFile.read(out)
+    # 6 mm kaldırma + 12 mm küre → ~360 katman, ilk katmanda taban var
+    assert 355 <= len(g.layers) <= 362
+    assert g.layer_bitmap(0).any()
+    assert "çubuk" in capsys.readouterr().err
