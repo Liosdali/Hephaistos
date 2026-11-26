@@ -12,7 +12,7 @@ Kurallar:
 - [x] 0.2 (2026-11-27) `core/formats/goo.py` okuyucu: başlık, önizlemeler, katman tanımları, RLE katman çözme → numpy bitmap
 - [x] 0.3 (2026-11-27) GOO yazıcı + 18 referans dosyada round-trip testi (bayt bayt eşit)
 - [x] 0.4 (2026-11-27) `core/formats/vxp.py`: Document.xml ayarları + `.bms` mesh/destek çözme → trimesh
-- [ ] 0.5 Profiller: `profiles/saturn3ultra.json` + `resins/normal.json` (referans .goo'dan)
+- [x] 0.5 (2026-11-27) Profiller: `profiles/saturn3ultra.json` + `resins/normal.json` (referans .goo'dan)
 - [ ] 0.6 `core/mesh_io.py` (STL/OBJ/3MF yükle-kaydet, birim uyarısı) + `core/scene.py` (model + matris + plaka)
 - [ ] 0.7 Uygulama iskeleti: PySide6 ana pencere (onaylı A düzeni, docs/03-tasarim.md) + PyVista görünüm + plaka/yapı hacmi
 

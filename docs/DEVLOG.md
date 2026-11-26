@@ -21,3 +21,6 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   `plate_mesh()`. D.va: 19 parça → 3 plaka (= Meka-D.va_1/2/3.goo). Test: 3 geçti.
   **Önemli bulgu (rasterizer için):** .goo bitmap'inde sütun = x/0.019, satır = y/0.024 (aynasız);
   Y aynası yazıcıya `y_mirror` bayrağıyla bildiriliyor.
+- **0.5 Profiller** — `profiles/saturn3ultra.json`, `profiles/resins/normal.json`, `core/profiles.py`.
+  Değerler referans .goo başlığıyla test ediliyor (çözünürlük, hacim, piksel boyutu, Y ayna, iki aşamalı
+  kaldırma/geri dönüş, geçiş katmanları). Test: 2 geçti.
