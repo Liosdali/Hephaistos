@@ -119,3 +119,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Bilinen sınır: görünür yüzey/estetik puanlanmıyor (kullanıcı yönü bilinçli olabilir) → Faz 11'e not.
   Uygulama: "Yönlendir" aracı plakadaki modelleri en iyi yöne çevirir (geri alınabilir), gerekçe ipucu
   satırında. Test: tüm paket geçti.
+- **5.2 Diz / Çoğalt / çoklu plaka** — `core/arrange.py`: raf yerleşimi (büyükten küçüğe, gerekirse 90°
+  döndürme, 3 mm aralık + 2.5 mm destek tabanı payı, plaka ortasına hizalama, Z korunur), sığmayanlar
+  yeni plakalara taşar; `overlaps()`, `duplicate()`. `commands.SetPlacements` (matris + plaka, geri alınabilir).
+  Uygulama: içe aktarmada çakışma varsa otomatik dizme (0.7'deki "üst üste binme" sorunu çözüldü), "Diz" ve
+  "Çoğalt" araçları, taşmada plaka sekmeleri otomatik açılır, sekmeye tıklayınca o plaka gösterilir.
+  Test: tüm paket geçti.

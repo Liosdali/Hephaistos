@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
 
 from ..core import mesh_io, profiles
 from ..core import transform as T
-from ..core.commands import AddObjects, SetMatrices, UndoStack
+from ..core.commands import AddObjects, SetMatrices, SetPlacements, UndoStack
+from ..core import arrange as A
 from ..core.scene import Scene
 from ..core.slicing.export_goo import estimate_print, format_duration
 from . import theme
@@ -216,6 +217,7 @@ class MainWindow(QMainWindow):
         pl.setContentsMargins(0, 0, 0, 0)
         pl.setSpacing(2)
         self.plate_group = QButtonGroup(self)
+        self.plate_group.idClicked.connect(self.switch_plate)
         self.plate_layout = pl
         self._add_plate_tab(0)
         add = QPushButton("+", objectName="plateTab")
@@ -283,6 +285,10 @@ class MainWindow(QMainWindow):
             self.drop_selected_to_plate()
         elif key == "orient":
             self.auto_orient()
+        elif key == "arrange":
+            self.arrange_plate()
+        elif key == "duplicate":
+            self.duplicate_last()
         else:
             self.hint.setText(f"“{dict((k, l) for k, l, _ in TOOLS)[key].replace(chr(10), ' ')}” henüz uygulanmadı — bkz. docs/PROGRESS.md")
 
@@ -314,6 +320,8 @@ class MainWindow(QMainWindow):
             for o in added:  # scene.add zaten ekledi; komut geri alınabilirlik için kaydedilir
                 self.scene.objects.remove(o)
             self.history.push(AddObjects(self.scene, added, "içe aktar"))
+            if A.overlaps(self.scene.on_plate(self.current_plate)):
+                self.arrange_plate()
         if paths and self.project_name == "Adsız proje":
             self.project_name = paths[0].stem
         if warnings:
@@ -324,6 +332,39 @@ class MainWindow(QMainWindow):
         objs = self.scene.on_plate(self.current_plate)
         if objs:
             self.history.push(SetMatrices(objs, [T.drop_to_plate(o) for o in objs], "plakaya indir"))
+
+    def switch_plate(self, idx: int) -> None:
+        self.current_plate = idx
+        self._history_changed()
+
+    def arrange_plate(self) -> None:
+        """Geçerli plakadaki nesneleri diz; sığmayanlar yeni plakalara taşar (geri alınabilir)."""
+        objs = self.scene.on_plate(self.current_plate)
+        if not objs:
+            return
+        pl = A.arrange(objs, self.printer.build_volume, base_margin=2.5, first_plate=self.current_plate)
+        # yeni plaka numaralarını mevcutların sonuna kaydır
+        extra = sorted({p.plate for p in pl if p.plate != self.current_plate})
+        remap = {p: self.scene.plate_count + i for i, p in enumerate(extra)}
+        plates = [remap.get(p.plate, p.plate) for p in pl]
+        self.history.push(SetPlacements([p.obj for p in pl], [p.matrix for p in pl], plates, "diz"))
+        while self.scene.plate_count < max(plates) + 1:
+            self.scene.plate_count += 1
+            cur = self.current_plate
+            self._add_plate_tab(self.scene.plate_count - 1)
+            self.plate_group.button(cur).setChecked(True)
+            self.current_plate = cur
+        moved = sum(1 for p in plates if p != self.current_plate)
+        self.hint.setText(f"{len(pl)} model dizildi" + (f" · {moved} model yeni plakaya taşındı" if moved else ""))
+        self._history_changed()
+
+    def duplicate_last(self) -> None:
+        objs = self.scene.on_plate(self.current_plate)
+        if not objs:
+            return
+        copies = A.duplicate(objs[-1], 1)
+        self.history.push(AddObjects(self.scene, copies, "çoğalt"))
+        self.arrange_plate()
 
     def auto_orient(self) -> None:
         """Plakadaki her nesneyi en iyi puanlı yöne çevirir (geri alınabilir); ipucu satırında gerekçe."""
@@ -354,7 +395,7 @@ class MainWindow(QMainWindow):
     def _history_changed(self) -> None:
         """Her komuttan sonra görünümü sahneyle eşitle."""
         if self.viewport:
-            present = {o.id for o in self.scene.objects}
+            present = {o.id for o in self.scene.objects if o.plate == self.current_plate and o.visible}
             for oid in list(self.viewport._actors):
                 if oid not in present:
                     self.viewport.remove_object(oid)

@@ -110,3 +110,23 @@ class UndoStack:
     def _changed(self) -> None:
         if self.on_change:
             self.on_change()
+
+
+@dataclass
+class SetPlacements(Command):
+    """Matris + plaka birlikte (Diz)."""
+    objects: list[SceneObject]
+    new_matrices: list[np.ndarray]
+    new_plates: list[int]
+    text: str = "diz"
+    old: list[tuple] = field(default_factory=list)
+
+    def do(self) -> None:
+        self.old = [(o.matrix.copy(), o.plate) for o in self.objects]
+        for o, m, p in zip(self.objects, self.new_matrices, self.new_plates):
+            o.matrix = np.array(m, float)
+            o.plate = p
+
+    def undo(self) -> None:
+        for o, (m, p) in zip(self.objects, self.old):
+            o.matrix, o.plate = m, p

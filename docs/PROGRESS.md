@@ -50,7 +50,7 @@ Kurallar:
 
 ## Faz 5 — Otomatik yönlendirme & yerleşim
 - [x] 5.1 (2026-11-27) Aday üretimi + puanlama (overhang, destek hacmi, kesit/peel, yükseklik)
-- [ ] 5.2 Diz (destekleri hesaba katarak), çoğalt, çoklu plaka
+- [x] 5.2 (2026-11-27) Diz (destekleri hesaba katarak), çoğalt, çoklu plaka
 
 ## Faz 6 — Destek v2
 - [ ] 6.1 Akıllı destek (küme, kısa destek filtresi, dik uç, top temas, alçak nokta güçlendirme)

@@ -92,3 +92,40 @@ def test_plates(app):
     w.add_plate()
     assert w.scene.plate_count == 2 and w.current_plate == 1
     w.close()
+
+
+def test_import_arranges_and_duplicate(app, tmp_path):
+    from hephaistos.core.arrange import overlaps
+    paths = []
+    for i in range(3):
+        p = tmp_path / f"k{i}.stl"
+        trimesh.creation.box((20, 20, 5)).export(p)
+        paths.append(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths(paths)
+    assert not overlaps(w.scene.objects)
+    w.on_tool("duplicate")
+    assert len(w.scene.objects) == 4 and not overlaps(w.scene.objects)
+    w.close()
+
+
+def test_arrange_overflow_creates_plate_tabs(app, tmp_path):
+    p = tmp_path / "b.stl"
+    trimesh.creation.box((70, 55, 5)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p] * 8)
+    assert w.scene.plate_count >= 2
+    assert w.plate_group.button(1) is not None
+    w.close()
+
+
+def test_switch_plate_filters_objects(app, tmp_path):
+    p = tmp_path / "b.stl"
+    trimesh.creation.box((70, 55, 5)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p] * 8)
+    n0 = w.obj_list.count()
+    w.switch_plate(1)
+    assert w.current_plate == 1 and w.obj_list.count() == len(w.scene.on_plate(1))
+    assert n0 + w.obj_list.count() <= 8
+    w.close()
