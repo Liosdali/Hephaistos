@@ -35,3 +35,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Gerçek ekran görüntüsüyle görsel kontrol yapıldı. Bulunan hata: çoklu nesnede istatistik (düzeltildi + test).
   Bilinen: her yeni model plaka ortasına eklenir → üst üste biner (5.2 Diz ile çözülecek); "Baskı süresi" 2.5'te.
   Test: 44 geçti.
+- **1.1–1.2 Dönüşüm + geri al/yinele** — `core/transform.py`: taşı/konuma taşı (XY merkez + alt Z, Tango
+  konvansiyonu), döndür (merkez etrafında), ölçek (uniform/eksen, plakada kalır), hedef boyuta ölçek,
+  ayna, plakaya indir, ortala, yüze yatır, en büyük düz yüzeye yatır. Saf fonksiyonlar → yeni matris.
+  `core/commands.py`: SetMatrices / AddObjects / RemoveObjects + UndoStack (limit 200, değişim geri çağrısı).
+  Uygulama: Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, başlıktaki geri/yinele düğmeleri, içe aktarma ve "Plakaya"
+  geri alınabilir. Test: 56 geçti.

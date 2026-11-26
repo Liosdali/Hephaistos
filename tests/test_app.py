@@ -53,6 +53,24 @@ def test_multiple_objects_stats(app, tmp_path):
     w.close()
 
 
+def test_undo_import_and_drop(app, tmp_path):
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 10)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    o = w.scene.objects[0]
+    o.matrix[2, 3] += 15  # havaya kaldır
+    w.on_tool("onplate")
+    assert o.world_bounds()[0][2] == pytest.approx(0)
+    w.undo()
+    assert o.world_bounds()[0][2] == pytest.approx(15)
+    w.undo()
+    assert w.scene.objects == []
+    w.redo()
+    assert w.scene.objects == [o]
+    w.close()
+
+
 def test_plates(app):
     w = MainWindow(use_3d=False)
     w.add_plate()

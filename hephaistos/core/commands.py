@@ -1,0 +1,112 @@
+"""Geri alınabilir komutlar ve geri al/yinele yığını."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+import numpy as np
+
+from .scene import Scene, SceneObject
+
+
+class Command:
+    text = "komut"
+
+    def do(self) -> None: ...
+
+    def undo(self) -> None: ...
+
+
+@dataclass
+class SetMatrices(Command):
+    """Bir veya daha fazla nesnenin matrisini değiştirir (taşı/döndür/ölçek/ayna/yatır)."""
+    objects: list[SceneObject]
+    new: list[np.ndarray]
+    text: str = "dönüşüm"
+    old: list[np.ndarray] = field(default_factory=list)
+
+    def do(self) -> None:
+        self.old = [o.matrix.copy() for o in self.objects]
+        for o, m in zip(self.objects, self.new):
+            o.matrix = np.array(m, float)
+
+    def undo(self) -> None:
+        for o, m in zip(self.objects, self.old):
+            o.matrix = m
+
+
+@dataclass
+class AddObjects(Command):
+    scene: Scene
+    objects: list[SceneObject]
+    text: str = "ekle"
+
+    def do(self) -> None:
+        for o in self.objects:
+            if o not in self.scene.objects:
+                self.scene.objects.append(o)
+
+    def undo(self) -> None:
+        for o in self.objects:
+            if o in self.scene.objects:
+                self.scene.objects.remove(o)
+
+
+@dataclass
+class RemoveObjects(AddObjects):
+    text: str = "sil"
+
+    def do(self) -> None:
+        AddObjects.undo(self)
+
+    def undo(self) -> None:
+        AddObjects.do(self)
+
+
+class UndoStack:
+    def __init__(self, limit: int = 200, on_change: Callable[[], None] | None = None):
+        self._done: list[Command] = []
+        self._undone: list[Command] = []
+        self.limit = limit
+        self.on_change = on_change
+
+    def push(self, cmd: Command) -> None:
+        cmd.do()
+        self._done.append(cmd)
+        self._undone.clear()
+        if len(self._done) > self.limit:
+            self._done.pop(0)
+        self._changed()
+
+    def undo(self) -> bool:
+        if not self._done:
+            return False
+        cmd = self._done.pop()
+        cmd.undo()
+        self._undone.append(cmd)
+        self._changed()
+        return True
+
+    def redo(self) -> bool:
+        if not self._undone:
+            return False
+        cmd = self._undone.pop()
+        cmd.do()
+        self._done.append(cmd)
+        self._changed()
+        return True
+
+    @property
+    def can_undo(self) -> bool:
+        return bool(self._done)
+
+    @property
+    def can_redo(self) -> bool:
+        return bool(self._undone)
+
+    def history(self) -> list[str]:
+        return [c.text for c in self._done]
+
+    def _changed(self) -> None:
+        if self.on_change:
+            self.on_change()

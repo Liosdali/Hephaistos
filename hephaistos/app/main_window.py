@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import mesh_io, profiles
+from ..core import transform as T
+from ..core.commands import AddObjects, SetMatrices, UndoStack
 from ..core.scene import Scene
 from . import theme
 from .icons import icon
@@ -75,6 +77,7 @@ class MainWindow(QMainWindow):
         self.printer = profiles.printer()
         self.resin = profiles.resin()
         self.scene = Scene(self.printer)
+        self.history = UndoStack(on_change=self._history_changed)
         self.project_name = "Adsız proje"
         self.setWindowTitle("Hephaistos")
         self.resize(1440, 900)
@@ -131,6 +134,7 @@ class MainWindow(QMainWindow):
         g.addLayout(mid, 0, 1, Qt.AlignCenter)
         right = QHBoxLayout()
         right.addStretch(1)
+        self.title_buttons: dict[str, QToolButton] = {}
         for key, ic, tip in [("undo", "geri", "Geri al (Ctrl+Z)"), ("redo", "ileri", "Yinele (Ctrl+Y)"),
                              ("settings", "ayar", "Ayarlar"), ("help", "yardim", "Yardım")]:
             b = QToolButton(objectName="iconBtn")
@@ -138,6 +142,9 @@ class MainWindow(QMainWindow):
             b.setToolTip(tip)
             b.setAccessibleName(tip)
             right.addWidget(b)
+            self.title_buttons[key] = b
+        self.title_buttons["undo"].clicked.connect(self.undo)
+        self.title_buttons["redo"].clicked.connect(self.redo)
         g.addLayout(right, 0, 2)
         for c in range(3):
             g.setColumnStretch(c, 1)
@@ -236,10 +243,12 @@ class MainWindow(QMainWindow):
             a.setShortcut(QKeySequence(k))
             a.triggered.connect(lambda _=False, n=name: self.viewport and self.viewport.view(n))
             self.addAction(a)
-        o = QAction(self)
-        o.setShortcut(QKeySequence.Open)
-        o.triggered.connect(self.open_files)
-        self.addAction(o)
+        for seq, fn in [(QKeySequence.Open, self.open_files), (QKeySequence.Undo, self.undo),
+                        (QKeySequence.Redo, self.redo), (QKeySequence("Ctrl+Y"), self.redo)]:
+            a = QAction(self)
+            a.setShortcut(seq)
+            a.triggered.connect(fn)
+            self.addAction(a)
 
     def resizeEvent(self, e) -> None:  # kaplamaları konumlandır
         super().resizeEvent(e)
@@ -290,15 +299,18 @@ class MainWindow(QMainWindow):
 
     def load_paths(self, paths: list[Path]) -> None:
         warnings = []
+        added = []
         for p in paths:
             try:
                 for res in mesh_io.load(p):
-                    obj = self.scene.add(res.name, res.mesh, plate=getattr(self, "current_plate", 0))
+                    added.append(self.scene.add(res.name, res.mesh, plate=getattr(self, "current_plate", 0)))
                     warnings += [f"{res.name}: {w}" for w in res.warnings]
-                    if self.viewport:
-                        self.viewport.set_object(obj.id, obj.world_mesh())
             except Exception as ex:  # kullanıcıya göster, uygulamayı düşürme
                 warnings.append(f"{p.name}: {ex}")
+        if added:
+            for o in added:  # scene.add zaten ekledi; komut geri alınabilirlik için kaydedilir
+                self.scene.objects.remove(o)
+            self.history.push(AddObjects(self.scene, added, "içe aktar"))
         if paths and self.project_name == "Adsız proje":
             self.project_name = paths[0].stem
         if warnings:
@@ -306,13 +318,33 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def drop_selected_to_plate(self) -> None:
-        import trimesh
-        for o in self.scene.on_plate(self.current_plate):
-            lo, _ = o.world_bounds()
-            o.matrix = trimesh.transformations.translation_matrix((0, 0, -lo[2])) @ o.matrix
-            if self.viewport:
-                self.viewport.set_object(o.id, o.world_mesh(), o.supports)
-        self.refresh()
+        objs = self.scene.on_plate(self.current_plate)
+        if objs:
+            self.history.push(SetMatrices(objs, [T.drop_to_plate(o) for o in objs], "plakaya indir"))
+
+    def undo(self) -> None:
+        if not self.history.undo():
+            self.hint.setText("Geri alınacak işlem yok")
+
+    def redo(self) -> None:
+        if not self.history.redo():
+            self.hint.setText("Yinelenecek işlem yok")
+
+    def _history_changed(self) -> None:
+        """Her komuttan sonra görünümü sahneyle eşitle."""
+        if self.viewport:
+            present = {o.id for o in self.scene.objects}
+            for oid in list(self.viewport._actors):
+                if oid not in present:
+                    self.viewport.remove_object(oid)
+            for o in self.scene.objects:
+                if o.plate == self.current_plate and o.visible:
+                    self.viewport.set_object(o.id, o.world_mesh(), o.supports)
+        if hasattr(self, "title_buttons"):
+            self.title_buttons["undo"].setEnabled(self.history.can_undo)
+            self.title_buttons["redo"].setEnabled(self.history.can_redo)
+        if hasattr(self, "info"):
+            self.refresh()
 
     def dragEnterEvent(self, e) -> None:
         if e.mimeData().hasUrls():

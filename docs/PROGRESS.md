@@ -17,8 +17,8 @@ Kurallar:
 - [x] 0.7 (2026-11-27) Uygulama iskeleti: PySide6 ana pencere (onaylı A düzeni, docs/03-tasarim.md) + PyVista görünüm + plaka/yapı hacmi
 
 ## Faz 1 — Dönüşüm (çekirdek)
-- [ ] 1.1 `core/transform.py`: taşı/döndür/ölçek, plakaya indir, ortala, yüzeye yatır, ayna + testler
-- [ ] 1.2 Komut deseni + geri al/yinele (`core/commands.py`)
+- [x] 1.1 (2026-11-27) `core/transform.py`: taşı/döndür/ölçek, plakaya indir, ortala, yüzeye yatır, ayna + testler
+- [x] 1.2 (2026-11-27) Komut deseni + geri al/yinele (`core/commands.py`)
 - [ ] 1.3 [TASARIM] Taşı/Döndür/Ölçekle yüzen panelleri + gizmo
 - [ ] 1.4 Panellerin uygulanması (onaydan sonra)
 
