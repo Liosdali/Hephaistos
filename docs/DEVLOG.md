@@ -88,3 +88,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   yüzeye oturtulmuş), overhang yüzeylerinde alan ağırlıklı örnekleme + alttan yukarı açgözlü seyreltme
   (ankraj mesafesi 3.5 mm, kritik açı 45° — Tango varsayılanları). Gerçek parçalar: dva-head 62 ankraj
   (1.7 s), meka-cockpit 57 (0.3 s). Test: 6 geçti (alt yüz kapsama ≤ 1.15×mesafe, sivri uç, dik duvar).
+- **4.2 Çubuk destek geometrisi** — `core/supports/geometry.py`: uç (modele 0.2 mm gömülü, 0.48→0.8 mm koni,
+  Tango "Top part connection" değerleri), gövde (1.0 mm), ayak (2.0 mm koni) ya da alttaki model yüzeyine
+  ters uçla oturan model-üstü destek; gövde yolu 5 ışınla (merkez + yarıçap+boşluk ofsetleri) çarpışma
+  kontrolünden geçer. Gerçek parça meka-cockpit: 57 çubuk 0.7 s; adalar 6 → 2 (kalanlar 0.02 mm², boşaltılmış
+  iç tavanda — Faz 7'de iç destek/boşaltma ile ele alınacak). Görsel kontrol: ekran görüntüsü alındı.
+  Test: 5 geçti (desteklenen kutuda ada kalmıyor, model-üstü destek, uç/ayak genişlikleri).

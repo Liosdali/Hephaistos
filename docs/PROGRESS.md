@@ -42,7 +42,7 @@ Kurallar:
 
 ## Faz 4 — Destek v1
 - [x] 4.1 (2026-11-27) Ankraj noktası üretimi (overhang + yerel min + ada), Poisson-disk
-- [ ] 4.2 Çubuk destek geometrisi (uç, gövde, top bağlantı), çarpışma ray-cast
+- [x] 4.2 (2026-11-27) Çubuk destek geometrisi (uç, gövde, top bağlantı), çarpışma ray-cast
 - [ ] 4.3 Taban plakası (standart + izdüşüm alanı), tabanda delik, Z kaldırma
 - [ ] 4.4 `.vxp` desteklerinden referans istatistikleri (yoğunluk/çap/açı) → varsayılan profiller
 - [ ] 4.5 [TASARIM] Destek Modülü paneli + düzenleme modu
