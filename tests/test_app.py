@@ -32,7 +32,7 @@ def test_load_and_stats(app, tmp_path):
     s = w.stats()
     assert s["objects"] == 1
     assert s["ml"] == pytest.approx(8.0)
-    assert s["layers"] == 400
+    assert s["layers"] == 400  # 20 mm / 0.05 = 400 (ceil(400 - 0.5))
     assert w.obj_list.count() == 1
     assert "kup" in w.title_label.text()
     w.close()

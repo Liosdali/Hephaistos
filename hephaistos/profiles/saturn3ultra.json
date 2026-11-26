@@ -2,11 +2,25 @@
   "id": "saturn3ultra",
   "name": "ELEGOO Saturn 3 Ultra",
   "printer_type": "ELEGOO Saturn 3 Ultra",
-  "resolution": [11520, 5120],
-  "pixel_size_um": [19.0, 24.0],
-  "build_volume_mm": [218.88, 122.88, 260.0],
-  "mirror": {"x": false, "y": true},
+  "resolution": [
+    11520,
+    5120
+  ],
+  "pixel_size_um": [
+    19.0,
+    24.0
+  ],
+  "build_volume_mm": [
+    218.88,
+    122.88,
+    260.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
   "format": "goo",
   "grey_scale_level": 1,
-  "notes": "Değerler Tango 4.0.24 çıktısı Meka-D.va_3.goo başlığından ve ELEGOO spesifikasyonundan."
+  "notes": "Değerler Tango 4.0.24 çıktısı Meka-D.va_3.goo başlığından ve ELEGOO spesifikasyonundan. layer_overhead_s: Tango süre tahmininde katman başına sabit ek (18 referans .goo ile doğrulandı).",
+  "layer_overhead_s": 2.5
 }

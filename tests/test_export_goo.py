@@ -67,3 +67,24 @@ def test_dva_slices_match_tango(k, cell):
         a = rasterize(sr.layer_segments(i), (11520, 5120), (0.019, 0.024)) > 0
         b = ref.layer_bitmap(i) > 0
         assert (a & b).sum() / max(1, (a | b).sum()) > 0.999
+
+
+@pytest.mark.slow
+def test_time_estimate_matches_all_tango_files():
+    from hephaistos.core.slicing.export_goo import estimate_time
+    from tests.conftest import goo_files
+    files = goo_files()
+    if not files:
+        pytest.skip("referans yok")
+    for p in files:
+        g = goo.GooFile.read(p)
+        est = estimate_time([l.params for l in g.layers], 2.5)
+        assert est == pytest.approx(g.params["printing_time"], abs=1.5), p.name
+
+
+def test_estimate_print_and_format():
+    from hephaistos.core.slicing.export_goo import estimate_print, format_duration
+    t = estimate_print(769, profiles.resin(), profiles.printer())
+    assert t == pytest.approx(8469, abs=2)  # Meka-D.va_3 ile aynı katman sayısı ve profil
+    assert format_duration(t) == "2 sa 21 dk"
+    assert format_duration(90) == "2 dk"

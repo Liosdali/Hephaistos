@@ -23,6 +23,7 @@ from ..core import mesh_io, profiles
 from ..core import transform as T
 from ..core.commands import AddObjects, SetMatrices, UndoStack
 from ..core.scene import Scene
+from ..core.slicing.export_goo import estimate_print, format_duration
 from . import theme
 from .icons import icon
 
@@ -374,14 +375,16 @@ class MainWindow(QMainWindow):
         size = (hi - lo) if lo is not None else [0, 0, 0]
         return {
             "machine": self.printer["name"].replace("ELEGOO ", ""), "resin": self.resin["name"],
-            "layers": math.ceil(top / lh) if top else 0, "ml": ml, "g": ml * self.resin["density_g_ml"],
+            "layers": max(0, math.ceil(top / lh - 0.5 - 1e-9)) if top else 0,  # slicer ile aynı
+            "ml": ml, "g": ml * self.resin["density_g_ml"],
             "size": size, "thickness_um": lh * 1000, "objects": len(objs),
         }
 
     def refresh(self) -> None:
         self.title_label.setText(f"Hephaistos - [{self.project_name}]")
         s = self.stats()
-        rows = [("Makine:", "", s["machine"]), ("Reçine:", "", s["resin"]), ("Baskı süresi:", "", "—"),
+        dur = format_duration(estimate_print(s["layers"], self.resin, self.printer)) if s["layers"] else "—"
+        rows = [("Makine:", "", s["machine"]), ("Reçine:", "", s["resin"]), ("Baskı süresi:", "", dur),
                 ("Kalınlık:", "", f"{s['thickness_um']:.0f} µm"), ("Katman:", "", str(s["layers"])),
                 ("Hacim:", "", f"{s['ml']:.2f} ml"), ("Ağırlık:", "", f"{s['g']:.2f} g"),
                 ("Boyut:", "X", f"{s['size'][0]:.2f} mm"), ("", "Y", f"{s['size'][1]:.2f} mm"),

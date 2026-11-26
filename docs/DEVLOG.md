@@ -55,3 +55,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Kararlar: katman sayısı = ceil(tepe/h − 0.5) (Tango'nun son kısmi katmanı atması); geçiş pozlaması
   yarımda yukarı 2 ondalık (10.625→10.63). Hız: ~15–30 ms/katman rasterizasyon (numba nogil).
   Açık: baskı süresi (6547 s vs Tango 8469 s) ve hacim (6061 vs 6425 mm³) → 2.5. Test: 68 geçti.
+- **2.5 Süre / hacim / ağırlık** — 18 referans .goo analizi: Tango süresi = pozlama + iki aşamalı hareket
+  süreleri + beklemeler + **katman başına sabit 2.5 s** (pozlamadan bağımsız; tüm dosyalarda ±1 s).
+  `layer_overhead_s` yazıcı profiline eklendi; arayüzde "Baskı süresi" artık gösteriliyor.
+  Hacim: Tango başlığı = model mesh hacmi + destek mesh hacmi (üst üste binen kısımları iki kez sayar);
+  Tango'nun kendi bitmap'lerinden sayılan hacim bizim piksel hacmimizle aynı (6060.9 mm³). **Karar:**
+  piksel tabanlı (gerçek reçine) hacim korunur. Arayüz katman sayısı formülü dilimleyiciyle eşitlendi.
+  Test: 70 geçti.

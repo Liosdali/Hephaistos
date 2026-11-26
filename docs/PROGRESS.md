@@ -27,7 +27,7 @@ Kurallar:
 - [x] 2.2 (2026-11-27) `slicing/rasterizer.py`: 11520×5120, 19×24 µm, Y ayna, even-odd dolgu, (ops.) AA
 - [x] 2.3 (2026-11-27) GOO dışa aktarma: başlık + iki aşamalı hareket + geçiş katmanları + önizleme resimleri
 - [x] 2.4 (2026-11-27) Doğrulama: D.va.vxp → kendi .goo'muz ↔ Meka-D.va_*.goo katman karşılaştırması (piksel farkı raporu)
-- [ ] 2.5 Süre / hacim / ağırlık tahmini (Tango değerleriyle karşılaştır)
+- [x] 2.5 (2026-11-27) Süre / hacim / ağırlık tahmini (Tango değerleriyle karşılaştır)
 - [ ] 2.6 CLI: `hephaistos slice model.stl -o out.goo`
 - [ ] 2.7 [TASARIM] DİLİMLEME sekmesi (katman önizleme + parametreler)
 - [ ] 2.8 DİLİMLEME sekmesinin uygulanması

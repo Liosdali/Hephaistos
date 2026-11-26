@@ -64,9 +64,13 @@ def _move_time(dist_mm: float, speed_mm_min: float) -> float:
     return 0.0 if speed_mm_min <= 0 else dist_mm / speed_mm_min * 60.0
 
 
-def estimate_time(params: list[dict]) -> float:
-    """Kaba baskı süresi (s): pozlama + iki aşamalı hareketler + beklemeler (2.5'te kalibre edilecek)."""
-    t = 0.0
+def estimate_time(params: list[dict], layer_overhead_s: float = 2.5) -> float:
+    """Baskı süresi (s): pozlama + iki aşamalı hareketler + beklemeler + katman başına sabit ek.
+
+    Tango 4.0.24 ile aynı model: 18 referans .goo dosyasında printing_time = bu toplam (±1 s);
+    sabit ek Saturn 3 Ultra için 2.5 s/katman (yazıcı profili `layer_overhead_s`).
+    """
+    t = layer_overhead_s * len(params)
     for p in params:
         t += p["exposure_time"] + p["light_off_time"] + p["before_lift_time"] + p["after_lift_time"] + p["after_retract_time"]
         t += _move_time(p["lift_distance"], p["lift_speed"]) + _move_time(p["second_lift_distance"], p["second_lift_speed"])
@@ -153,7 +157,8 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
         "bottom_second_retract_distance": b["retract"][1][0], "bottom_second_retract_speed": b["retract"][1][1],
         "second_retract_distance": n["retract"][1][0], "second_retract_speed": n["retract"][1][1],
         "bottom_light_pwm": resin["bottom_light_pwm"], "light_pwm": resin["light_pwm"],
-        "per_layer_setting": False, "printing_time": int(round(estimate_time(params))),
+        "per_layer_setting": False,
+        "printing_time": int(round(estimate_time(params, printer.data.get("layer_overhead_s", 2.5)))),
         "total_volume": volume, "total_weight": weight,
         "total_price": weight / 1000.0 * resin.get("price_per_kg", 0.0),
         "price_unit": _fixed(resin.get("price_unit", "$"), 8), "layer_content_offset": 0,
@@ -163,3 +168,16 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
                     [goo.GooLayer(p, d) for p, d in zip(params, datas)])
     g.write(path)
     return g
+
+
+def estimate_print(n_layers: int, resin: profiles.Resin, printer: profiles.Printer) -> float:
+    """Katman sayısından süre tahmini (s) — arayüz bilgi kaplaması için."""
+    lh = resin["layer_thickness_mm"]
+    ex = layer_exposures(n_layers, resin)
+    params = [_layer_params(i, (i + 1) * lh, ex[i], resin) for i in range(n_layers)]
+    return estimate_time(params, printer.data.get("layer_overhead_s", 2.5))
+
+
+def format_duration(seconds: float) -> str:
+    m = int(round(seconds / 60))
+    return f"{m // 60} sa {m % 60} dk" if m >= 60 else f"{m} dk"
