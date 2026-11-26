@@ -14,3 +14,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   **birebir aynı RLE baytlarını** üretiyor (tür seçimi, uzunluk kodlaması, checksum aynı).
   Test: 25 geçti (4.5 s). Not: gri (01) ve fark (10) RLE parçaları referanslarda yok (AA kapalı) —
   belirtime göre yazıldı, yalnızca kendi tur testimizle doğrulandı; AA eklenirken yeniden doğrulanacak.
+- **0.4 VXP okuyucu** — `core/formats/vxp.py`. `.bms` biçimi tersine çözüldü: 264 bayt başlık;
+  MeshKernel = V, F, float32 noktalar, (a,b,c,bayrak) üçgenler, sonda bbox + 4×4 matris;
+  SupportKernelEx = destek mesh'i + çubuk/ankraj kayıtları (kayıtlar 4.4'te çözülecek).
+  Tango çoklu plakayı ızgara halinde dizer (plaka 2: +Y, plaka 3: +X, aralık ≈ 50 mm) → `plates()`,
+  `plate_mesh()`. D.va: 19 parça → 3 plaka (= Meka-D.va_1/2/3.goo). Test: 3 geçti.
+  **Önemli bulgu (rasterizer için):** .goo bitmap'inde sütun = x/0.019, satır = y/0.024 (aynasız);
+  Y aynası yazıcıya `y_mirror` bayrağıyla bildiriliyor.
