@@ -111,3 +111,11 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   sıkı. Yeni varsayılanlarla dva-head: 102 çubuk, 13 küçük ada (≤0.32 mm², Tango plakasındakiyle aynı
   aralık); cockpit: 113 çubuk, 2 ada (0.02 mm²). Test: 106 geçti.
 - **4.5 [TASARIM]** — yayın izni beklenirken askıda; 4.6 (MVP arayüzü) 4.5 onayına bağlı. CLI ile MVP hazır.
+- **5.1 Otomatik yönlendirme** — `core/orient.py`: 120 Fibonacci yönü + 12 büyük düz yüzey normali; her aday
+  azaltılmış mesh'te (≤20k üçgen) overhang alanı, destek hacmi tahmini, en büyük katman kesiti (24 kaba
+  dilim, 0.5 mm ızgara) ve yükseklikle puanlanır; adaylar arası normalize ağırlıklı toplam; ≥15° farklı
+  en iyi 3 öneri + açıklama. 80k üçgen ~1 s, gerçek parçalar 0.8–3.2 s.
+  Kullanıcının Tango yönleriyle karşılaştırma: overhang −27…−74 %, en büyük kesit −7…−57 %, yükseklik +4…+77 %.
+  Bilinen sınır: görünür yüzey/estetik puanlanmıyor (kullanıcı yönü bilinçli olabilir) → Faz 11'e not.
+  Uygulama: "Yönlendir" aracı plakadaki modelleri en iyi yöne çevirir (geri alınabilir), gerekçe ipucu
+  satırında. Test: tüm paket geçti.

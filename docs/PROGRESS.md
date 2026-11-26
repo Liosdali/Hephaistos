@@ -49,7 +49,7 @@ Kurallar:
 - [ ] 4.6 Destek Modülünün uygulanması → **MVP: model → desteklenmiş .goo**
 
 ## Faz 5 — Otomatik yönlendirme & yerleşim
-- [ ] 5.1 Aday üretimi + puanlama (overhang, destek hacmi, kesit/peel, yükseklik)
+- [x] 5.1 (2026-11-27) Aday üretimi + puanlama (overhang, destek hacmi, kesit/peel, yükseklik)
 - [ ] 5.2 Diz (destekleri hesaba katarak), çoğalt, çoklu plaka
 
 ## Faz 6 — Destek v2
@@ -79,4 +79,5 @@ Kurallar:
 
 ## Faz 11 — İyileştirmeler (plan bitince araştırmayla doldurulur)
 - [ ] 11.1 Destek doğrulama turu: destekli modelde kalan adaları (dva-head: 34→11) yeniden ankrajla ve kurulamayan ankrajları (7) yandan/ağaç destekle çöz — döngü ada=0 olana dek
+- [ ] 11.2 Yönlendirmede "görünür yüz" koruması: kullanıcı işaretlediği yüzeye destek düşürmeyen yönleri tercih et
 - [ ] 11.0 Onarım hızı: 200k köşeli parçada 11–13 s (check()/split tekrarları, MeshFix tüm gövdede) — hedef < 3 s

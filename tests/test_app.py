@@ -71,6 +71,22 @@ def test_undo_import_and_drop(app, tmp_path):
     w.close()
 
 
+def test_auto_orient_tool(app, tmp_path):
+    p = tmp_path / "levha.stl"
+    trimesh.creation.box((30, 30, 1.5)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    o = w.scene.objects[0]
+    h0 = o.world_bounds()[1][2]
+    w.on_tool("orient")
+    lo, hi = o.world_bounds()
+    assert hi[2] > h0 * 3 and lo[2] == pytest.approx(0, abs=1e-6)  # dik/eğik konuma geçti
+    assert "puan" in w.hint.text()
+    w.undo()
+    assert o.world_bounds()[1][2] == pytest.approx(h0)
+    w.close()
+
+
 def test_plates(app):
     w = MainWindow(use_3d=False)
     w.add_plate()

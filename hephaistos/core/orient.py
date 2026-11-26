@@ -1,0 +1,123 @@
+"""Otomatik yönlendirme (Tango "Orientation").
+
+Adaylar: Fibonacci küresi üzerinde N "aşağı" yönü + en büyük düz yüzey gruplarının normalleri.
+Her aday için (azaltılmış mesh üzerinde, model 5 mm kaldırılmış varsayılarak):
+  overhang   : kritik açıdan yatık aşağı bakan alan (mm²)
+  support    : destek hacmi tahmini = Σ izdüşüm alanı × (yüzeyin z'si + kaldırma) (mm³)
+  peel       : en büyük katman kesit alanı (mm²) — ayrılma (FEP) kuvveti göstergesi
+  height     : Z yüksekliği (mm) → katman sayısı / baskı süresi
+Puan = ağırlıklı, adaylar arasında en küçüğe göre normalize edilmiş toplam (küçük = iyi).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import trimesh
+from trimesh import transformations as tf
+
+from .slicing.slicer import rasterize, slice_mesh
+
+
+@dataclass
+class OrientSettings:
+    n_directions: int = 120
+    n_facets: int = 12
+    critical_angle: float = 45.0
+    z_lift: float = 5.0
+    max_faces: int = 20000
+    peel_slices: int = 24
+    peel_cell_mm: float = 0.5
+    weights: dict = field(default_factory=lambda: {"overhang": 1.0, "support": 1.0, "peel": 1.5, "height": 0.5})
+
+
+@dataclass
+class Candidate:
+    rotation: np.ndarray          # 4×4, modeli bu yöne çeviren dönüş (merkez etrafında)
+    down: np.ndarray              # modelin yerel koordinatında plakaya bakacak yön
+    metrics: dict
+    score: float = 0.0
+    parts: dict = field(default_factory=dict)  # puan bileşenleri (normalize)
+
+    def describe(self) -> str:
+        m = self.metrics
+        return (f"puan {self.score:.2f} · overhang {m['overhang']:.0f} mm² · destek ~{m['support'] / 1000:.1f} cm³ · "
+                f"en büyük kesit {m['peel']:.0f} mm² · yükseklik {m['height']:.1f} mm")
+
+
+def fibonacci_sphere(n: int) -> np.ndarray:
+    i = np.arange(n) + 0.5
+    phi = np.arccos(1 - 2 * i / n)
+    theta = np.pi * (1 + 5 ** 0.5) * i
+    return np.c_[np.cos(theta) * np.sin(phi), np.sin(theta) * np.sin(phi), np.cos(phi)]
+
+
+def rotation_down(d) -> np.ndarray:
+    """Yerel `d` yönünü −Z'ye çeviren 4×4 dönüş."""
+    return trimesh.geometry.align_vectors(np.asarray(d, float), [0, 0, -1.0])
+
+
+def _reduced(mesh: trimesh.Trimesh, max_faces: int) -> trimesh.Trimesh:
+    if len(mesh.faces) <= max_faces:
+        return mesh
+    try:
+        from .repair import decimate
+        return decimate(mesh, target_faces=max_faces)
+    except Exception:
+        return mesh
+
+
+def evaluate(mesh: trimesh.Trimesh, rot: np.ndarray, s: OrientSettings) -> dict:
+    v = trimesh.transform_points(mesh.vertices, rot)
+    v[:, 2] -= v[:, 2].min()
+    tri = v[mesh.faces]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    area2 = np.linalg.norm(n, axis=1)
+    nz = np.divide(n[:, 2], area2, out=np.zeros_like(area2), where=area2 > 0)
+    area = area2 / 2
+    over = -nz > np.cos(np.radians(s.critical_angle))
+    zc = tri[:, :, 2].mean(axis=1)
+    overhang = float(area[over].sum())
+    support = float((area[over] * -nz[over] * (zc[over] + s.z_lift)).sum())
+    height = float(v[:, 2].max())
+    m2 = trimesh.Trimesh(v - [v[:, 0].min() - 1, v[:, 1].min() - 1, 0], mesh.faces, process=False)
+    lh = max(height / s.peel_slices, 0.05)
+    sr = slice_mesh(m2, lh)
+    w = int((np.ptp(v[:, 0]) + 2) / s.peel_cell_mm) + 2
+    h = int((np.ptp(v[:, 1]) + 2) / s.peel_cell_mm) + 2
+    buf = np.zeros((h, w), np.uint8)
+    peel = 0.0
+    for i in range(sr.n_layers):
+        bm = rasterize(sr.layer_segments(i), (w, h), (s.peel_cell_mm, s.peel_cell_mm), out=buf)
+        peel = max(peel, float(np.count_nonzero(bm)) * s.peel_cell_mm ** 2)
+    return {"overhang": overhang, "support": support, "peel": peel, "height": height}
+
+
+def candidates(mesh: trimesh.Trimesh, s: OrientSettings | None = None, top: int = 3) -> list[Candidate]:
+    """En iyi `top` yönlendirmeyi döner (en iyi başta). Mesh yerel koordinatlarında değerlendirilir."""
+    s = s or OrientSettings()
+    m = _reduced(mesh, s.max_faces)
+    dirs = list(fibonacci_sphere(s.n_directions))
+    if len(m.facets):
+        order = np.argsort(m.facets_area)[::-1][: s.n_facets]
+        dirs += [m.facets_normal[i] for i in order]
+    center = m.bounds.mean(axis=0)
+    cands = []
+    for d in dirs:
+        r = rotation_down(d)
+        rot = tf.translation_matrix(center) @ r @ tf.translation_matrix(-center)
+        cands.append(Candidate(rot, np.asarray(d, float), evaluate(m, rot, s)))
+    keys = list(s.weights)
+    mins = {k: min(c.metrics[k] for c in cands) for k in keys}
+    span = {k: max(max(c.metrics[k] for c in cands) - mins[k], 1e-6) for k in keys}
+    for c in cands:
+        c.parts = {k: (c.metrics[k] - mins[k]) / span[k] for k in keys}
+        c.score = float(sum(s.weights[k] * c.parts[k] for k in keys))
+    cands.sort(key=lambda c: c.score)
+    out: list[Candidate] = []
+    for c in cands:  # birbirine çok benzeyen yönleri ele (≥ 15°)
+        if all(np.degrees(np.arccos(np.clip(np.dot(c.down, o.down), -1, 1))) >= 15 for o in out):
+            out.append(c)
+        if len(out) == top:
+            break
+    return out

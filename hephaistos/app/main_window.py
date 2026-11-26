@@ -281,6 +281,8 @@ class MainWindow(QMainWindow):
             self.open_files()
         elif key == "onplate":
             self.drop_selected_to_plate()
+        elif key == "orient":
+            self.auto_orient()
         else:
             self.hint.setText(f"“{dict((k, l) for k, l, _ in TOOLS)[key].replace(chr(10), ' ')}” henüz uygulanmadı — bkz. docs/PROGRESS.md")
 
@@ -322,6 +324,24 @@ class MainWindow(QMainWindow):
         objs = self.scene.on_plate(self.current_plate)
         if objs:
             self.history.push(SetMatrices(objs, [T.drop_to_plate(o) for o in objs], "plakaya indir"))
+
+    def auto_orient(self) -> None:
+        """Plakadaki her nesneyi en iyi puanlı yöne çevirir (geri alınabilir); ipucu satırında gerekçe."""
+        from ..core.orient import candidates
+        objs = self.scene.on_plate(self.current_plate)
+        if not objs:
+            self.hint.setText("Yönlendirilecek model yok")
+            return
+        new, notes = [], []
+        for o in objs:
+            best = candidates(o.world_mesh())[0]
+            tmp_matrix = best.rotation @ o.matrix
+            from ..core.scene import SceneObject
+            tmp = SceneObject(o.name, o.mesh, tmp_matrix)
+            new.append(T.drop_to_plate(tmp))
+            notes.append(f"{o.name}: {best.describe()}")
+        self.history.push(SetMatrices(objs, new, "otomatik yönlendir"))
+        self.hint.setText(notes[0] if len(notes) == 1 else f"{len(notes)} model yönlendirildi — {notes[0]}")
 
     def undo(self) -> None:
         if not self.history.undo():
