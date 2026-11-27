@@ -125,6 +125,9 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None,
         sup = st.mesh()
         comb = trimesh.util.concatenate([m, sup]) if sup is not None else m
         isl = find_islands(comb, cell_mm=s.anchors.island_cell_mm, min_area_mm2=s.verify_min_area)
+        # taban henüz eklenmediği için destek ayakları (model altında) sahte ada görünür → yok say
+        model_floor = float(m.bounds[0][2]) - 1e-3
+        isl = [i for i in isl if i.z >= model_floor]
         if not isl:
             break
         P, N = _project_up(m, np.array([[i.x, i.y, i.z] for i in isl]))

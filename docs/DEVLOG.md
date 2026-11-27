@@ -198,3 +198,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   mesh normalleriyle — azaltılmış mesh indeksleri değiştiği için). Aynı maske `AnchorSettings.exclude_faces`
   ile desteklere de verilebilir (6.3). Test: korunan üst yüz asla aşağı bakmıyor. Arayüz işaretleme aracı
   Destek Modülü tasarım onayına bağlı.
+- **11.3 Destek yoğunluğu — hata düzeltmesi** — Fazladan çubukların kaynağı bir hataydı: doğrulama turu
+  adaları tabansız destekli modelde arıyordu; 0.5 mm'de başlayan her destek ayağı "ada" sayılıp üstüne yeni
+  ankraj ekleniyordu (kokpitte gerçek ada 0 iken +48 çubuk). Model tabanının altındaki adalar artık yok
+  sayılıyor. Sonuç (Tango oranı): dva-head 1.25→**0.95**, cockpit 1.45→**1.02**, dva-legs 1.53→**0.97**,
+  dva-body 1.61→**1.07**; kalan ada (≥0.05 mm²) 0/0/1/1, süre de düştü (head 5.3→4.8 s). Test: tüm paket geçti.
