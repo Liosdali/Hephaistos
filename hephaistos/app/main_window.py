@@ -77,8 +77,13 @@ class FloatingPanel(QFrame):
 class MainWindow(QMainWindow):
     def __init__(self, use_3d: bool = True):
         super().__init__()
-        self.printer = profiles.printer()
-        self.resin = profiles.resin()
+        from ..core import settings as S
+        self.settings = S.load()
+        try:
+            self.printer = profiles.printer(self.settings.default_printer)
+            self.resin = profiles.resin(self.settings.default_resin, printer=self.printer["id"])
+        except ValueError:  # silinmiş kullanıcı profili → yerleşik varsayılan
+            self.printer, self.resin = profiles.printer(), profiles.resin()
         self.scene = Scene(self.printer)
         self.history = UndoStack(on_change=self._history_changed)
         self.project_path: Path | None = None
@@ -117,7 +122,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtCore import QTimer
         self._autosave_timer = QTimer(self)
         self._autosave_timer.timeout.connect(self.autosave)
-        self._autosave_timer.start(120_000)
+        self._apply_autosave_interval()
         self.refresh()
 
     # ------------------------------------------------------------ yapı
@@ -159,6 +164,7 @@ class MainWindow(QMainWindow):
             self.title_buttons[key] = b
         self.title_buttons["undo"].clicked.connect(self.undo)
         self.title_buttons["redo"].clicked.connect(self.redo)
+        self.title_buttons["settings"].clicked.connect(self.open_settings)
         g.addLayout(right, 0, 2)
         for c in range(3):
             g.setColumnStretch(c, 1)
@@ -595,6 +601,34 @@ class MainWindow(QMainWindow):
             self.hint.setText("Yinelenecek işlem yok")
 
     # ------------------------------------------------------------ proje
+    def _apply_autosave_interval(self) -> None:
+        m = self.settings.autosave_minutes
+        if m > 0:
+            self._autosave_timer.start(m * 60_000)
+        else:
+            self._autosave_timer.stop()
+
+    def _remember_recent(self, path) -> None:
+        from ..core import settings as S
+        self.settings.add_recent(path)
+        try:
+            S.save(self.settings)
+        except OSError:
+            pass
+
+    def open_settings(self) -> bool:
+        from ..core import settings as S
+        from .settings_dialog import SettingsDialog
+        dlg = SettingsDialog(self, self.settings)
+        if dlg.exec() != SettingsDialog.Accepted:
+            return False
+        self.settings = dlg.result_settings()
+        S.save(self.settings)
+        self._apply_autosave_interval()
+        if dlg.open_path and Path(dlg.open_path).exists():
+            self.open_project(dlg.open_path)
+        return True
+
     def add_calibration_part(self):
         """Pozlama kalibrasyon parçasını geçerli plakaya ekler (geri alınabilir)."""
         from ..core.calibration import calibration_part, describe
@@ -634,6 +668,7 @@ class MainWindow(QMainWindow):
     def save_project(self, path: str | Path) -> None:
         P.save(self.scene, path, resin_id=self.resin.get("id", "normal"), extra=self._project_extra())
         self.project_path = Path(path)
+        self._remember_recent(path)
         self.project_name = self.project_path.stem
         self.dirty = False
         P.clear_recovery()
@@ -667,6 +702,8 @@ class MainWindow(QMainWindow):
         self.current_plate = 0
         self.plate_group.button(0).setChecked(True)
         self.project_path = None if recovered else Path(path)
+        if not recovered:
+            self._remember_recent(path)
         self.project_name = "Kurtarılan proje" if recovered else Path(path).stem
         if self.viewport:
             self.viewport.clear_objects()

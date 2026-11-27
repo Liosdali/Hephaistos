@@ -16,3 +16,10 @@ def small_goo():
     if not files:
         pytest.skip("referans .goo dosyaları yok")
     return min(files, key=lambda p: p.stat().st_size)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_user_data(tmp_path, monkeypatch):
+    """Testler gerçek %LOCALAPPDATA%\Hephaistos (ayarlar, son projeler, kullanıcı profilleri) dosyalarına dokunmaz."""
+    if "HEPHAISTOS_DATA" not in __import__("os").environ:
+        monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "_userdata"))

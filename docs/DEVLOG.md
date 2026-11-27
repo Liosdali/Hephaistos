@@ -357,3 +357,8 @@ Bu maddeler Faz 13'e eklendi.
   Tanımları → "Kalibrasyon parçası ekle" (seçili yazıcı/reçineyi uygular ve parçayı plakaya ekler; ipucu satırında
   ölçüler). Test: su geçirmez; Saturn 3 Ultra çözünürlüğünde her delik merkezi boş, en ince 0.3 mm pim dahil her
   pim LCD'de dolu.
+- **13.5 Ayarlar penceresi** — `core/settings.py` (settings.json: varsayılan yazıcı/reçine, otomatik kayıt dk
+  (0 = kapalı), son 8 proje; bozuk dosya → varsayılanlar, atomik yazım) + `app/settings_dialog.py` (başlık
+  çubuğu dişlisi). Uygulama açılışta varsayılan profilleri yükler (silinmiş kullanıcı profili → yerleşik), proje
+  kaydet/aç son projelere eklenir, listeden çift tıkla açılır. Test yalıtımı: conftest'te otomatik fixture ile
+  her test ayrı HEPHAISTOS_DATA kullanır — testler artık kullanıcının gerçek ayar/son proje dosyasına yazamaz.

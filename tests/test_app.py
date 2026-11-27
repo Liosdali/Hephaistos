@@ -405,3 +405,39 @@ def test_add_calibration_part(app):
     w.undo(); w.undo()                                                  # dizme + ekleme
     assert o not in w.scene.objects
     w.close()
+
+
+def test_settings_defaults_recent_and_autosave(app, tmp_path):
+    from hephaistos.app.settings_dialog import SettingsDialog
+    from hephaistos.core import settings as S
+    S.save(S.Settings(default_printer="mars5ultra", default_resin="abs_like", autosave_minutes=0))
+    w = MainWindow(use_3d=False)
+    assert w.printer["id"] == "mars5ultra" and w.resin["id"] == "abs_like"
+    assert not w._autosave_timer.isActive()                           # 0 = kapalı
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((5, 5, 5)).export(p)
+    w.load_paths([p])
+    f = tmp_path / "proje.hep"
+    w.save_project(f)
+    assert S.load().recent_projects[0] == str(f.resolve())
+    d = SettingsDialog(w, w.settings)
+    assert d.printer.currentData() == "mars5ultra" and d.recent.count() == 1
+    d.autosave.setValue(5)
+    s2 = d.result_settings()
+    assert s2.autosave_minutes == 5 and s2.recent_projects == [str(f.resolve())]
+    w.close()
+    S.save(S.Settings(default_printer="silinmis_profil"))             # olmayan profil → çökmez
+    w2 = MainWindow(use_3d=False)
+    assert w2.printer["id"] == "saturn3ultra"
+    w2.close()
+
+
+def test_settings_file_corrupt_falls_back(tmp_path):
+    from hephaistos.core import settings as S
+    S.path().parent.mkdir(parents=True, exist_ok=True)
+    S.path().write_text("{bozuk", "utf-8")
+    assert S.load() == S.Settings()
+    s = S.Settings()
+    for i in range(12):
+        s.add_recent(tmp_path / f"p{i}.hep")
+    assert len(s.recent_projects) == S.MAX_RECENT and s.recent_projects[0].endswith("p11.hep")
