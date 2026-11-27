@@ -11,6 +11,7 @@ Piksel merkezi örneklenir: (sütun + 0.5, satır + 0.5).
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -160,7 +161,7 @@ class SliceResult:
 
 
 def slice_mesh(mesh: trimesh.Trimesh, layer_height: float, plane_offset: float = 0.5,
-               top: float | None = None) -> SliceResult:
+               top: float | None = None, threads: int | None = None) -> SliceResult:
     """Mesh'i katmanlara böler. Katman i, z = (i + plane_offset) × layer_height düzleminde kesilir.
 
     Katman sayısı: kesit düzlemi modelin tepesinin altında kalan katmanlar (Tango ile aynı;
@@ -171,15 +172,53 @@ def slice_mesh(mesh: trimesh.Trimesh, layer_height: float, plane_offset: float =
     z0 = plane_offset * layer_height
     tri = np.ascontiguousarray(mesh.triangles, dtype=np.float64)
     normals = np.ascontiguousarray(mesh.face_normals, dtype=np.float64)
-    total = _count(tri, z0, layer_height, n)
-    layer = np.empty(total, np.int32)
-    seg = np.empty((total, 4), np.float64)
-    k = _slice(tri, normals, z0, layer_height, n, layer, seg)
-    layer, seg = layer[:k], seg[:k]
-    order = np.argsort(layer, kind="stable")
-    layer, seg = layer[order], seg[order]
-    starts = np.searchsorted(layer, np.arange(n + 1)).astype(np.int64)
+    layer, seg = _slice_parallel(tri, normals, z0, layer_height, n, threads)
+    starts = np.zeros(n + 1, np.int64)
+    if len(layer):
+        np.cumsum(np.bincount(layer, minlength=n), out=starts[1:])
+        layer, seg = _bucket(layer, seg, starts)
     return SliceResult(layer_height, z0 + np.arange(n) * layer_height, layer, seg, starts)
+
+
+def _slice_parallel(tri, normals, z0, lh, n, threads):
+    """Üçgenleri parçalara bölüp `_slice`'ı (nogil) iş parçacıklarında çalıştırır; sonuç parça sırasıyla
+    birleştirilir, yani tek iş parçacıklı sürümle aynı parça sırası (yüz sırası) korunur."""
+    from concurrent.futures import ThreadPoolExecutor
+    nf = len(tri)
+    parts = max(1, min(threads or (os.cpu_count() or 4), nf // 20000 or 1))
+    bounds = np.linspace(0, nf, parts + 1).astype(np.int64)
+
+    def run(c):
+        t, nr = tri[bounds[c]:bounds[c + 1]], normals[bounds[c]:bounds[c + 1]]
+        total = _count(t, z0, lh, n)
+        lay = np.empty(total, np.int32)
+        sg = np.empty((total, 4), np.float64)
+        k = _slice(t, nr, z0, lh, n, lay, sg)
+        return lay[:k], sg[:k]
+
+    if parts == 1:
+        return run(0)
+    with ThreadPoolExecutor(parts) as ex:
+        res = list(ex.map(run, range(parts)))
+    return np.concatenate([r[0] for r in res]), np.concatenate([r[1] for r in res])
+
+
+@njit(cache=True, nogil=True)
+def _bucket(layer, seg, starts):
+    """Kararlı sayma sıralaması (katmana göre) — argsort'tan ~3× hızlı, aynı sıra."""
+    pos = starts[:-1].copy()
+    out_l = np.empty_like(layer)
+    out_s = np.empty_like(seg)
+    for j in range(layer.shape[0]):
+        L = layer[j]
+        p = pos[L]
+        out_l[p] = L
+        out_s[p, 0] = seg[j, 0]
+        out_s[p, 1] = seg[j, 1]
+        out_s[p, 2] = seg[j, 2]
+        out_s[p, 3] = seg[j, 3]
+        pos[L] = p + 1
+    return out_l, out_s
 
 
 def rasterize(segments: np.ndarray, resolution: tuple[int, int], pixel_mm: tuple[float, float],

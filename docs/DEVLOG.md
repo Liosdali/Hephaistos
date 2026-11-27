@@ -388,3 +388,8 @@ aktarılıyor; dilimleme tek iş parçacığında 6 s (D.va); AA çekirdekte var
 - **14.3 Tüm plakaları dışa aktar** — Birden çok plaka varsa görünen düğme: her dolu plaka için ayrı dosya
   (`ad_plaka1.goo` …), boş plakalar atlanır, geçerli plakanın hazır dilimi yeniden kullanılır, tek ilerleme
   çubuğunda sırayla. Test: 3 plakalı projede 2 dosya, 40'ar katman, boş plaka dosyası yok.
+- **14.4 Paralel dilimleme** — `slice_mesh`: üçgenler iş parçacığı sayısı kadar parçaya bölünüp mevcut nogil
+  `_slice` çekirdeği eşzamanlı çalıştırılıyor (parça sırasıyla birleştirme → yüz sırası korunur); argsort yerine
+  numba kararlı sayma sıralaması (`_bucket`). D.va plakası (3.8 M üçgen, 46 M kesit parçası): 5.1 s → 1.46 s,
+  sonuç tek iş parçacıklı sürümle bit düzeyinde aynı (test). DİLİMLEME sekmesi toplamı 13 s → 8.8 s; kalan
+  süre önizleme rasterleştirme + ada doğrulama (sonraki iyileştirme adayı). Tango karşılaştırma testleri geçiyor.

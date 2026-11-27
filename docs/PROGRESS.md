@@ -119,6 +119,6 @@ Kurallar:
 - [x] 14.1 (2026-11-27) "Geçmiş" düğmesi işlevsiz: geri-al yığınını listeleyen panel, bir adıma tıklayınca oraya dön
 - [x] 14.2 (2026-11-27) Dışa aktarmayı arka plana al + ilerleme çubuğu (büyük plakada .goo yazımı arayüzü donduruyor)
 - [x] 14.3 (2026-11-27) Tüm plakaları dışa aktar: her plaka için ayrı .goo (ad_plakaN.goo)
-- [ ] 14.4 Dilimlemeyi paralelleştir (katman aralıklarını iş parçacıklarına böl) — D.va 6 s hedef ≤ 2 s
+- [x] 14.4 (2026-11-27) Dilimlemeyi paralelleştir (katman aralıklarını iş parçacıklarına böl) — D.va 6 s hedef ≤ 2 s
 - [ ] 14.5 Kenar yumuşatma (AA) seçeneği Plaka Tanımları'nda + GOO gri seviye doğrulaması
 - [ ] 14.6 Faz sonunda paketi yeniden üret + selftest

@@ -72,3 +72,15 @@ def test_supersampled_grey_edges():
     bm = rasterize_supersampled(sr.layer_segments(5), RES, PX, level=4)
     vals = np.unique(bm)
     assert 255 in vals and len(vals) > 2  # kenarlarda ara gri tonlar
+
+
+def test_parallel_slicing_identical_to_single_thread():
+    import numpy as np
+    import trimesh
+    from hephaistos.core.slicing.slicer import slice_mesh
+    m = trimesh.creation.icosphere(subdivisions=6, radius=12)   # 80k üçgen → birden çok parça
+    m.apply_translation((30, 30, 12))
+    a = slice_mesh(m, 0.05, threads=1)
+    b = slice_mesh(m, 0.05, threads=8)
+    assert np.array_equal(a.starts, b.starts) and np.array_equal(a.segments, b.segments)
+    assert np.all(np.diff(b.layer_index) >= 0)                   # katmana göre sıralı
