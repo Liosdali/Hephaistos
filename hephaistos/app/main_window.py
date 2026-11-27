@@ -301,6 +301,31 @@ class MainWindow(QMainWindow):
             a.setShortcut(seq)
             a.triggered.connect(fn)
             self.addAction(a)
+        # araç kısayolları (metin kutuları harf tuşlarını önce kendileri alır, çakışmaz)
+        self.tool_shortcuts = {"M": "move", "R": "rotate", "S": "scale", "H": "repair", "U": "support",
+                               "B": "hollow", "O": "orient", "A": "arrange", "Ctrl+E": "slice"}
+        for seq, key in self.tool_shortcuts.items():
+            a = QAction(self)
+            a.setShortcut(QKeySequence(seq))
+            a.triggered.connect(lambda _=False, k=key: self.on_tool(k))
+            self.addAction(a)
+            b = self.tool_buttons.get(key)
+            if b is not None:
+                b.setToolTip(f"{b.text().replace(chr(10), ' ')} ({seq})")
+        esc = QAction(self)
+        esc.setShortcut(QKeySequence("Esc"))
+        esc.triggered.connect(self.escape)
+        self.addAction(esc)
+
+    def escape(self) -> None:
+        """Esc: açık aracı kapatır; DİLİMLEME'deyse HAZIRLIK'a döner."""
+        if not self.tool_panel.isHidden():
+            if getattr(self, "support_panel", None) and self.support_panel.edit_btn.isChecked():
+                self.support_panel.edit_btn.setChecked(False)
+            self.tool_panel.hide()
+            self._tool_panel_closed()
+        elif not self.slice_view.isHidden():
+            self._module_changed(0)
 
     def resizeEvent(self, e) -> None:  # kaplamaları konumlandır
         super().resizeEvent(e)

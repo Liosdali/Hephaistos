@@ -339,3 +339,6 @@ Bu maddeler Faz 13'e eklendi.
   Gizle/Göster, Sil Del); kısayollar yalnız liste odaktayken çalışır (sayı kutularında Del'i çalmaz). Yıkıcı
   işlemler yalnız gerçekten seçili nesnelere uygulanır (seçim yoksa "plakadaki tümü" varsayılanı burada YOK).
   Gizli nesneler listede soluk "(gizli)" etiketiyle. Yeni `SetAttribute` komutu; hepsi geri alınabilir.
+- **13.2 Araç kısayolları** — M taşı, R döndür, S ölçekle, H onar, U destek, B boşalt, O yönlendir, A diz,
+  Ctrl+E dilimle; Esc açık paneli (ve elle destek düzenlemeyi) kapatır, DİLİMLEME'de HAZIRLIK'a döner. Araç
+  ipuçlarında kısayol yazıyor. Harf kısayolları metin/sayı kutularında yazarken tetiklenmez (Qt önceliği).

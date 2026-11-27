@@ -348,3 +348,23 @@ def test_object_list_operations(app, tmp_path):
         w.undo()
     assert o.name != "Kafa" and o not in w.scene.objects or o.name != "Kafa"   # adlandırma da geri alındı
     w.close()
+
+
+def test_tool_shortcuts_and_escape(app, tmp_path):
+    from PySide6.QtGui import QKeySequence
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 10)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    acts = {a.shortcut().toString(): a for a in w.actions()}
+    assert {"M", "R", "S", "H", "U", "Ctrl+E", "Esc"} <= set(acts)
+    assert "(M)" in w.tool_buttons["move"].toolTip()
+    acts["R"].trigger()
+    assert w.active_tool == "rotate" and not w.tool_panel.isHidden()
+    acts["Esc"].trigger()
+    assert w.tool_panel.isHidden() and w.active_tool is None
+    acts["Ctrl+E"].trigger()
+    assert not w.slice_view.isHidden()
+    acts["Esc"].trigger()
+    assert w.slice_view.isHidden() and not w.toolbar.isHidden()
+    w.close()

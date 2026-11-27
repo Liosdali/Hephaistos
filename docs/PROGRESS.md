@@ -108,7 +108,7 @@ Kurallar:
 
 ## Faz 13 — Kullanılabilirlik ve paketleme (Faz 12 sonrası iyileştirme taraması)
 - [x] 13.1 (2026-11-27) Nesne listesi bağlam menüsü: sil (Del), yeniden adlandır, gizle/göster, çoğalt; geri alınabilir
-- [ ] 13.2 Araç kısayolları: M/R/S (taşı/döndür/ölçekle), H (onar), U (destek), Ctrl+E (dilimle), Esc (paneli kapat)
+- [x] 13.2 (2026-11-27) Araç kısayolları: M/R/S (taşı/döndür/ölçekle), H (onar), U (destek), Ctrl+E (dilimle), Esc (paneli kapat)
 - [ ] 13.3 DİLİMLEME önizlemesinde ada (desteksiz başlangıç) vurgusu: o katmanda yeni başlayan bölgeler kırmızı
 - [ ] 13.4 Kalibrasyon modeli üretici: pozlama testi için ince detaylı test parçası (pim, delik, duvar, köprü) STL
 - [ ] 13.5 Ayarlar penceresi (başlık çubuğu dişlisi): varsayılan yazıcı/reçine, otomatik kayıt aralığı, son projeler
