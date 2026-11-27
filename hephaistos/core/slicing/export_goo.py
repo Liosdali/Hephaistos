@@ -78,6 +78,18 @@ def estimate_time(params: list[dict], layer_overhead_s: float = 2.5) -> float:
     return t
 
 
+def _rendered_previews(mesh, preview_meshes, footprint) -> tuple[bytes, bytes]:
+    """3B işlenmiş önizleme (core.preview); bir hata olursa ayak izi önizlemesine düşer."""
+    try:
+        from ..preview import render_preview
+        model, sup = preview_meshes if preview_meshes else (mesh, None)
+        big = render_preview(model, sup, goo.BIG_PREVIEW)
+        small = cv2.resize(big, goo.SMALL_PREVIEW, interpolation=cv2.INTER_AREA)
+        return goo.rgb_to_preview(small), goo.rgb_to_preview(big)
+    except Exception:  # noqa: BLE001 — önizleme baskıyı asla engellemesin
+        return _preview(footprint, goo.SMALL_PREVIEW), _preview(footprint, goo.BIG_PREVIEW)
+
+
 def _preview(footprint: np.ndarray, size: tuple[int, int]) -> bytes:
     """Ayak izinden (yukarıdan görünüm) lavanta renkli önizleme; en-boy korunur."""
     h, w = footprint.shape
@@ -95,7 +107,10 @@ def _preview(footprint: np.ndarray, size: tuple[int, int]) -> bytes:
 
 def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printer | None = None,
                resin: profiles.Resin | None = None, progress: Callable[[int, int], None] | None = None,
-               threads: int = 8, slice_result: SliceResult | None = None) -> goo.GooFile:
+               threads: int = 8, slice_result: SliceResult | None = None,
+               preview_meshes: tuple | None = None) -> goo.GooFile:
+    """`preview_meshes=(model, destek|None)` verilirse yazıcı ekranı önizlemesi 3B işlenir (model lavanta,
+    destek mercan); verilmezse tüm mesh model renginde işlenir."""
     printer = printer or profiles.printer()
     resin = resin or profiles.resin()
     lh = resin["layer_thickness_mm"]
@@ -181,7 +196,8 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
         "price_unit": _fixed(resin.get("price_unit", "$"), 8), "layer_content_offset": 0,
         "grey_scale_level": int(printer["grey_scale_level"]), "transition_layers": resin.get("transition_layers", 0),
     }
-    g = goo.GooFile(header, _preview(footprint, goo.SMALL_PREVIEW), _preview(footprint, goo.BIG_PREVIEW), gparams,
+    small, big = _rendered_previews(mesh, preview_meshes, footprint)
+    g = goo.GooFile(header, small, big, gparams,
                     [goo.GooLayer(p, d) for p, d in zip(params, datas)])
     g.write(path)
     g.report = report

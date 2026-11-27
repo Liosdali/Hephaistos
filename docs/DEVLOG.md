@@ -468,3 +468,10 @@ koyuyor. Faz 17'ye eklendi.
   her elle düzenlemeden sonra "desteksiz ada kalmadı ✓" ya da vurgu renginde "N ada (toplam alan, en alttaki z)
   — Elle düzenle ile nokta ekleyin" gösterir; DİLİMLEME'ye geçmeden görülür. Test: T-modelde otomatik destek
   sonrası ada yok; desteksiz hâlde adalar raporlanır.
+- **17.3 .goo 3B önizleme** — `core/preview.py`: pencere/GPU gerektirmeyen yazılımsal işleyici (iş
+  parçacığında çalışır): yüzeyden 600 bin nokta örnekleme, izometrik ortografik izdüşüm, 3×3 serpme ile derinlik
+  sıralı yazım (öndeki asla ezilmez), Lambert + ortam ışığı; model lavanta, destek mercan. İlk deneme seyrek
+  örneklemede arkadaki desteklerin modelin içinden sızmasını gösterdi → yoğunluk + 3×3 serpme + merkez öncelikli
+  derinlik ile giderildi (D.va plakası 0.28 s, temiz görüntü). `export_goo(preview_meshes=(model, destek))`;
+  DİLİMLEME dışa aktarımları plaka parçalarını (`Scene.plate_parts`) geçirir; hata olursa ayak izi önizlemesine
+  düşer. Test: 3B gölgelendirme (≥2 yüz tonu), .goo içindeki büyük önizleme dolu.

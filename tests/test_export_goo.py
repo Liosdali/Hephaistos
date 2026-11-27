@@ -129,3 +129,21 @@ def test_resin_cost():
     assert resin_cost(10_000, r) == pytest.approx(10 * 1.3 / 1000 * 30.0)          # 10 ml, kg fiyatından
     r2 = profiles.Resin(dict(r.data, price_per_liter=40.0))
     assert resin_cost(10_000, r2) == pytest.approx(0.4)                            # litre fiyatı öncelikli
+
+
+def test_goo_preview_is_rendered_3d(tmp_path):
+    from hephaistos.core.preview import render_preview
+    box = trimesh.creation.box((20, 20, 10))
+    box.apply_translation((60, 40, 5))
+    sup = trimesh.creation.cylinder(radius=1, height=3)
+    sup.apply_translation((60, 40, 1.5))
+    img = render_preview(box, sup)
+    assert img.shape == (290, 290, 3)
+    model_px = (np.abs(img.astype(int) - [154, 158, 240]).sum(axis=2) < 200) & (img[..., 2] > 120)
+    assert model_px.sum() > 5000                                   # model görünür, lavanta tonlu
+    shades = np.unique(img[model_px][:, 2] // 16)
+    assert len(shades) >= 2                                        # en az iki farklı yüz gölgesi (3B)
+    export_goo(box, tmp_path / "p.goo", preview_meshes=(box, None))
+    g = goo.GooFile.read(tmp_path / "p.goo")
+    big = goo.preview_to_rgb(g.big_preview, goo.BIG_PREVIEW)
+    assert big.shape == (290, 290, 3) and (big.sum(axis=2) > 200).sum() > 5000

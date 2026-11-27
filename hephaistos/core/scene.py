@@ -70,6 +70,15 @@ class Scene:
         lo, hi = obj.world_bounds()
         return bool(np.all(lo >= -tol) and np.all(hi <= self.volume + tol))
 
+    def plate_parts(self, plate: int = 0) -> tuple:
+        """Önizleme için (modeller, destekler|None) ayrı ayrı."""
+        objs = [o for o in self.on_plate(plate) if o.visible]
+        if not objs:
+            return None
+        sups = [o.supports for o in objs if o.supports is not None]
+        return (trimesh.util.concatenate([o.world_mesh() for o in objs]),
+                trimesh.util.concatenate(sups) if sups else None)
+
     def plate_mesh(self, plate: int = 0, supports: bool = True, hidden: bool = False) -> trimesh.Trimesh | None:
         parts = []
         for o in self.on_plate(plate):

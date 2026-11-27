@@ -335,7 +335,9 @@ class SliceView(QWidget):
             from ..core.formats.zip_png import export_zip
             return export_zip(mesh, path, win.printer, win.resin, progress=progress)
         sr = self.sr if sr is None and mesh is self.mesh else sr
-        return export_goo(mesh, path.with_suffix(".goo"), win.printer, win.resin, progress=progress, slice_result=sr)
+        parts = win.scene.plate_parts(win.current_plate) if mesh is self.mesh else None
+        return export_goo(mesh, path.with_suffix(".goo"), win.printer, win.resin, progress=progress, slice_result=sr,
+                          preview_meshes=parts)
 
     def export_async(self, jobs: list[tuple]) -> None:
         """Arka planda dışa aktarır. jobs: [(yol, mesh, slice_result|None)]; ilerleme çubuğu toplam katmanla."""
@@ -348,7 +350,9 @@ class SliceView(QWidget):
         def work():
             done_paths = []
             try:
-                for k, (path, mesh, sr) in enumerate(jobs):
+                for k, job in enumerate(jobs):
+                    path, mesh, sr = job[:3]
+                    parts = job[3] if len(job) > 3 else None
                     def prog(i, n, k=k):
                         self._export_progress.emit(k, len(jobs), i, n)
                     p = Path(path)
@@ -356,7 +360,8 @@ class SliceView(QWidget):
                         from ..core.formats.zip_png import export_zip
                         export_zip(mesh, p, printer, resin, progress=prog)
                     else:
-                        export_goo(mesh, p.with_suffix(".goo"), printer, resin, progress=prog, slice_result=sr)
+                        export_goo(mesh, p.with_suffix(".goo"), printer, resin, progress=prog, slice_result=sr,
+                                   preview_meshes=parts)
                         p = p.with_suffix(".goo")
                     done_paths.append(str(p))
                 self._export_done.emit(done_paths, "")
@@ -390,7 +395,7 @@ class SliceView(QWidget):
             if mesh is None:
                 continue
             sr = self.sr if i == self.win.current_plate and self.mesh is not None else None
-            jobs.append((str(base.with_name(f"{stem}_plaka{i + 1}{ext}")), mesh, sr))
+            jobs.append((str(base.with_name(f"{stem}_plaka{i + 1}{ext}")), mesh, sr, self.win.scene.plate_parts(i)))
         return jobs
 
     def export_all_dialog(self) -> None:
@@ -409,4 +414,4 @@ class SliceView(QWidget):
         fn, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", f"{self.win.project_name}.goo",
                                             "ELEGOO GOO (*.goo);;PNG katmanları (*.zip)")
         if fn:
-            self.export_async([(fn, self.mesh, self.sr)])
+            self.export_async([(fn, self.mesh, self.sr, self.win.scene.plate_parts(self.win.current_plate))])
