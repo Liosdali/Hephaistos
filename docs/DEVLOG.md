@@ -221,3 +221,7 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   tekrar eden köşede alt döngüyü ayırıp ayrı kapatacak şekilde düzeltildi. **D.va'nın 19 parçasının tamamı**
   yerel onarımla temiz: MeshFix'e düşen 0, en uzun 3.2 s (önce 13.5 s), toplam 23.7 s, hacim farkı ≤ %0.32.
   Test: tüm paket geçti.
+- **11.8 Ağaçta eğik çubuklar** — Diz noktalı (eğik gövdeli) çubuklar artık ağaca katılıyor: eğik bölüm sabit
+  dal, ağaç düğümü diz noktasından başlayıp diğerleriyle birleşebiliyor. Ağaç dışı kalan yalnız model-üstü
+  çubuklar. Destek hacmi raporu zaten dilimden (piksel) üretiliyor (.goo başlığı, CLI çıktısı) — ayrı iş yok.
+  Test: tüm paket geçti.

@@ -82,7 +82,7 @@ Kurallar:
 - [x] 11.2 (2026-11-27) Yönlendirmede "görünür yüz" koruması: kullanıcı işaretlediği yüzeye destek düşürmeyen yönleri tercih et
 - [x] 11.3 (2026-11-27) Destek yoğunluğu: doğrulama sonrası çubuk sayısı Tango'nun 1.25–1.6×'i → küçük adalar için kümelenmiş/paylaşılan destek, ankraj aralığını uyarlamalı yap
 - [x] 11.4 (2026-11-27, kısmi) Ağaç destek görünümü: 12 kesit, konik dallar, pürüzsüz eklemler
-- [ ] 11.8 Ağaçta eğik gövdeli (diz noktalı) çubukları da dallara kat; destek hacmini dilimden (piksel) raporla
+- [x] 11.8 (2026-11-27) Ağaçta eğik gövdeli (diz noktalı) çubukları da dallara kat; destek hacmini dilimden (piksel) raporla
 - [x] 11.5 (2026-11-27) Dolgu drenajı: her boşluk ağına otomatik delik
 - [ ] 11.9 Bal peteğinde 45° elmas pencereler (hücreler birbirine açılsın, tek delik yetsin — Tango "petek delik")
 - [x] 11.6 (2026-11-27, kısmi) Paket boyutu 875 → 815 MB (güvenli budama)

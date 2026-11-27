@@ -94,11 +94,16 @@ def build_tree(mesh: trimesh.Trimesh, structure: SupportStructure,
     rest = SupportStructure(settings=s)
     active: list[_Node] = []
     for b in structure.bars:
-        if not b.on_model and b.knee is None:
-            tree.tips.append(b)
-            active.append(_Node(b.tip_bottom.copy()))
-        else:
+        if b.on_model:
             rest.bars.append(b)
+            continue
+        tree.tips.append(b)
+        if b.knee is not None:  # eğik bölüm sabit dal; ağaç düğümü diz noktasından başlar
+            r0 = _radius(1, s, t or TreeSettings())
+            tree.segments.append((b.tip_bottom.copy(), b.knee.copy(), r0, r0))
+            active.append(_Node(b.knee.copy()))
+        else:
+            active.append(_Node(b.tip_bottom.copy()))
     clear = s.model_clearance + s.body_width / 2
     tan_a = np.tan(np.radians(t.branch_angle))
     floor = s.base_z + s.foot_height + t.min_height

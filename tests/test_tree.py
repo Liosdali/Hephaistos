@@ -60,3 +60,17 @@ def test_auto_support_tree_style():
     comb = trimesh.util.concatenate([model2, tree_res.mesh()])
     assert find_islands(comb, min_area_mm2=0.05) == []
     assert tree_res.base is not None
+
+
+def test_knee_bars_join_tree():
+    from hephaistos.core.supports.geometry import Bar
+    from hephaistos.core.supports.geometry import SupportStructure
+    shelf = trimesh.creation.box((4, 4, 1))
+    shelf.apply_translation((0, 0, 20))
+    st = SupportStructure(settings=BarSettings())
+    st.bars.append(Bar(np.array([0, 0, 19.5]), np.array([0, 0, 18.0]), np.array([5, 0, 0.0]), False, knee=np.array([5, 0, 14.0])))
+    st.bars.append(Bar(np.array([1, 0, 19.5]), np.array([1, 0, 18.0]), np.array([1, 0, 0.0]), False))
+    tree, rest = build_tree(shelf, st)
+    assert len(rest.bars) == 0 and len(tree.tips) == 2
+    assert any(np.allclose(seg[1], [5, 0, 14.0]) for seg in tree.segments)  # eğik dal korunur
+    assert tree.n_feet <= 2
