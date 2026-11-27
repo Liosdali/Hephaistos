@@ -167,3 +167,7 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   FCC'nin yatay çubukları sarkma yapar. Bulgu: gyroid uzayı iki iç içe labirente böler → boşluk 2 ana
   ağa ayrılır (her birine drenaj gerekir); bal peteği hücreleri kapalıdır (tuzak). Otomatik drenaj ve
   petek pencereleri Faz 11.5'e eklendi. 30×30×24 kutu: gyroid boşluğu ~%20–50 azaltır. Test: tüm paket geçti.
+- **8.1–8.2 Boolean, dış yüzey sarma, etiket** — `core/modeling.py`: manifold3d ile birleştir/kesiştir/çıkar
+  (manifold olmayan girdi önce otomatik onarılır); `shrink_wrap` (voksel + kapama + iç boşluk doldurma +
+  marching cubes, tek dış kabuk); `label` (Windows TrueType → PIL rasterize → OpenCV kontur → shapely
+  çokgen → ekstrüzyon, yüzey normaline hizalı kabartma/oyma). Test: 8 yeni, tüm paket geçti.

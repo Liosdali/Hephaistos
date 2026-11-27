@@ -65,8 +65,8 @@ Kurallar:
 - [ ] 7.5 Panellerin uygulanması
 
 ## Faz 8 — Model düzenleme
-- [ ] 8.1 Boolean (manifold3d), shrink wrap
-- [ ] 8.2 Etiket (yüzeye yazı)
+- [x] 8.1 (2026-11-27) Boolean (manifold3d), shrink wrap
+- [x] 8.2 (2026-11-27) Etiket (yüzeye yazı)
 
 ## Faz 9 — Akış & ek formatlar
 - [ ] 9.1 Proje dosyası (.hep), otomatik kurtarma
