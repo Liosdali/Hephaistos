@@ -166,6 +166,7 @@ class MainWindow(QMainWindow):
         self.title_buttons["undo"].clicked.connect(self.undo)
         self.title_buttons["redo"].clicked.connect(self.redo)
         self.title_buttons["settings"].clicked.connect(self.open_settings)
+        self.title_buttons["help"].clicked.connect(self.show_help)
         g.addLayout(right, 0, 2)
         for c in range(3):
             g.setColumnStretch(c, 1)
@@ -654,6 +655,33 @@ class MainWindow(QMainWindow):
             S.save(self.settings)
         except OSError:
             pass
+
+    @staticmethod
+    def guide_path() -> Path | None:
+        """Kullanım kılavuzu: pakette _MEIPASS/docs, kaynaktan çalışırken depo kökü/docs."""
+        import sys
+        roots = [Path(getattr(sys, "_MEIPASS", "")), Path(__file__).resolve().parents[2]]
+        for r in roots:
+            f = r / "docs" / "KULLANIM.md"
+            if f.is_file():
+                return f
+        return None
+
+    def show_help(self):
+        from PySide6.QtWidgets import QDialog, QTextBrowser, QVBoxLayout as _V
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Hephaistos — Kullanım Kılavuzu")
+        dlg.resize(820, 720)
+        dlg.setStyleSheet(theme.QSS + f"QDialog {{ background:{theme.CHROME}; }}"
+                          f"QTextBrowser {{ background:{theme.BG}; border:0; padding:12px; }}")
+        tb = QTextBrowser()
+        tb.setOpenExternalLinks(True)
+        f = self.guide_path()
+        tb.setMarkdown(f.read_text("utf-8") if f else "Kılavuz bulunamadı (docs/KULLANIM.md).")
+        _V(dlg).addWidget(tb)
+        dlg.show()
+        self._help_dialog = dlg
+        return dlg
 
     def open_settings(self) -> bool:
         from ..core import settings as S

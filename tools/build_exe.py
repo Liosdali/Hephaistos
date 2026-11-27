@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 args = [
     sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "Hephaistos",
     "--add-data", f"{ROOT / 'hephaistos' / 'profiles'};hephaistos/profiles",
+    "--add-data", f"{ROOT / 'docs' / 'KULLANIM.md'};docs",
     "--collect-all", "pyvista", "--collect-all", "pyvistaqt", "--collect-all", "vtkmodules",
     "--collect-all", "trimesh", "--collect-all", "manifold3d", "--collect-all", "pymeshfix",
     "--collect-submodules", "skimage", "--collect-submodules", "scipy",

@@ -434,3 +434,7 @@ DİLİMLEME açılışında kalan 7 s önizleme rasterleştirmesi tek iş parça
 Araçların tümü uygulandı. Kullanıcı deneme baskısını kendisi yapacak: uygulamanın nasıl kullanılacağını
 anlatan Türkçe bir kılavuz yok (en önemli eksik). Tango'da olup bizde olmayan görsel çıkıntı analizi ve ölçüm
 aracı hâlâ eksik. CLI .hep/.vxp projelerinden dilimleme yapamıyor. Faz 16'ya eklendi.
+- **16.1 Kullanım kılavuzu** — `docs/KULLANIM.md` (Türkçe): başlatma, ekran düzeni, 8 adımlı tipik akış,
+  araç/kısayol tablosu, yazıcı/reçine doğrulama durumu, kalibrasyon parçasının yorumu, ilk baskı kontrol
+  listesi, CLI ve sık sorunlar. Başlık çubuğundaki "?" düğmesi kılavuzu uygulama içinde açar (QTextBrowser
+  markdown); pakete `docs/` olarak eklendi. Test: kılavuz açılır ve kılavuzdaki tüm kısayollar gerçekten tanımlı.

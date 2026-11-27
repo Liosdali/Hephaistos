@@ -667,3 +667,15 @@ def test_analyze_plate_parallel_matches_sequential(app, monkeypatch):
     seq = SV.analyze_plate(m, profiles.printer(), 0.05)
     assert np.array_equal(par["areas"], seq["areas"]) and par["island_layers"] == seq["island_layers"]
     assert len(par["island_layers"]) >= 1
+
+
+def test_help_shows_user_guide(app):
+    w = MainWindow(use_3d=False)
+    assert w.guide_path() is not None
+    dlg = w.show_help()
+    text = dlg.findChild(__import__("PySide6.QtWidgets", fromlist=["QTextBrowser"]).QTextBrowser).toPlainText()
+    assert "Kullanım Kılavuzu" in text and "Kalibrasyon" in text
+    # kılavuzdaki kısayollar gerçekten tanımlı
+    acts = {a.shortcut().toString() for a in w.actions()}
+    assert {"M", "R", "S", "H", "U", "B", "O", "A", "Ctrl+E", "Esc", "Ctrl+O"} <= acts
+    dlg.close(); w.close()
