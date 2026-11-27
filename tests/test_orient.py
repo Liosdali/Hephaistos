@@ -50,3 +50,13 @@ def test_speed_on_dense_mesh():
     t = time.time()
     candidates(m)
     assert time.time() - t < 15
+
+
+def test_protected_face_never_faces_down():
+    # ince levha: korumasız en iyi yön eğik; "üst" yüz korunursa o yüz aşağı bakmamalı
+    plate = trimesh.creation.box((30, 30, 1.5))
+    top_faces = plate.face_normals[:, 2] > 0.9
+    best = candidates(plate, OrientSettings(n_directions=60), protect_faces=top_faces)[0]
+    assert best.metrics["protected"] == 0.0
+    n_top = best.rotation[:3, :3] @ [0, 0, 1.0]
+    assert n_top[2] > -np.cos(np.radians(45))  # korunan yüz destek isteyecek kadar aşağı bakmıyor

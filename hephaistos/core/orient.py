@@ -93,9 +93,21 @@ def evaluate(mesh: trimesh.Trimesh, rot: np.ndarray, s: OrientSettings) -> dict:
     return {"overhang": overhang, "support": support, "peel": peel, "height": height}
 
 
-def candidates(mesh: trimesh.Trimesh, s: OrientSettings | None = None, top: int = 3) -> list[Candidate]:
-    """En iyi `top` yönlendirmeyi döner (en iyi başta). Mesh yerel koordinatlarında değerlendirilir."""
+def candidates(mesh: trimesh.Trimesh, s: OrientSettings | None = None, top: int = 3,
+               protect_faces=None, protect_weight: float = 5.0) -> list[Candidate]:
+    """En iyi `top` yönlendirmeyi döner (en iyi başta). Mesh yerel koordinatlarında değerlendirilir.
+
+    protect_faces: görünür/korunacak yüzler (bool maske ya da indeks). Bir aday yönde bu yüzlerin
+    destek isteyecek kadar aşağı bakan alanı "protected" metriği olarak eklenir ve ağır cezalandırılır.
+    """
     s = s or OrientSettings()
+    prot_n = prot_a = None
+    if protect_faces is not None:
+        pf = np.asarray(protect_faces)
+        idx = np.nonzero(pf)[0] if pf.dtype == bool else pf.astype(int)
+        if len(idx):
+            prot_n = mesh.face_normals[idx]
+            prot_a = mesh.area_faces[idx]
     m = _reduced(mesh, s.max_faces)
     dirs = list(fibonacci_sphere(s.n_directions))
     if len(m.facets):
@@ -106,13 +118,20 @@ def candidates(mesh: trimesh.Trimesh, s: OrientSettings | None = None, top: int 
     for d in dirs:
         r = rotation_down(d)
         rot = tf.translation_matrix(center) @ r @ tf.translation_matrix(-center)
-        cands.append(Candidate(rot, np.asarray(d, float), evaluate(m, rot, s)))
-    keys = list(s.weights)
+        met = evaluate(m, rot, s)
+        if prot_n is not None:
+            nz = prot_n @ rot[:3, :3].T[:, 2]
+            met["protected"] = float(prot_a[-nz > np.cos(np.radians(s.critical_angle))].sum())
+        cands.append(Candidate(rot, np.asarray(d, float), met))
+    weights = dict(s.weights)
+    if prot_n is not None:
+        weights["protected"] = protect_weight
+    keys = list(weights)
     mins = {k: min(c.metrics[k] for c in cands) for k in keys}
     span = {k: max(max(c.metrics[k] for c in cands) - mins[k], 1e-6) for k in keys}
     for c in cands:
         c.parts = {k: (c.metrics[k] - mins[k]) / span[k] for k in keys}
-        c.score = float(sum(s.weights[k] * c.parts[k] for k in keys))
+        c.score = float(sum(weights[k] * c.parts[k] for k in keys))
     cands.sort(key=lambda c: c.score)
     out: list[Candidate] = []
     for c in cands:  # birbirine çok benzeyen yönleri ele (≥ 15°)

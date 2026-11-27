@@ -193,3 +193,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   ara `check()` çağrıları kaldırıldı. Küçük düzlemsel olmayan deliklerde yelpaze çöküklük yaptığı test
   yakalandı → önce trimesh 3–4 kenarlı tam kapatma, sonra döngü kapatıcı. Sonuç: dva-head 13.5→3.4 s,
   meka-right-leg 6.8→3.0 s, hacim farkı ≤ %0.07; dva-body hâlâ MeshFix'e düşüyor (9.6 s) → 11.7. 166 test geçti.
+- **11.2 Görünür yüz koruması** — `orient.candidates(protect_faces=...)`: korunan yüzlerin her aday yönde
+  destek isteyecek kadar aşağı bakan alanı "protected" metriği olarak eklenir (ağırlık 5, orijinal
+  mesh normalleriyle — azaltılmış mesh indeksleri değiştiği için). Aynı maske `AnchorSettings.exclude_faces`
+  ile desteklere de verilebilir (6.3). Test: korunan üst yüz asla aşağı bakmıyor. Arayüz işaretleme aracı
+  Destek Modülü tasarım onayına bağlı.
