@@ -441,3 +441,29 @@ def test_settings_file_corrupt_falls_back(tmp_path):
     for i in range(12):
         s.add_recent(tmp_path / f"p{i}.hep")
     assert len(s.recent_projects) == S.MAX_RECENT and s.recent_projects[0].endswith("p11.hep")
+
+
+def test_slice_view_background_and_cache(app, tmp_path):
+    import time
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 3)).export(p)
+    w = MainWindow(use_3d=False)
+    w.show()
+    w.load_paths([p])
+    w._module_changed(1)                                  # görünür pencere → arka planda dilimlenir
+    sv = w.slice_view
+    assert "Dilimleniyor" in sv.image.text() and not sv.export_btn.isEnabled()
+    t0 = time.time()
+    while sv.sr is None and time.time() - t0 < 30:
+        app.processEvents()
+    assert sv.sr is not None and sv.sr.n_layers == 60 and sv.export_btn.isEnabled()
+    first = sv.sr
+    w._module_changed(0); w._module_changed(1)            # sahne değişmedi → önbellek
+    assert sv.sr is first
+    w._module_changed(0)
+    w.on_tool("scale"); w.transform_panel.spins[2].setValue(6.0)
+    w._module_changed(1)
+    while sv.sr is first and time.time() - t0 < 30:
+        app.processEvents()
+    assert sv.sr.n_layers == 120
+    w.close()

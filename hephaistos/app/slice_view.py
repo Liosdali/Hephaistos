@@ -8,11 +8,12 @@ maliyet, ayrılma (peel) uyarıları ve vurgu renkli "Dışa aktar" (.goo / .zip
 from __future__ import annotations
 
 import math
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget,
@@ -52,7 +53,45 @@ def island_components(bm: np.ndarray, prev: np.ndarray, min_px: int = 2) -> list
     return out
 
 
+def confirm_islands(sr, i: int, printer, pres) -> list[np.ndarray]:
+    """Önizlemede ada görünen katmanı yazıcı çözünürlüğünde yeniden dener (ince detaylar düşük
+    çözünürlükte kopuk görünüp sahte ada üretir). Doğrulanan adaları önizleme maskesine küçültür."""
+    import cv2
+    res, px = printer.resolution, printer.pixel_mm
+    cur = rasterize(sr.layer_segments(i), res, px)
+    prev = rasterize(sr.layer_segments(i - 1), res, px)
+    min_px = max(2, int(np.ceil(ISLAND_MIN_MM2 / (px[0] * px[1]))))
+    return [cv2.resize(m.astype(np.uint8) * 255, pres, interpolation=cv2.INTER_AREA) > 0
+            for m in island_components(cur, prev, min_px)]
+
+
+def analyze_plate(mesh, printer, layer_height: float) -> dict:
+    """Arayüzden bağımsız (iş parçacığında çalışabilir): dilimle, önizleme alanları, peel raporu, adalar."""
+    sr = slice_mesh(mesh, layer_height)
+    k = max(1, math.ceil(printer.resolution[0] / PREVIEW_MAX_W))
+    rx, ry = printer.resolution
+    pres = (rx // k, ry // k)
+    px = printer.pixel_mm
+    ppx = (px[0] * k, px[1] * k)
+    min_px = max(2, int(np.ceil(ISLAND_MIN_MM2 / (ppx[0] * ppx[1]))))
+    prev = np.zeros((pres[1], pres[0]), np.uint8)
+    counts, isl, masks = [], {}, {}
+    for i in range(sr.n_layers):
+        bm = rasterize(sr.layer_segments(i), pres, ppx)
+        counts.append(int(np.count_nonzero(bm)))
+        if i and island_components(bm, prev, min_px):
+            ms = confirm_islands(sr, i, printer, pres)
+            if ms:
+                isl[i], masks[i] = len(ms), ms
+        prev = bm
+    areas = np.array(counts) * ppx[0] * ppx[1]
+    return {"sr": sr, "pres": pres, "ppx": ppx, "areas": areas, "report": analyze_layers(areas, layer_height),
+            "island_layers": isl, "island_masks": masks}
+
+
 class SliceView(QWidget):
+    _done = Signal(int, object, object)
+
     def __init__(self, win: "MainWindow"):
         super().__init__()
         self.win = win
@@ -61,6 +100,10 @@ class SliceView(QWidget):
         self.areas = np.zeros(0)
         self.report: dict = {}
         self.island_layers: dict[int, int] = {}
+        self._island_masks: dict = {}
+        self._cache_key = None
+        self._gen = 0
+        self._done.connect(self._finished)
         self.setObjectName("sliceView")  # yalnız kendi arka planı; alt öğelerin stilini ezme
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(f"QWidget#sliceView {{ background:{theme.BG}; }}")
@@ -87,7 +130,7 @@ class SliceView(QWidget):
         self.warnings.setWordWrap(True)
         self.warnings.setTextFormat(Qt.RichText)
         self.reslice_btn = QPushButton("Yeniden dilimle")
-        self.reslice_btn.clicked.connect(self.load)
+        self.reslice_btn.clicked.connect(self.reslice)
         self.export_btn = QPushButton("Dışa aktar…", objectName="accent")
         self.export_btn.clicked.connect(self.export_dialog)
         for w in (title, self.layer_info, self.summary, self.warnings):
@@ -98,10 +141,14 @@ class SliceView(QWidget):
         h.addWidget(side)
 
     # ------------------------------------------------------------ veri
+    def reslice(self) -> None:
+        self._cache_key = None
+        self.load(block=False)
+
     def preview_scale(self) -> int:
         return max(1, math.ceil(self.win.printer.resolution[0] / PREVIEW_MAX_W))
 
-    def load(self) -> bool:
+    def load(self, block: bool = True) -> bool:
         """Geçerli plakayı dilimler; nesne yoksa boş durum gösterir."""
         win = self.win
         self.mesh = win.scene.plate_mesh(win.current_plate)
@@ -116,29 +163,47 @@ class SliceView(QWidget):
             self.slider.setRange(0, 0)
             return False
         self.image.setStyleSheet("")
-        lh = win.resin["layer_thickness_mm"]
-        self.sr = slice_mesh(self.mesh, lh)
-        k = self.preview_scale()
-        rx, ry = win.printer.resolution
-        self._pres = (rx // k, ry // k)
-        px = win.printer.pixel_mm
-        self._ppx = (px[0] * k, px[1] * k)
-        prev = np.zeros((self._pres[1], self._pres[0]), np.uint8)
-        # 0.5 mm² altı adalar sayılmaz (kullanıcının başarılı Tango baskılarında ≤0.46 mm² adalar vardı)
-        self._min_px = max(2, int(np.ceil(ISLAND_MIN_MM2 / (self._ppx[0] * self._ppx[1]))))
-        counts, self.island_layers, self._island_masks = [], {}, {}
-        for i in range(self.sr.n_layers):
-            bm = rasterize(self.sr.layer_segments(i), self._pres, self._ppx)
-            counts.append(int(np.count_nonzero(bm)))
-            if i:
-                if island_components(bm, prev, self._min_px):
-                    masks = self._confirm_islands(i)  # önizleme adayı → tam çözünürlükte doğrula
-                    if masks:
-                        self.island_layers[i] = len(masks)
-                        self._island_masks[i] = masks
-            prev = bm
-        self.areas = np.array(counts) * self._ppx[0] * self._ppx[1]
-        self.report = analyze_layers(self.areas, lh)
+        key = (len(self.mesh.vertices), float(np.round(self.mesh.vertices.sum(), 4)), len(self.mesh.faces),
+               win.printer["id"], win.resin["layer_thickness_mm"])
+        if key == self._cache_key and self.sr is not None:      # sahne değişmedi: yeniden dilimleme yok
+            self._apply(None)
+            return True
+        self._gen += 1
+        gen, mesh, printer, lh = self._gen, self.mesh, win.printer, win.resin["layer_thickness_mm"]
+        if block:
+            self._apply(analyze_plate(mesh, printer, lh), key)
+            return True
+        self.image.setPixmap(QPixmap())
+        self.image.setText("Dilimleniyor…")
+        self.export_btn.setEnabled(False)
+        self.reslice_btn.setEnabled(False)
+
+        def work():
+            try:
+                res = analyze_plate(mesh, printer, lh)
+            except Exception as e:  # noqa: BLE001 — arayüzde göster
+                res = {"error": str(e)}
+            self._done.emit(gen, key, res)
+
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def _finished(self, gen: int, key, res: dict) -> None:
+        if gen != self._gen:  # daha yeni bir dilimleme başlatıldı
+            return
+        self.reslice_btn.setEnabled(True)
+        if "error" in res:
+            self.image.setText(f"Dilimleme hatası: {res['error']}")
+            return
+        self._apply(res, key)
+
+    def _apply(self, res: dict | None, key=None) -> None:
+        if res is not None:
+            self.sr, self._pres, self._ppx = res["sr"], res["pres"], res["ppx"]
+            self.areas, self.report = res["areas"], res["report"]
+            self.island_layers, self._island_masks = res["island_layers"], res["island_masks"]
+            self._cache_key = key
+        self.image.setText("")
         n = self.sr.n_layers
         self.slider.blockSignals(True)
         self.slider.setRange(0, max(0, n - 1))
@@ -146,22 +211,8 @@ class SliceView(QWidget):
         self.slider.blockSignals(False)
         self._summary()
         self.export_btn.setEnabled(True)
+        self.reslice_btn.setEnabled(True)
         self.show_layer(self.slider.value())
-        return True
-
-    def _confirm_islands(self, i: int) -> list[np.ndarray]:
-        """Önizlemede ada görünen katmanı yazıcı çözünürlüğünde yeniden dener (ince detaylar düşük
-        çözünürlükte kopuk görünüp sahte ada üretir). Doğrulanan adaları önizleme maskesine küçültür."""
-        import cv2
-        res, px = self.win.printer.resolution, self.win.printer.pixel_mm
-        cur = rasterize(self.sr.layer_segments(i), res, px)
-        prev = rasterize(self.sr.layer_segments(i - 1), res, px)
-        min_px = max(2, int(np.ceil(ISLAND_MIN_MM2 / (px[0] * px[1]))))
-        out = []
-        for m in island_components(cur, prev, min_px):
-            small = cv2.resize(m.astype(np.uint8) * 255, self._pres, interpolation=cv2.INTER_AREA) > 0
-            out.append(small)
-        return out
 
     def _summary(self) -> None:
         win, n = self.win, self.sr.n_layers

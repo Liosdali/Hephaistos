@@ -368,7 +368,7 @@ class MainWindow(QMainWindow):
         self.view_host.setVisible(not slicing)
         self.slice_view.setVisible(slicing)
         if slicing:
-            self.slice_view.load()
+            self.slice_view.load(block=not self.isVisible())  # görünür pencerede arka planda
             self.hint.setText("Kaydırıcı: katman seç · Dışa aktar: .goo (yazıcı) veya .zip (PNG katmanları)")
         else:
             self.hint.setText(HINTS["default"])

@@ -366,3 +366,9 @@ Bu maddeler Faz 13'e eklendi.
   gecikmeli içe aktarılan pencereleri (Plaka Tanımları, Ayarlar), kalibrasyon parçası + otomatik destek,
   boşaltma + tuzak denetimi ve DİLİMLEME önizlemesini paket içinde çalıştırıyor → "selftest OK"; 3B açılış
   20 s boyunca hatasız çalıştı (timeout ile kapatıldı).
+- **13.7 DİLİMLEME açılışı** — Analiz arayüzden ayrıldı (`analyze_plate`: dilimle + önizleme alanları + peel +
+  doğrulanmış adalar) ve görünür pencerede arka plan iş parçacığında çalışıyor ("Dilimleniyor…", dışa aktar
+  kilitli; numba nogil). Eski sonuçlar nesil sayacıyla yok sayılır. Sahne değişmediyse (mesh özeti + yazıcı +
+  katman kalınlığı anahtarı) yeniden dilimlenmez. Gerçek D.va plakası (1831 katman): arayüz donması 13 s →
+  0.46 s; sonuç 13 s sonra gelir; sekmeye geri dönüş 0.44 s (önbellek). Toplam süre aynı (dilimleme 6 s
+  baskın) — gerçek hızlandırma için dilimlemenin paralelleştirilmesi ayrı iş.
