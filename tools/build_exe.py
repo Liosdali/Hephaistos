@@ -40,4 +40,5 @@ for pat in PRUNE:
         shutil.rmtree(f) if f.is_dir() else f.unlink()
         freed += size
 total = sum(x.stat().st_size for x in (ROOT / "dist" / "Hephaistos").rglob("*") if x.is_file())
+shutil.copy2(ROOT / "README.md", ROOT / "dist" / "Hephaistos" / "README.md")  # paketin yanında okunur belge
 print(f"budama: {freed / 1e6:.0f} MB silindi, paket {total / 1e6:.0f} MB")
