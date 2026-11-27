@@ -20,6 +20,6 @@ def small_goo():
 
 @pytest.fixture(autouse=True)
 def _isolated_user_data(tmp_path, monkeypatch):
-    """Testler gerçek %LOCALAPPDATA%\Hephaistos (ayarlar, son projeler, kullanıcı profilleri) dosyalarına dokunmaz."""
+    """Testler gerçek %LOCALAPPDATA%/Hephaistos (ayarlar, son projeler, kullanıcı profilleri) dosyalarına dokunmaz."""
     if "HEPHAISTOS_DATA" not in __import__("os").environ:
         monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "_userdata"))
