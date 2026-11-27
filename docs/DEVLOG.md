@@ -267,3 +267,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Ultra'dan varsayıldı; yalnız Saturn 3 Ultra gerçek baskılarla doğrulandı. `profiles.printers()`, CLI
   `hephaistos printers`, `slice --printer`. Test: tüm profillerde çözünürlük×piksel = ekran boyutu; 16K'da
   dilimleme doğru bitmap boyutu ve alanı veriyor.
+- **12.2 Reçine kataloğu** — ABS-like, Su ile yıkanabilir, 8K, Bitki bazlı, Tough eklendi (yoğunluk, kg fiyatı,
+  pozlama; Tough'ta yavaş kaldırma). Değerler doğrulanmış "normal" ayardan türetilmiş başlangıç değerleridir
+  (`verified: false`) — marka/şişe farkı büyük, kalibrasyon şart. `per_printer` ile yazıcıya özel derin
+  birleştirmeli geçersiz kılma; `profiles.resins()`, CLI `hephaistos resins`; `slice --printer` ilgili
+  geçersiz kılmayı uygular. Test: katalog tutarlılığı + derin birleşme.

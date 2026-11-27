@@ -55,3 +55,17 @@ def test_slice_for_other_printer(tmp_path):
     g = goo.GooFile.read(tmp_path / "a.goo")
     assert g.layer_bitmap(0).shape == (6230, 15120)
     assert abs((g.layer_bitmap(0) > 0).sum() * 0.014 * 0.019 - 100) < 2
+
+
+def test_resin_catalog_and_per_printer_override(tmp_path):
+    import json
+    rs = profiles.resins()
+    assert rs[0]["id"] == "normal" and len(rs) >= 6
+    for r in rs:
+        assert 0 < r["exposure_s"] < r["bottom_exposure_s"] and r["density_g_ml"] > 1
+    d = dict(profiles.resin().data, per_printer={"mars5": {"exposure_s": 1.8, "normal": {"after_retract_s": 0.5}}})
+    f = tmp_path / "r.json"
+    f.write_text(json.dumps(d), "utf-8")
+    a, b = profiles.resin(path=f), profiles.resin(path=f, printer="mars5")
+    assert a["exposure_s"] == 2.5 and b["exposure_s"] == 1.8
+    assert b["normal"]["after_retract_s"] == 0.5 and b["normal"]["lift"] == a["normal"]["lift"]   # derin birleşme

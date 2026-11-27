@@ -15,15 +15,56 @@
   "light_pwm": 255,
   "bottom_light_pwm": 255,
   "normal": {
-    "before_lift_s": 0.0, "after_lift_s": 0.0, "after_retract_s": 1.0,
-    "lift": [[3.0, 90.0], [4.0, 320.0]],
-    "retract": [[5.5, 320.0], [1.5, 90.0]]
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 1.0,
+    "lift": [
+      [
+        3.0,
+        90.0
+      ],
+      [
+        4.0,
+        320.0
+      ]
+    ],
+    "retract": [
+      [
+        5.5,
+        320.0
+      ],
+      [
+        1.5,
+        90.0
+      ]
+    ]
   },
   "bottom": {
-    "before_lift_s": 0.0, "after_lift_s": 0.0, "after_retract_s": 1.0,
-    "lift": [[3.0, 90.0], [4.0, 320.0]],
-    "retract": [[5.5, 320.0], [1.5, 90.0]]
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 1.0,
+    "lift": [
+      [
+        3.0,
+        90.0
+      ],
+      [
+        4.0,
+        320.0
+      ]
+    ],
+    "retract": [
+      [
+        5.5,
+        320.0
+      ],
+      [
+        1.5,
+        90.0
+      ]
+    ]
   },
   "anti_aliasing": false,
-  "notes": "Kullanıcının kanıtlanmış ayarı (Meka-D.va_3.goo). Eski projelerde normal pozlama 3.5 s. lift/retract: [mesafe mm, hız mm/dk] iki aşama. first_layer_exposure_s: Tango vxp 'firstlayerexposuretime' (GOO'da ayrı alan yok; ilk katmanın pozlaması 35 s yazılmış)."
+  "notes": "Kullanıcının kanıtlanmış ayarı (Meka-D.va_3.goo). Eski projelerde normal pozlama 3.5 s. lift/retract: [mesafe mm, hız mm/dk] iki aşama. first_layer_exposure_s: Tango vxp 'firstlayerexposuretime' (GOO'da ayrı alan yok; ilk katmanın pozlaması 35 s yazılmış).",
+  "verified": true
 }

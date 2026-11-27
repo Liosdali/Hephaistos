@@ -58,7 +58,29 @@ def printer(pid: str = "saturn3ultra") -> Printer:
         raise ValueError(f"bilinmeyen yazıcı '{pid}' (mevcut: {ids})") from None
 
 
-def resin(rid: str = "normal", path: str | Path | None = None) -> Resin:
+def resins() -> list[Resin]:
+    root = resources.files("hephaistos.profiles").joinpath("resins")
+    out = [Resin(json.loads(f.read_text("utf-8"))) for f in root.iterdir() if f.name.endswith(".json")]
+    return sorted(out, key=lambda r: (not r.data.get("verified", False), r.data["name"]))
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def resin(rid: str = "normal", path: str | Path | None = None, printer: str | None = None) -> Resin:
+    """Reçine profili; `printer` verilirse profildeki per_printer[printer] geçersiz kılmaları uygulanır."""
     if path:
-        return Resin(json.loads(Path(path).read_text("utf-8")))
-    return Resin(_load(f"resins/{rid}.json"))
+        data = json.loads(Path(path).read_text("utf-8"))
+    else:
+        try:
+            data = _load(f"resins/{rid}.json")
+        except FileNotFoundError:
+            ids = ", ".join(r["id"] for r in resins())
+            raise ValueError(f"bilinmeyen reçine '{rid}' (mevcut: {ids})") from None
+    if printer and printer in data.get("per_printer", {}):
+        data = _merge(data, data["per_printer"][printer])
+    return Resin(data)

@@ -41,8 +41,9 @@ def cmd_slice(a) -> int:
     from .core import profiles
     from .core.slicing.export_goo import export_goo, format_duration
 
-    resin = profiles.resin(path=a.resin) if a.resin.endswith(".json") else profiles.resin(a.resin)
     printer = profiles.printer(a.printer)
+    resin = (profiles.resin(path=a.resin, printer=a.printer) if a.resin.endswith(".json")
+             else profiles.resin(a.resin, printer=a.printer))
     mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate)
     if a.repair:
         from .core.repair import repair
@@ -155,6 +156,14 @@ def cmd_printers(a) -> int:
     return 0
 
 
+def cmd_resins(a) -> int:
+    from .core import profiles
+    for r in profiles.resins():
+        flag = "" if r.get("verified") else "  (başlangıç değeri)"
+        print(f"{r['id']:15} {r['name']:28} {r['exposure_s']:>4g} s / alt {r['bottom_exposure_s']:g} s{flag}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hephaistos", description="Saturn 3 Ultra için baskı hazırlama")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -176,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
     i.set_defaults(fn=cmd_info)
     pr = sub.add_parser("printers", help="yazıcı profillerini listele")
     pr.set_defaults(fn=cmd_printers)
+    rs = sub.add_parser("resins", help="reçine profillerini listele")
+    rs.set_defaults(fn=cmd_resins)
     d = sub.add_parser("discover", help="ağdaki ELEGOO yazıcılarını bul (Wi-Fi)")
     d.add_argument("--timeout", type=float, default=2.0)
     d.set_defaults(fn=cmd_discover)
