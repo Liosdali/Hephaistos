@@ -351,3 +351,9 @@ Bu maddeler Faz 13'e eklendi.
   plakasında kalan 3 katmandaki gerçek adalar (0.56–8.8 mm²) Tango baskısında da vardı ve baskı başarılıydı —
   uyarı bilgilendirme amaçlı. Hızlı yol: alttakinin dışına taşan piksel yoksa bağlı bileşen analizi atlanır.
   Performans: D.va 1831 katman açılışı ~13 s (6 s dilimleme) → 13.7 maddesi eklendi.
+- **13.4 Kalibrasyon parçası** — `core/calibration.py` (özgün tasarım, 40×24×11 mm): Ø0.3–1.2 mm pim dizisi
+  (kopan en ince pim → pozlama düşük), tabandan Ø0.4–2.0 mm delikler (kapanan → pozlama yüksek), 0.2–1.0 mm ince
+  duvarlar, 1–5 mm desteksiz kademeli çıkıntılar. CLI `hephaistos calibration -o k.stl`; uygulamada Plaka
+  Tanımları → "Kalibrasyon parçası ekle" (seçili yazıcı/reçineyi uygular ve parçayı plakaya ekler; ipucu satırında
+  ölçüler). Test: su geçirmez; Saturn 3 Ultra çözünürlüğünde her delik merkezi boş, en ince 0.3 mm pim dahil her
+  pim LCD'de dolu.

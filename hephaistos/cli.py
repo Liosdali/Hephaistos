@@ -166,6 +166,15 @@ def cmd_resins(a) -> int:
     return 0
 
 
+def cmd_calibration(a) -> int:
+    from .core.calibration import calibration_part, describe
+    mesh, feats = calibration_part()
+    mesh.export(a.output)
+    print(f"{a.output}: kalibrasyon parçası ({mesh.extents[0]:g}×{mesh.extents[1]:g}×{mesh.extents[2]:g} mm)")
+    print(describe(feats))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hephaistos", description="Saturn 3 Ultra için baskı hazırlama")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -190,6 +199,9 @@ def main(argv: list[str] | None = None) -> int:
     pr.set_defaults(fn=cmd_printers)
     rs = sub.add_parser("resins", help="reçine profillerini listele")
     rs.set_defaults(fn=cmd_resins)
+    cal = sub.add_parser("calibration", help="pozlama kalibrasyon parçası (STL/3MF) üret")
+    cal.add_argument("-o", "--output", default="kalibrasyon.stl")
+    cal.set_defaults(fn=cmd_calibration)
     d = sub.add_parser("discover", help="ağdaki ELEGOO yazıcılarını bul (Wi-Fi)")
     d.add_argument("--timeout", type=float, default=2.0)
     d.set_defaults(fn=cmd_discover)

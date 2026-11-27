@@ -52,3 +52,26 @@ def test_label_emboss_and_engrave():
     assert emb.volume > box.volume + 5
     assert eng.volume < box.volume - 5
     assert emb.bounds[1][2] == pytest.approx(5.8, abs=0.05)
+
+
+def test_calibration_part_features_resolve_on_lcd(tmp_path):
+    import numpy as np
+    from hephaistos.core import profiles
+    from hephaistos.core.calibration import HOLES, PINS, calibration_part
+    from hephaistos.core.slicing.slicer import rasterize, slice_mesh
+    from hephaistos.cli import main
+    m, f = calibration_part()
+    assert m.is_watertight and m.bounds[0][2] == 0
+    assert len(f["pins"]) == len(PINS) and len(f["holes"]) == len(HOLES)
+    p = profiles.printer()
+    m.apply_translation((80, 40, 0))
+    sr = slice_mesh(m, 0.05)
+    base = rasterize(sr.layer_segments(10), p.resolution, p.pixel_mm)   # z≈0.5: taban, delikler açık
+    for d, (x, y) in f["holes"]:
+        c, r = int((x + 80) / 0.019), int((y + 40) / 0.024)
+        assert base[r, c] == 0, d                                       # delik merkezi boş
+    top = rasterize(sr.layer_segments(60), p.resolution, p.pixel_mm)    # z≈3: pimler
+    for d, (x, y) in f["pins"]:
+        c, r = int((x + 80) / 0.019), int((y + 40) / 0.024)
+        assert top[r, c] > 0, d                                         # en ince pim de LCD'de görünür
+    assert main(["calibration", "-o", str(tmp_path / "k.stl")]) == 0 and (tmp_path / "k.stl").stat().st_size > 0

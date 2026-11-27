@@ -595,12 +595,25 @@ class MainWindow(QMainWindow):
             self.hint.setText("Yinelenecek işlem yok")
 
     # ------------------------------------------------------------ proje
+    def add_calibration_part(self):
+        """Pozlama kalibrasyon parçasını geçerli plakaya ekler (geri alınabilir)."""
+        from ..core.calibration import calibration_part, describe
+        from ..core.scene import SceneObject
+        mesh, feats = calibration_part()
+        o = SceneObject("Kalibrasyon", mesh, plate=self.current_plate)
+        self.history.push(AddObjects(self.scene, [o], "kalibrasyon parçası"))
+        self.arrange_plate()
+        self.hint.setText(describe(feats))
+        return o
+
     def open_plate_settings(self) -> bool:
         from .plate_settings import PlateSettingsDialog
         dlg = PlateSettingsDialog(self, self.printer, self.resin)
         if dlg.exec() != PlateSettingsDialog.Accepted:
             return False
         self.apply_profiles(*dlg.result_profiles())
+        if dlg.calibration_requested:
+            self.add_calibration_part()
         return True
 
     def apply_profiles(self, printer: profiles.Printer, resin: profiles.Resin) -> None:

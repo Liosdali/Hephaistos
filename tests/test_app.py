@@ -396,3 +396,12 @@ def test_slice_preview_highlights_islands(app, tmp_path):
     a = np.zeros((10, 10), np.uint8); a[2:4, 2:4] = 1
     assert island_components(a, np.zeros_like(a)) and not island_components(a, a)
     w.close()
+
+
+def test_add_calibration_part(app):
+    w = MainWindow(use_3d=False)
+    o = w.add_calibration_part()
+    assert o in w.scene.objects and w.scene.fits(o) and "Pimler" in w.hint.text()
+    w.undo(); w.undo()                                                  # dizme + ekleme
+    assert o not in w.scene.objects
+    w.close()

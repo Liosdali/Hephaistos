@@ -116,7 +116,13 @@ class PlateSettingsDialog(QDialog):
         self.apply_btn = QPushButton("Uygula", objectName="accent")
         self.apply_btn.setMinimumWidth(110)
         self.apply_btn.clicked.connect(self.accept)
+        self.calibration_requested = False
+        self.cal_btn = QPushButton("Kalibrasyon parçası ekle")
+        self.cal_btn.setToolTip("Seçili reçine/yazıcı ile pozlama testi için pim, delik, duvar ve çıkıntı içeren "
+                                "parçayı plakaya ekler ve bu ayarları uygular")
+        self.cal_btn.clicked.connect(self._calibration)
         bottom = QHBoxLayout()
+        bottom.addWidget(self.cal_btn)
         bottom.addWidget(self.save_name, 1)
         bottom.addWidget(self.save_btn)
         bottom.addStretch(1)
@@ -132,6 +138,10 @@ class PlateSettingsDialog(QDialog):
         self._select(self.printer_list, printer["id"])
         self._select(self.resin_list, resin.get("id", "normal"))
         self._fill(resin.data)  # mevcut (projede değiştirilmiş olabilir) değerleri göster
+
+    def _calibration(self) -> None:
+        self.calibration_requested = True
+        self.accept()
 
     @staticmethod
     def _select(lst: QListWidget, pid: str) -> None:
