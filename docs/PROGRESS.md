@@ -125,9 +125,9 @@ Kurallar:
 
 ## Faz 15 — Kalan araç çubuğu araçları ve Tango içe aktarma (Faz 14 sonrası tarama)
 - [x] 15.1 (2026-11-27) "Parçayı Dışa Aktar": seçili nesneleri (destekleriyle/desteksiz) STL/3MF/OBJ olarak kaydet
-- [ ] 15.2 "Etiket" paneli: metin, boyut, derinlik, kabartma/oyma, konum (core/modeling.label arayüzü)
-- [ ] 15.3 "Boolean" paneli: iki seçili nesne arasında birleşim/fark/kesişim (core/modeling.boolean)
-- [ ] 15.4 "Petek" aracı: Boşalt panelini bal peteği dolgu ön ayarıyla aç
+- [x] 15.2 (2026-11-27) "Etiket" paneli: metin, boyut, derinlik, kabartma/oyma, konum (core/modeling.label arayüzü)
+- [x] 15.3 (2026-11-27) "Boolean" paneli: iki seçili nesne arasında birleşim/fark/kesişim (core/modeling.boolean)
+- [x] 15.4 (2026-11-27) "Petek" aracı: Boşalt panelini bal peteği dolgu ön ayarıyla aç
 - [ ] 15.5 Tango .vxp projesini içe aktar: plakalar, modeller ve destekler sahneye (Dosya aracı / sürükle-bırak)
 - [ ] 15.6 Önizleme rasterleştirmesini paralelleştir (D.va DİLİMLEME 8.8 s → hedef ≤ 4 s)
 - [ ] 15.7 Faz sonunda paketi yeniden üret + selftest

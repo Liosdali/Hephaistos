@@ -408,3 +408,12 @@ DİLİMLEME açılışında kalan 7 s önizleme rasterleştirmesi tek iş parça
 - **15.1 Parçayı Dışa Aktar** — Araç artık çalışıyor: seçili (yoksa plakadaki) görünür nesneler dünya
   koordinatında (Z kaldırma dahil) STL/OBJ (tek birleşik mesh) veya 3MF (her nesne ayrı gövde) olarak; destekli
   ya da yalnız model seçeneğiyle. Test: destekli > model hacmi, model 1000 mm³ ve z=5, 3MF'de 2 gövde.
+- **15.2 Etiket** — `app/modeling_panels.py` LabelPanel: metin, yükseklik, derinlik, kabartma/oyma, yüzey
+  (Ön/Arka/Sol/Sağ/Üst). Yazı, seçilen yönden modelin merkezine atılan ışının çarptığı yüzeye o yüzeyin
+  normaliyle yerleşir (dünya koordinatında, sonuç yerel koordinata). Test: kabartma hacmi artırıp −Y'ye taşar,
+  üstten oyma hacmi azaltır, geri al.
+- **15.3 Boolean** — BooleanPanel: listede seçili iki nesne (üstteki A), birleşim/fark/kesişim; sonuç A'ya,
+  B silinir, A'nın desteği geçersizleşir — hepsi yeni `Batch` komutuyla tek geri-al adımı. Test: 30×10×10
+  kutudan iç içe kaydırılmış eşi çıkarılınca hacim 1000 mm³, geri al ile B ve hacim geri gelir.
+- **15.4 Petek** — Araç, Boşalt panelini bal peteği dolgu ön ayarıyla açar.
+  Araç çubuğunda artık "henüz uygulanmadı" diyen araç kalmadı.

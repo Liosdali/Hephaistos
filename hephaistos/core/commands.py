@@ -228,3 +228,18 @@ class SetAttribute(Command):
     def undo(self) -> None:
         for o, v in zip(self.objects, self.old):
             setattr(o, self.name, v)
+
+
+@dataclass
+class Batch(Command):
+    """Birden çok komutu tek geri-al adımı olarak uygular."""
+    commands: list
+    text: str = "toplu işlem"
+
+    def do(self) -> None:
+        for c in self.commands:
+            c.do()
+
+    def undo(self) -> None:
+        for c in reversed(self.commands):
+            c.undo()

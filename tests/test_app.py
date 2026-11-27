@@ -588,3 +588,44 @@ def test_export_parts(app, tmp_path):
     assert w.export_parts(c) == 2                                              # seçimsiz: plakadaki tümü
     assert len(trimesh.load(c).geometry) >= 2
     w.close()
+
+
+def test_label_boolean_honeycomb_tools(app, tmp_path):
+    from hephaistos.core import transform as T
+    box = trimesh.creation.box((30, 10, 10))
+    p = tmp_path / "k.stl"
+    box.export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p, p])
+    a, b = w.scene.objects
+    # Etiket: ön yüze kabartma → hacim artar, -Y yönünde taşar
+    w.obj_list.item(0).setSelected(True)
+    w.on_tool("label")
+    lp = w.label_panel
+    y0, v0 = T._bounds(a)[0][1], a.mesh.volume
+    lp.text.setText("AB"); lp.depth.setValue(0.8)
+    assert lp.run()
+    assert a.mesh.volume > v0 and T._bounds(a)[0][1] < y0 - 0.3
+    lp.mode.button(1).setChecked(True)                        # oyma → hacim azalır
+    lp.side.setCurrentIndex(lp.side.findData("top"))
+    v1 = a.mesh.volume
+    assert lp.run() and a.mesh.volume < v1
+    w.undo(); w.undo()
+    assert a.mesh.volume == pytest.approx(v0)
+    # Boolean: B'yi A'nın içine kaydır, fark al → A küçülür, B silinir, tek adımda geri
+    w.history.push(__import__("hephaistos.core.commands", fromlist=["x"]).SetMatrices(
+        [b], [T.move_to(b, T.position(a) + [10, 0, 0])], "taşı"))
+    w.obj_list.item(0).setSelected(True); w.obj_list.item(1).setSelected(True)
+    w.on_tool("boolean")
+    bp = w.boolean_panel
+    assert bp.run_btn.isEnabled() and "A:" in bp.pair.text()
+    bp.op.setCurrentIndex(bp.op.findData("difference"))
+    assert bp.run()
+    assert b not in w.scene.objects and a.mesh.volume == pytest.approx(3000 - 2000, rel=0.01)
+    w.undo()
+    assert b in w.scene.objects and a.mesh.volume == pytest.approx(v0)
+    # Petek: Boşalt paneli bal peteği dolgu ile açılır
+    w.on_tool("honeycomb")
+    assert w.hollow_panel.infill.currentData() == "honeycomb" and not w.hollow_panel.hollow_box.isHidden()
+    assert "Petek" in w.tool_panel.title.text()
+    w.close()

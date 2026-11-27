@@ -105,6 +105,9 @@ class HollowPanel(QWidget):
         lay.addWidget(self.info)
 
     def set_mode(self, mode: str) -> None:
+        if mode == "honeycomb":  # Petek aracı: Boşalt + bal peteği dolgu ön ayarı
+            mode = "hollow"
+            self.infill.setCurrentIndex(self.infill.findData("honeycomb"))
         self.mode = mode
         hollow_mode = mode == "hollow"
         self.hollow_box.setVisible(hollow_mode)

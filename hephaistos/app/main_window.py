@@ -254,14 +254,19 @@ class MainWindow(QMainWindow):
         from .support_panel import SupportPanel
         from .hollow_panel import HollowPanel
         from .history_panel import HistoryPanel
+        from .modeling_panels import BooleanPanel, LabelPanel
         self.repair_panel = RepairPanel(self)
         self.support_panel = SupportPanel(self)
         self.hollow_panel = HollowPanel(self)
         self.history_panel = HistoryPanel(self)
+        self.label_panel = LabelPanel(self)
+        self.boolean_panel = BooleanPanel(self)
         self.panels = {"move": self.transform_panel, "rotate": self.transform_panel, "scale": self.transform_panel,
                        "repair": self.repair_panel, "support": self.support_panel,
-                       "hollow": self.hollow_panel, "hole": self.hollow_panel, "history": self.history_panel}
-        for p in (self.repair_panel, self.support_panel, self.hollow_panel, self.history_panel):
+                       "hollow": self.hollow_panel, "hole": self.hollow_panel, "history": self.history_panel,
+                       "label": self.label_panel, "boolean": self.boolean_panel, "honeycomb": self.hollow_panel}
+        for p in (self.repair_panel, self.support_panel, self.hollow_panel, self.history_panel, self.label_panel,
+                  self.boolean_panel):
             self.tool_panel.body.addWidget(p)
             p.hide()
         self.tool_panel.closed.connect(self._tool_panel_closed)
@@ -386,7 +391,8 @@ class MainWindow(QMainWindow):
             self.auto_orient()
         elif key == "arrange":
             self.arrange_plate()
-        elif key in ("move", "rotate", "scale", "repair", "support", "hollow", "hole"):
+        elif key in ("move", "rotate", "scale", "repair", "support", "hollow", "hole", "label", "boolean",
+                     "honeycomb"):
             self.open_transform(key)
         elif key == "export":
             self.export_parts_dialog()
@@ -408,7 +414,8 @@ class MainWindow(QMainWindow):
         sel = [o for o in objs if o.id in ids]
         return sel or objs
 
-    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt", "history": "Geçmiş",
+    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt", "history": "Geçmiş", "label": "Etiket", "boolean": "Boolean",
+                    "honeycomb": "Petek (bal peteği dolgu)",
                     "hole": "Delik / Tuzak"}
 
     def _panel_for(self, mode: str | None):
