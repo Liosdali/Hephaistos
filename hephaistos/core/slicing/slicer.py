@@ -53,6 +53,10 @@ def _slice(tri, normals, z0, lh, nlayers, out_layer, out_seg):
                 a = tri[f, e]
                 b = tri[f, (e + 1) % 3]
                 if (a[2] < z) != (b[2] < z):
+                    # Paylaşılan kenar iki üçgende ters sırayla gelir; kesişimi uç sırasından bağımsız
+                    # hesapla ki komşu parçaların uçları bit düzeyinde aynı olsun (kontur boşluğu olmasın).
+                    if (a[2] > b[2]) or (a[2] == b[2] and (a[0] > b[0] or (a[0] == b[0] and a[1] > b[1]))):
+                        a, b = b, a
                     t = (z - a[2]) / (b[2] - a[2])
                     x = a[0] + t * (b[0] - a[0])
                     y = a[1] + t * (b[1] - a[1])

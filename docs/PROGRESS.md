@@ -59,7 +59,7 @@ Kurallar:
 
 ## Faz 7 — Boşaltma
 - [x] 7.1 (2026-11-27) SDF boşaltma, kendini destekleyen boşaltma
-- [ ] 7.2 Delik (yuvarlak/yarık/petek), suction cup + reçine tuzağı tespiti
+- [x] 7.2 (2026-11-27; petek delik 7.3 ile) Delik (yuvarlak/yarık/petek), suction cup + reçine tuzağı tespiti
 - [ ] 7.3 Dolgu (bal peteği, FCC)
 - [ ] 7.4 [TASARIM] Boşalt / Delik / Petek panelleri
 - [ ] 7.5 Panellerin uygulanması

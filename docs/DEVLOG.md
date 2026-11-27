@@ -152,3 +152,13 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   ters piramit; kutu testinde destek isteyen iç tavan alanı 246 → 40 mm², dikey duvarlı boşluklar korunur
   (dva-legs: 968 → 967 mm³). dva-legs boşaltma 1.0 s, %18 reçine tasarrufu (ince bacak).
   Test: 5 yeni, tüm paket geçti.
+- **7.2 Delikler + tuzak/vantuz tespiti** — `core/holes.py`: manifold3d ile yuvarlak ve yarık delik
+  (`drill`, `drill_many`), boşaltılmış modelde iç kabuğun en alçak noktalarından plakaya dikey otomatik
+  drenaj (`auto_drain_holes`). `find_traps`: katman bazlı — her katmanda modelin çevrelediği 2B delikler →
+  3B bileşen; altı katıysa **vantuz** (FEP'e açık cep), üstü de katıysa **reçine tuzağı**; altı açık
+  bölgeler zararsız. Test: kapalı küre boşluğu tuzak → drenajla temizleniyor; FEP'e açık kap vantuz,
+  ters çevrilince sorunsuz.
+  **Dilimleyici düzeltmesi (önemli):** vantuz testi sırasında bir katmanda kontur boşluğu bulundu —
+  paylaşılan kenarın düzlemle kesişimi iki üçgende ters uç sırasıyla hesaplandığı için noktalar bit
+  düzeyinde farklıydı; tam o y'ye denk gelen tarama satırı kaçıyordu. Kesişim artık uç sırasından bağımsız
+  (kanonik sıralama). Tango karşılaştırma testleri dahil 146 test geçti.
