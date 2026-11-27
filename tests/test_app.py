@@ -150,3 +150,28 @@ def test_save_open_project_and_autosave(app, tmp_path, monkeypatch):
     assert len(w2.scene.objects) == 2 and "proje" in w2.title_label.text()
     assert not w2.dirty
     w2.close()
+
+
+def test_plate_settings_dialog_and_apply(app, tmp_path, monkeypatch):
+    from hephaistos.app.plate_settings import PlateSettingsDialog
+    from hephaistos.core import profiles
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "data"))
+    w = MainWindow(use_3d=False)
+    d = PlateSettingsDialog(w, w.printer, w.resin)
+    assert d._pid() == "saturn3ultra" and d._rid() == "normal"
+    assert d.fields[("exposure_s",)].value() == 2.5
+    d._select(d.printer_list, "mars5ultra")
+    d._select(d.resin_list, "abs_like")
+    d.fields[("exposure_s",)].setValue(2.7)
+    p, r = d.result_profiles()
+    assert p["id"] == "mars5ultra" and r["exposure_s"] == 2.7 and r["bottom_exposure_s"] == 40
+    d.save_name.setText("Benim ABS")
+    assert d.save_profile() and profiles.resin("benim_abs")["exposure_s"] == 2.7
+    w.apply_profiles(p, r)
+    assert "Mars 5 Ultra" in w.info.text() and w.scene.printer["id"] == "mars5ultra"
+    f = tmp_path / "p.hep"
+    w.save_project(f)
+    w2 = MainWindow(use_3d=False)
+    w2.open_project(f)
+    assert w2.printer["id"] == "mars5ultra" and w2.resin["exposure_s"] == 2.7
+    w.close(); w2.close()

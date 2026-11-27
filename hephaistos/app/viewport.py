@@ -46,6 +46,14 @@ class Viewport(QtInteractor):
         self.add_point_labels([(x / 2, -6, 0)], ["ÖN"], font_size=12, text_color="#9a9a9a",
                               shape=None, show_points=False, always_visible=True, name="front")
 
+    def set_volume(self, build_volume) -> None:
+        """Yazıcı değişince plakayı, ızgarayı ve hacim kutusunu yeniden çizer."""
+        self.vol = np.asarray(build_volume, dtype=float)
+        for name in ("plate", "grid", "volume", "front"):
+            self.remove_actor(name)
+        self._draw_plate()
+        self.render()
+
     # -- nesneler
     def set_object(self, oid: int, mesh: trimesh.Trimesh, supports: trimesh.Trimesh | None = None,
                    selected: bool = False) -> None:

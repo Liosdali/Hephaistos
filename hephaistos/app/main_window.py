@@ -166,8 +166,12 @@ class MainWindow(QMainWindow):
         h = QHBoxLayout(w)
         h.setContentsMargins(8, 2, 8, 2)
         h.setSpacing(1)
-        for label, ic in [("Plaka\nTanımları", "plaka"), ("Geçmiş", "gecmis")]:
-            h.addWidget(self._tool_button(label, ic, width=62))
+        self.side_buttons: dict[str, QToolButton] = {}
+        for key, label, ic in [("plates", "Plaka\nTanımları", "plaka"), ("history", "Geçmiş", "gecmis")]:
+            b = self._tool_button(label, ic, width=62)
+            self.side_buttons[key] = b
+            h.addWidget(b)
+        self.side_buttons["plates"].clicked.connect(self.open_plate_settings)
         h.addStretch(1)
         self.tool_buttons: dict[str, QToolButton] = {}
         for key, label, ic in TOOLS:
@@ -406,8 +410,31 @@ class MainWindow(QMainWindow):
             self.hint.setText("Yinelenecek işlem yok")
 
     # ------------------------------------------------------------ proje
+    def open_plate_settings(self) -> bool:
+        from .plate_settings import PlateSettingsDialog
+        dlg = PlateSettingsDialog(self, self.printer, self.resin)
+        if dlg.exec() != PlateSettingsDialog.Accepted:
+            return False
+        self.apply_profiles(*dlg.result_profiles())
+        return True
+
+    def apply_profiles(self, printer: profiles.Printer, resin: profiles.Resin) -> None:
+        changed_printer = printer["id"] != self.printer["id"]
+        self.printer, self.resin = printer, resin
+        self.scene.printer = printer
+        if changed_printer and self.viewport:
+            self.viewport.set_volume(printer.build_volume)
+        self.dirty = True
+        self.refresh()
+        outside = [o for o in self.scene.objects if not self.scene.fits(o)]
+        if outside:
+            self.hint.setText(f"Uyarı: {len(outside)} nesne {printer['name']} baskı hacmine sığmıyor")
+
+    def _project_extra(self) -> dict:
+        return {"resin_data": {k: v for k, v in self.resin.data.items() if k != "user"}}
+
     def save_project(self, path: str | Path) -> None:
-        P.save(self.scene, path, resin_id=self.resin.get("id", "normal"))
+        P.save(self.scene, path, resin_id=self.resin.get("id", "normal"), extra=self._project_extra())
         self.project_path = Path(path)
         self.project_name = self.project_path.stem
         self.dirty = False
@@ -427,6 +454,15 @@ class MainWindow(QMainWindow):
     def open_project(self, path: str | Path, recovered: bool = False) -> None:
         scene, doc = P.load(path)
         self.scene = scene
+        self.printer = scene.printer
+        rd = (doc.get("extra") or {}).get("resin_data")
+        try:
+            self.resin = profiles.Resin(rd) if rd else profiles.resin(doc.get("resin", "normal"),
+                                                                     printer=self.printer["id"])
+        except ValueError:
+            self.resin = profiles.resin()
+        if self.viewport:
+            self.viewport.set_volume(self.printer.build_volume)
         self.history = UndoStack(on_change=self._history_changed)
         while self.scene.plate_count > len(self.plate_group.buttons()):
             self._add_plate_tab(len(self.plate_group.buttons()))
@@ -442,7 +478,8 @@ class MainWindow(QMainWindow):
     def autosave(self) -> None:
         if self.dirty and self.scene.objects:
             try:
-                P.save(self.scene, P.autosave_path(), resin_id=self.resin.get("id", "normal"))
+                P.save(self.scene, P.autosave_path(), resin_id=self.resin.get("id", "normal"),
+                       extra=self._project_extra())
             except Exception:  # otomatik kayıt asla çalışmayı bozmamalı
                 pass
 

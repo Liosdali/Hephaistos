@@ -279,3 +279,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
 - **12.4 Reçine maliyeti** — Gram/fiyat zaten GOO başlığına yazılıyordu; `resin_cost` eklendi (profilde
   `price_per_liter` varsa hacimden, yoksa yoğunluk × `price_per_kg`). CLI dilimleme satırı maliyeti gösterir,
   `--price-per-liter` ile geçersiz kılınır; `info` komutu `total_price` gösterir.
+- **12.5 Plaka Tanımları penceresi** — `app/plate_settings.py` (Tango düzeni, onaylı renk/yazı tokenları): solda
+  yazıcı ve reçine listesi ("doğrulanmadı"/"başlangıç"/"kullanıcı" etiketleriyle), sağda yazıcı bilgisi ve 11
+  düzenlenebilir reçine parametresi, altta "Profil olarak kaydet" + İptal + vurgu renkli Uygula. Yazıcı seçimi
+  reçinenin `per_printer` değerlerini yükler. Uygula: sahne yazıcısı + 3B plaka/hacim yeniden çizilir, sığmayan
+  nesneler uyarılır. Düzeltme: proje açılışı yazıcıyı/reçineyi geri yüklemiyordu — artık reçine verisi projeye
+  (`extra.resin_data`) yazılıyor ve açılışta yazıcıyla birlikte geri yükleniyor. Test: diyalog akışı + kayıt
+  + proje gidiş-dönüş; 3B modda hacim değişimi duman testi.

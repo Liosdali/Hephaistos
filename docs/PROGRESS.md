@@ -98,7 +98,7 @@ Kurallar:
 - [x] 12.2 (2026-11-27) Reçine kataloğu: Standart, ABS-like, Su ile yıkanabilir, 8K, Bitki bazlı, Tough/Dayanıklı; yazıcıya göre pozlama geçersiz kılma (`per_printer`) + `profiles.resins()` + CLI `hephaistos resins`
 - [x] 12.3 (2026-11-27) Kullanıcı profilleri: %LOCALAPPDATA%\Hephaistos\profiles (yazıcı/reçine) yükle-kaydet-doğrula, yerleşiklerle aynı ad önceliği
 - [x] 12.4 (2026-11-27) Reçine maliyeti: yoğunluk + litre fiyatı → baskı gramı ve maliyeti (CLI raporu + GooFile özetine)
-- [ ] 12.5 Plaka Tanımları penceresi (9.4): yazıcı + reçine seçimi, parametre tablosu, kullanıcı profili olarak kaydet
+- [x] 12.5 (2026-11-27) Plaka Tanımları penceresi (9.4): yazıcı + reçine seçimi, parametre tablosu, kullanıcı profili olarak kaydet
 - [ ] 12.6 Dönüşüm panelleri (1.4)
 - [ ] 12.7 Onar paneli (3.6)
 - [ ] 12.8 Destek Modülü paneli (4.6)

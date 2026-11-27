@@ -1,0 +1,205 @@
+"""Plaka Tanımları penceresi (Tango 'Plate Definitions' düzeni): yazıcı + reçine seçimi ve parametreleri.
+
+Sol: yazıcı ve reçine listesi. Sağ: yazıcı bilgisi (salt okunur) + reçine parametreleri (düzenlenebilir).
+Alt: "Profil olarak kaydet" (kullanıcı klasörüne) · İptal · Uygula (vurgu rengi).
+"""
+from __future__ import annotations
+
+import copy
+import re
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QDialog, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget,
+)
+
+from ..core import profiles
+from . import theme
+
+# (anahtar yolu, etiket, birim, min, max, ondalık; ondalık None = tamsayı)
+RESIN_FIELDS = [
+    (("layer_thickness_mm",), "Katman kalınlığı", "mm", 0.01, 0.3, 3),
+    (("bottom_layers",), "Alt katman sayısı", "", 0, 20, None),
+    (("transition_layers",), "Geçiş katmanı", "", 0, 30, None),
+    (("exposure_s",), "Pozlama", "s", 0.1, 60, 2),
+    (("bottom_exposure_s",), "Alt pozlama", "s", 1, 200, 1),
+    (("normal", "after_retract_s"), "Geri çekme sonrası bekleme", "s", 0, 30, 1),
+    (("normal", "lift", 0, 1), "Kaldırma hızı (1. aşama)", "mm/dk", 10, 600, 0),
+    (("normal", "lift", 1, 1), "Kaldırma hızı (2. aşama)", "mm/dk", 10, 600, 0),
+    (("normal", "retract", 0, 1), "Geri çekme hızı (1. aşama)", "mm/dk", 10, 600, 0),
+    (("density_g_ml",), "Yoğunluk", "g/ml", 0.8, 2.0, 2),
+    (("price_per_kg",), "Fiyat", "/kg", 0, 1000, 2),
+]
+
+
+def _get(d, path):
+    for k in path:
+        d = d[k]
+    return d
+
+
+def _set(d, path, v):
+    for k in path[:-1]:
+        d = d[k]
+    d[path[-1]] = v
+
+
+def _section(text: str) -> QLabel:
+    lab = QLabel(text.upper())
+    lab.setStyleSheet(f"color:{theme.MUTED}; font-family:'{theme.FONT_HEAD}'; font-weight:600; "
+                      "letter-spacing:1px; font-size:10px; padding-top:6px;")
+    return lab
+
+
+class PlateSettingsDialog(QDialog):
+    def __init__(self, parent: QWidget | None, printer: profiles.Printer, resin: profiles.Resin):
+        super().__init__(parent)
+        self.setWindowTitle("Plaka Tanımları")
+        self.setMinimumSize(720, 520)
+        self.setStyleSheet(theme.QSS + f"QDialog {{ background:{theme.CHROME}; }}"
+                           f"QListWidget {{ background:{theme.BG}; border:1px solid {theme.BORDER}; }}")
+        self.printer_list = QListWidget()
+        self.resin_list = QListWidget()
+        for p in profiles.printers():
+            it = QListWidgetItem(p["name"] + ("" if p.data.get("verified") else "  ·  doğrulanmadı"))
+            it.setData(Qt.UserRole, p["id"])
+            self.printer_list.addItem(it)
+        for r in profiles.resins():
+            tag = "  ·  kullanıcı" if r.data.get("user") else ("" if r.data.get("verified") else "  ·  başlangıç")
+            it = QListWidgetItem(r["name"] + tag)
+            it.setData(Qt.UserRole, r["id"])
+            self.resin_list.addItem(it)
+
+        left = QVBoxLayout()
+        left.addWidget(_section("Yazıcı"))
+        left.addWidget(self.printer_list, 2)
+        left.addWidget(_section("Reçine"))
+        left.addWidget(self.resin_list, 3)
+
+        self.printer_info = QLabel()
+        self.printer_info.setTextFormat(Qt.RichText)
+        self.printer_info.setWordWrap(True)
+        form = QFormLayout()
+        form.setLabelAlignment(Qt.AlignRight)
+        self.fields: dict[tuple, QDoubleSpinBox | QSpinBox] = {}
+        for path, label, unit, lo, hi, dec in RESIN_FIELDS:
+            w = QSpinBox() if dec is None else QDoubleSpinBox()
+            w.setRange(lo, hi)
+            if dec is not None:
+                w.setDecimals(dec)
+            if unit:
+                w.setSuffix(f" {unit}")
+            w.setMinimumWidth(130)
+            self.fields[path] = w
+            form.addRow(label, w)
+        right = QVBoxLayout()
+        right.addWidget(_section("Yazıcı bilgisi"))
+        right.addWidget(self.printer_info)
+        right.addWidget(_section("Reçine parametreleri"))
+        right.addLayout(form)
+        right.addStretch(1)
+
+        sep = QFrame()
+        sep.setFrameShape(QFrame.VLine)
+        sep.setStyleSheet(f"color:{theme.BORDER};")
+        body = QHBoxLayout()
+        body.addLayout(left, 2)
+        body.addWidget(sep)
+        body.addLayout(right, 3)
+
+        self.save_name = QLineEdit(placeholderText="Profil adı (ör. Elegoo ABS gri)")
+        self.save_btn = QPushButton("Profil olarak kaydet")
+        self.save_btn.clicked.connect(self.save_profile)
+        cancel = QPushButton("İptal")
+        cancel.clicked.connect(self.reject)
+        self.apply_btn = QPushButton("Uygula", objectName="accent")
+        self.apply_btn.setMinimumWidth(110)
+        self.apply_btn.clicked.connect(self.accept)
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.save_name, 1)
+        bottom.addWidget(self.save_btn)
+        bottom.addStretch(1)
+        bottom.addWidget(cancel)
+        bottom.addWidget(self.apply_btn)
+
+        root = QVBoxLayout(self)
+        root.addLayout(body, 1)
+        root.addLayout(bottom)
+
+        self.printer_list.currentItemChanged.connect(lambda *_: self._show_printer())
+        self.resin_list.currentItemChanged.connect(lambda *_: self._show_resin())
+        self._select(self.printer_list, printer["id"])
+        self._select(self.resin_list, resin.get("id", "normal"))
+        self._fill(resin.data)  # mevcut (projede değiştirilmiş olabilir) değerleri göster
+
+    @staticmethod
+    def _select(lst: QListWidget, pid: str) -> None:
+        for i in range(lst.count()):
+            if lst.item(i).data(Qt.UserRole) == pid:
+                lst.setCurrentRow(i)
+                return
+        lst.setCurrentRow(0)
+
+    def _pid(self) -> str:
+        return self.printer_list.currentItem().data(Qt.UserRole)
+
+    def _rid(self) -> str:
+        return self.resin_list.currentItem().data(Qt.UserRole)
+
+    def _show_printer(self) -> None:
+        p = profiles.printer(self._pid())
+        (rx, ry), (px, py) = p.resolution, p["pixel_size_um"]
+        x, y, z = p.build_volume
+        warn = "" if p.data.get("verified") else (
+            f"<br><span style='color:{theme.ACCENT}'>Bu yazıcı gerçek baskıyla doğrulanmadı.</span>")
+        self.printer_info.setText(f"<b>{p['name']}</b><br>Ekran {rx} × {ry} px · piksel {px:g} × {py:g} µm"
+                                  f"<br>Baskı hacmi {x:g} × {y:g} × {z:g} mm{warn}")
+        if self.resin_list.currentItem():
+            self._show_resin()  # yazıcıya özel reçine geçersiz kılmaları
+
+    def _show_resin(self) -> None:
+        self._fill(profiles.resin(self._rid(), printer=self._pid()).data)
+
+    def _fill(self, data: dict) -> None:
+        for path, w in self.fields.items():
+            try:
+                v = _get(data, path)
+            except (KeyError, IndexError, TypeError):
+                continue
+            w.setValue(int(v) if isinstance(w, QSpinBox) else float(v))
+
+    def result_profiles(self) -> tuple[profiles.Printer, profiles.Resin]:
+        p = profiles.printer(self._pid())
+        data = copy.deepcopy(profiles.resin(self._rid(), printer=self._pid()).data)
+        for path, w in self.fields.items():
+            try:
+                _get(data, path)
+            except (KeyError, IndexError, TypeError):
+                continue
+            _set(data, path, w.value())
+        return p, profiles.Resin(data)
+
+    def save_profile(self) -> bool:
+        name = self.save_name.text().strip()
+        if not name:
+            self.save_name.setFocus()
+            return False
+        _, r = self.result_profiles()
+        rid = re.sub(r"[^a-z0-9_-]+", "_", name.lower()).strip("_")[:40] or "profil"
+        data = dict(r.data, id=rid, name=name, verified=False)
+        data.pop("user", None)
+        try:
+            profiles.save_user(data, "resins")
+        except ValueError as e:
+            QMessageBox.warning(self, "Kaydedilemedi", str(e))
+            return False
+        for i in range(self.resin_list.count()):
+            if self.resin_list.item(i).data(Qt.UserRole) == rid:
+                self.resin_list.takeItem(i)
+                break
+        it = QListWidgetItem(name + "  ·  kullanıcı")
+        it.setData(Qt.UserRole, rid)
+        self.resin_list.addItem(it)
+        self.resin_list.setCurrentItem(it)
+        return True
