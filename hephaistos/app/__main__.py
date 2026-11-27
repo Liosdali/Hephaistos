@@ -14,6 +14,8 @@ def selftest() -> int:
     import trimesh
     from ..core.slicing.slicer import rasterize, slice_mesh
     app = QApplication(sys.argv[:1])
+    # 3B görünüm zincirini içe aktar (pyvistaqt → pyvista.plotting → matplotlib …): paket eksiklerini yakalar
+    from . import viewport  # noqa: F401
     w = MainWindow(use_3d=False)
     box = trimesh.creation.box((10, 10, 1))
     box.apply_translation((50, 40, 0.5))
