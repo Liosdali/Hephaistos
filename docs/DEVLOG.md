@@ -162,3 +162,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   paylaşılan kenarın düzlemle kesişimi iki üçgende ters uç sırasıyla hesaplandığı için noktalar bit
   düzeyinde farklıydı; tam o y'ye denk gelen tarama satırı kaçıyordu. Kesişim artık uç sırasından bağımsız
   (kanonik sıralama). Tango karşılaştırma testleri dahil 146 test geçti.
+- **7.3 Dolgu** — `hollow.infill_mask`: **gyroid** (|sin x cos y + …| < t; kendini taşır, açık hücreli) ve
+  **bal peteği** (üçgen kafes Voronoi kenarları → dikey altıgen duvarlar). FCC yerine gyroid seçildi:
+  FCC'nin yatay çubukları sarkma yapar. Bulgu: gyroid uzayı iki iç içe labirente böler → boşluk 2 ana
+  ağa ayrılır (her birine drenaj gerekir); bal peteği hücreleri kapalıdır (tuzak). Otomatik drenaj ve
+  petek pencereleri Faz 11.5'e eklendi. 30×30×24 kutu: gyroid boşluğu ~%20–50 azaltır. Test: tüm paket geçti.

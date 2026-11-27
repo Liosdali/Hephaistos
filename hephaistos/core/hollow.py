@@ -26,6 +26,9 @@ class HollowSettings:
     self_supporting: bool = False   # Tango "self-supported hollow"
     smooth_iterations: int = 5
     min_cavity_mm3: float = 1.0     # bundan küçük boşluk bölgeleri atlanır
+    infill: str | None = None       # None | "gyroid" (açık hücre, akar) | "honeycomb" (kapalı dikey hücreler)
+    infill_spacing: float = 6.0     # hücre boyu (mm)
+    infill_thickness: float = 0.8   # duvar/çubuk kalınlığı (mm)
 
 
 @dataclass
@@ -63,6 +66,8 @@ def hollow(mesh: trimesh.Trimesh, s: HollowSettings | None = None) -> HollowResu
     cavity = dist > s.wall
     if s.self_supporting:
         cavity = self_supporting_cavity(cavity)
+    if s.infill:
+        cavity &= ~infill_mask(cavity.shape, origin, vox, s)
     lab, n = ndimage.label(cavity)
     if n:
         sizes = ndimage.sum(cavity, lab, range(1, n + 1)) * vox ** 3
@@ -81,6 +86,45 @@ def hollow(mesh: trimesh.Trimesh, s: HollowSettings | None = None) -> HollowResu
     if inner.volume > 0:  # boşluk katısı dışa bakıyor → içe çevir
         inner.invert()
     return HollowResult(trimesh.util.concatenate([mesh, inner]), inner, cav_vol, vox)
+
+
+def infill_mask(shape, origin, vox: float, s: HollowSettings) -> np.ndarray:
+    """Dolgu katısı (True) — boşluktan çıkarılır.
+
+    gyroid: |sin x cos y + sin y cos z + sin z cos x| < t — kendini taşır, hücreler birbirine açık (drenaj).
+    honeycomb: dikey altıgen prizma duvarları (üçgen kafes Voronoi kenarları) — hücreler kapalıdır.
+    """
+    nz, ny, nx = shape
+    x = origin[0] + (np.arange(nx) + 0.5) * vox
+    y = origin[1] + (np.arange(ny) + 0.5) * vox
+    z = origin[2] + (np.arange(nz) + 0.5) * vox
+    L = s.infill_spacing
+    if s.infill == "gyroid":
+        k = 2 * np.pi / L
+        X, Y, Z = np.meshgrid(x * k, y * k, z * k, indexing="xy")  # (ny, nx, nz)
+        f = np.sin(X) * np.cos(Y) + np.sin(Y) * np.cos(Z) + np.sin(Z) * np.cos(X)
+        # |∇f| ≈ k·√1.5 ortalama → kalınlık eşiği
+        t = s.infill_thickness / 2 * k * 1.2
+        return np.transpose(np.abs(f) < t, (2, 0, 1))
+    if s.infill == "honeycomb":
+        X, Y = np.meshgrid(x, y, indexing="xy")
+        a = L  # merkezler arası
+        h = a * np.sqrt(3) / 2
+        best = np.full(X.shape, np.inf)
+        second = np.full(X.shape, np.inf)
+        for oy, ox in ((0.0, 0.0), (h, a / 2)):
+            jy = np.round((Y - oy) / (2 * h))
+            ix = np.round((X - ox) / a)
+            for dj in (-1, 0, 1):
+                for di in (-1, 0, 1):
+                    cx = (ix + di) * a + ox
+                    cy = (jy + dj) * 2 * h + oy
+                    d = np.hypot(X - cx, Y - cy)
+                    second = np.where(d < best, best, np.minimum(second, d))
+                    best = np.minimum(best, d)
+        wall2d = (second - best) < s.infill_thickness
+        return np.broadcast_to(wall2d, (nz, ny, nx)).copy()
+    raise ValueError(f"bilinmeyen dolgu: {s.infill}")
 
 
 def self_supporting_cavity(cavity: np.ndarray) -> np.ndarray:

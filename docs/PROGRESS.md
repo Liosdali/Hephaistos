@@ -60,7 +60,7 @@ Kurallar:
 ## Faz 7 — Boşaltma
 - [x] 7.1 (2026-11-27) SDF boşaltma, kendini destekleyen boşaltma
 - [x] 7.2 (2026-11-27; petek delik 7.3 ile) Delik (yuvarlak/yarık/petek), suction cup + reçine tuzağı tespiti
-- [ ] 7.3 Dolgu (bal peteği, FCC)
+- [x] 7.3 (2026-11-27) Dolgu (bal peteği, FCC)
 - [ ] 7.4 [TASARIM] Boşalt / Delik / Petek panelleri
 - [ ] 7.5 Panellerin uygulanması
 
@@ -82,4 +82,5 @@ Kurallar:
 - [ ] 11.2 Yönlendirmede "görünür yüz" koruması: kullanıcı işaretlediği yüzeye destek düşürmeyen yönleri tercih et
 - [ ] 11.3 Destek yoğunluğu: doğrulama sonrası çubuk sayısı Tango'nun 1.25–1.6×'i → küçük adalar için kümelenmiş/paylaşılan destek, ankraj aralığını uyarlamalı yap
 - [ ] 11.4 Ağaç destek görünümü: köşeli kalın sütunlar yerine organik konik dallar, gövdede daha çok kesit; hacim ölçümünü pikselden yap
+- [ ] 11.5 Dolgu drenajı: gyroid iki ayrı labirent oluşturur, bal peteği kapalı hücreler — her boşluk ağına otomatik drenaj deliği; bal peteğinde 45° elmas pencereler (Tango "petek delik")
 - [ ] 11.0 Onarım hızı: 200k köşeli parçada 11–13 s (check()/split tekrarları, MeshFix tüm gövdede) — hedef < 3 s

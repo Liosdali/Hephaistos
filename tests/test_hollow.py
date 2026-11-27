@@ -55,3 +55,29 @@ def test_thin_part_not_hollowed():
     thin = trimesh.creation.box((20, 20, 3))
     r = hollow(thin, HollowSettings(wall=2.0, voxel=0.2))
     assert r.inner is None and r.cavity_volume == 0
+
+
+def test_gyroid_infill_adds_material_and_stays_open():
+    from scipy import ndimage
+    from hephaistos.core.holes import find_traps, auto_drain_holes, drill_many
+    box = trimesh.creation.box((30, 30, 24))
+    box.apply_translation((0, 0, 12))
+    plain = hollow(box, HollowSettings(wall=2.0, voxel=0.3))
+    gyr = hollow(box, HollowSettings(wall=2.0, voxel=0.3, infill="gyroid", infill_spacing=6, infill_thickness=0.8))
+    assert gyr.cavity_volume < plain.cavity_volume * 0.92   # dolgu malzeme ekledi
+    assert gyr.cavity_volume > plain.cavity_volume * 0.5    # ama boşluk büyük ölçüde kaldı
+    # gyroid uzayı iki iç içe labirente böler → 2 ana boşluk ağı (+ kenar parçaları); her ağa drenaj gerekir
+    vols = sorted((abs(b.volume) for b in gyr.inner.split(only_watertight=False)), reverse=True)
+    assert sum(vols[:2]) > 0.9 * sum(vols)
+
+
+def test_honeycomb_infill_creates_closed_cells():
+    box = trimesh.creation.box((30, 30, 16))
+    box.apply_translation((0, 0, 8))
+    hc = hollow(box, HollowSettings(wall=2.0, voxel=0.3, infill="honeycomb", infill_spacing=6, infill_thickness=0.8))
+    assert hc.inner.body_count >= 8  # her altıgen hücre ayrı boşluk
+
+
+def test_unknown_infill():
+    with pytest.raises(ValueError):
+        hollow(trimesh.creation.box((20, 20, 20)), HollowSettings(voxel=0.5, infill="kare"))
