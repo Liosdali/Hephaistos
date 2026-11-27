@@ -653,3 +653,17 @@ def test_import_tango_vxp(app):
     w.undo()
     assert w.scene.objects == []                                             # tek adımda geri alınır
     w.close()
+
+
+def test_analyze_plate_parallel_matches_sequential(app, monkeypatch):
+    import numpy as np
+    from hephaistos.app import slice_view as SV
+    from hephaistos.core import profiles
+    base = trimesh.creation.box((10, 10, 2)); base.apply_translation((30, 30, 1))
+    fl = trimesh.creation.box((3, 3, 2)); fl.apply_translation((50, 30, 4))
+    m = trimesh.util.concatenate([base, fl, trimesh.creation.icosphere(4, 6).apply_translation((80, 40, 8))])
+    par = SV.analyze_plate(m, profiles.printer(), 0.05)
+    monkeypatch.setattr(SV.os, "cpu_count", lambda: 1)                  # tek iş parçacığı
+    seq = SV.analyze_plate(m, profiles.printer(), 0.05)
+    assert np.array_equal(par["areas"], seq["areas"]) and par["island_layers"] == seq["island_layers"]
+    assert len(par["island_layers"]) >= 1

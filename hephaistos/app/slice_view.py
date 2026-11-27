@@ -8,6 +8,7 @@ maliyet, ayrılma (peel) uyarıları ve vurgu renkli "Dışa aktar" (.goo / .zip
 from __future__ import annotations
 
 import math
+import os
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -75,17 +76,41 @@ def analyze_plate(mesh, printer, layer_height: float) -> dict:
     px = printer.pixel_mm
     ppx = (px[0] * k, px[1] * k)
     min_px = max(2, int(np.ceil(ISLAND_MIN_MM2 / (ppx[0] * ppx[1]))))
-    prev = np.zeros((pres[1], pres[0]), np.uint8)
-    counts, isl, masks = [], {}, {}
-    for i in range(sr.n_layers):
-        bm = rasterize(sr.layer_segments(i), pres, ppx)
-        counts.append(int(np.count_nonzero(bm)))
-        if i and island_components(bm, prev, min_px):
-            ms = confirm_islands(sr, i, printer, pres)
-            if ms:
-                isl[i], masks[i] = len(ms), ms
-        prev = bm
-    areas = np.array(counts) * ppx[0] * ppx[1]
+    n = sr.n_layers
+    counts = np.zeros(n, np.int64)
+    isl, masks = {}, {}
+
+    def chunk(lo: int, hi: int) -> list[int]:
+        """[lo, hi) katmanları; her parça kendi 'önceki katmanını' lo-1'den kurar → sıralı sürümle aynı sonuç."""
+        cand = []
+        prev = rasterize(sr.layer_segments(lo - 1), pres, ppx) if lo else None
+        for i in range(lo, hi):
+            bm = rasterize(sr.layer_segments(i), pres, ppx)
+            counts[i] = np.count_nonzero(bm)
+            if prev is not None and island_components(bm, prev, min_px):
+                cand.append(i)
+            prev = bm
+        return cand
+
+    workers = min(os.cpu_count() or 4, 8, max(1, n // 64))
+    edges = np.linspace(0, n, workers + 1).astype(int)
+    if workers > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(workers) as ex:
+            cands = [c for part in ex.map(lambda k: chunk(edges[k], edges[k + 1]), range(workers)) for c in part]
+    else:
+        cands = chunk(0, n)
+    cands = sorted(cands)
+    if len(cands) > 1:  # tam çözünürlükte doğrulama da paralel (katman başına iki 11520×5120 rasterleştirme)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(min(len(cands), os.cpu_count() or 4)) as ex:
+            results = list(ex.map(lambda i: confirm_islands(sr, i, printer, pres), cands))
+    else:
+        results = [confirm_islands(sr, i, printer, pres) for i in cands]
+    for i, ms in zip(cands, results):
+        if ms:
+            isl[i], masks[i] = len(ms), ms
+    areas = counts * ppx[0] * ppx[1]
     return {"sr": sr, "pres": pres, "ppx": ppx, "areas": areas, "report": analyze_layers(areas, layer_height),
             "island_layers": isl, "island_masks": masks}
 

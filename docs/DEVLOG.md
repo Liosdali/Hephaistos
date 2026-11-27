@@ -424,3 +424,7 @@ DİLİMLEME açılışında kalan 7 s önizleme rasterleştirmesi tek iş parça
   Tango plaka mesh'iyle 1e-4 mm içinde aynı, destekler var, proje adı, geri al. Düzeltmeler: içe aktarma geri-al
   kaydı `scene.add` dışından gelen nesnelerde `list.remove` hatası veriyordu; yama sırasında silinen
   `drop_selected_to_plate` başlığı tam test takımıyla yakalanıp geri kondu.
+- **15.6 Paralel önizleme** — `analyze_plate`: katmanlar iş parçacıklarına bölündü (her parça "önceki
+  katmanı" kendi başlangıcından bir önce kurar → sıralı sürümle aynı sonuç; test ile doğrulandı), ada adaylarının
+  tam çözünürlük doğrulaması da paralel. D.va plakası DİLİMLEME açılışı: 13 s (13.3) → 8.8 s (14.4) → 4.0 s.
+  Sonuçlar (alanlar, gerçek adalar 134/367/375) değişmedi.
