@@ -276,3 +276,6 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   (HEPHAISTOS_DATA ile değiştirilebilir). Aynı id yerleşik profili gölgeler; silince yerleşik geri gelir.
   `validate` zorunlu alanları, pozitif değerleri ve güvenli id'yi (yol kaçışı yok) denetler; bozuk kullanıcı
   dosyası atlanır, diğer profilleri bozmaz. Kayıt atomik (tmp → replace). `save_user`, `delete_user`.
+- **12.4 Reçine maliyeti** — Gram/fiyat zaten GOO başlığına yazılıyordu; `resin_cost` eklendi (profilde
+  `price_per_liter` varsa hacimden, yoksa yoğunluk × `price_per_kg`). CLI dilimleme satırı maliyeti gösterir,
+  `--price-per-liter` ile geçersiz kılınır; `info` komutu `total_price` gösterir.

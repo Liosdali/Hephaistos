@@ -121,3 +121,11 @@ def test_elephant_foot_compensation(tmp_path):
     n0a, n0b = (a.layer_bitmap(0) > 0).sum(), (b.layer_bitmap(0) > 0).sum()
     assert n0b < n0a * 0.98                     # 3 px aşındırma: (526-6)(416-6)/(526·416) ≈ 0.974
     assert (a.layer_bitmap(10) > 0).sum() == (b.layer_bitmap(10) > 0).sum()  # üst katmanlar aynı
+
+
+def test_resin_cost():
+    from hephaistos.core.slicing.export_goo import resin_cost
+    r = profiles.resin()
+    assert resin_cost(10_000, r) == pytest.approx(10 * 1.3 / 1000 * 30.0)          # 10 ml, kg fiyatından
+    r2 = profiles.Resin(dict(r.data, price_per_liter=40.0))
+    assert resin_cost(10_000, r2) == pytest.approx(0.4)                            # litre fiyatı öncelikli

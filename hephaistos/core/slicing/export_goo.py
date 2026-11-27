@@ -177,7 +177,7 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
         "per_layer_setting": per_layer,
         "printing_time": int(round(estimate_time(params, printer.data.get("layer_overhead_s", 2.5)))),
         "total_volume": volume, "total_weight": weight,
-        "total_price": weight / 1000.0 * resin.get("price_per_kg", 0.0),
+        "total_price": resin_cost(volume, resin),
         "price_unit": _fixed(resin.get("price_unit", "$"), 8), "layer_content_offset": 0,
         "grey_scale_level": int(printer["grey_scale_level"]), "transition_layers": resin.get("transition_layers", 0),
     }
@@ -199,6 +199,14 @@ def estimate_print(n_layers: int, resin: profiles.Resin, printer: profiles.Print
 def format_duration(seconds: float) -> str:
     m = int(round(seconds / 60))
     return f"{m // 60} sa {m % 60} dk" if m >= 60 else f"{m} dk"
+
+
+def resin_cost(volume_mm3: float, resin) -> float:
+    """Reçine maliyeti: profilde price_per_liter varsa hacimden, yoksa price_per_kg × ağırlıktan."""
+    ml = volume_mm3 / 1000.0
+    if resin.get("price_per_liter"):
+        return ml / 1000.0 * float(resin["price_per_liter"])
+    return ml * float(resin.get("density_g_ml", 1.0)) / 1000.0 * float(resin.get("price_per_kg", 0.0))
 
 
 def analyze_layers(areas_mm2, layer_height: float, jump_ratio: float = 2.0, min_jump_mm2: float = 50.0) -> dict:

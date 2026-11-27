@@ -44,6 +44,8 @@ def cmd_slice(a) -> int:
     printer = profiles.printer(a.printer)
     resin = (profiles.resin(path=a.resin, printer=a.printer) if a.resin.endswith(".json")
              else profiles.resin(a.resin, printer=a.printer))
+    if a.price_per_liter is not None:
+        resin = profiles.Resin(dict(resin.data, price_per_liter=a.price_per_liter))
     mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate)
     if a.repair:
         from .core.repair import repair
@@ -88,7 +90,7 @@ def cmd_slice(a) -> int:
     g = export_goo(mesh, goo_path, printer, resin, progress=progress)
     p = g.params
     print(f"{goo_path}: {p['total_layers']} katman · {p['total_volume'] / 1000:.2f} ml · "
-          f"{p['total_weight']:.2f} g · tahmini baskı {format_duration(p['printing_time'])} "
+          f"{p['total_weight']:.2f} g · ~{p['total_price']:.2f} {resin.get('price_unit', '$')} · tahmini baskı {format_duration(p['printing_time'])} "
           f"· {time.time() - t0:.1f} s'de dilimlendi")
     rpt = getattr(g, "report", None)
     if rpt:
@@ -115,7 +117,7 @@ def cmd_info(a) -> int:
     s = goo.summary(g)
     keys = ["software_info", "software_version", "file_time", "printer_name", "profile_name", "total_layers",
             "layer_thickness", "exposure_time", "bottom_exposure_time", "bottom_layers", "transition_layers",
-            "total_volume", "total_weight"]
+            "total_volume", "total_weight", "total_price"]
     for k in keys:
         print(f"{k:22} {s[k]}")
     print(f"{'printing_time':22} {s['printing_time']} s ({format_duration(s['printing_time'])})")
@@ -171,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("inputs", nargs="+")
     s.add_argument("-o", "--output", required=True)
     s.add_argument("--resin", default="normal", help="reçine profili adı veya .json yolu")
+    s.add_argument("--price-per-liter", type=float, help="reçine litre fiyatı (maliyet hesabı için)")
     s.add_argument("--printer", default="saturn3ultra", help="yazıcı profili (liste: hephaistos printers)")
     s.add_argument("--keep-position", action="store_true", help="modeli plakaya ortalamadan konumunu koru")
     s.add_argument("--plate", type=int, default=1, help=".vxp projelerinde plaka numarası (1'den)")
