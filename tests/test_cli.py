@@ -45,3 +45,16 @@ def test_slice_with_repair_and_supports(tmp_path, capsys):
     assert 335 <= len(g.layers) <= 342  # 5 mm kaldırma + 12 mm küre
     assert g.layer_bitmap(0).any()
     assert "çubuk" in capsys.readouterr().err
+
+
+def test_slice_formats_by_extension(tmp_path, monkeypatch):
+    from hephaistos.core.formats import uvtools
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((5, 5, 1)).export(p)
+    assert main(["slice", str(p), "-o", str(tmp_path / "k.zip")]) == 0
+    assert (tmp_path / "k.zip").exists()
+    assert main(["slice", str(p), "--supports", "-o", str(tmp_path / "ks.3mf")]) == 0
+    assert (tmp_path / "ks.3mf").exists()
+    monkeypatch.setattr(uvtools, "find", lambda: None)
+    assert main(["slice", str(p), "-o", str(tmp_path / "k.ctb")]) == 2  # UVtools yok → açık hata
+    assert (tmp_path / "k.goo").exists()  # ara .goo yine de üretildi

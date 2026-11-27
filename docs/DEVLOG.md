@@ -176,3 +176,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   korunur — test), ileri sürüm reddi. Uygulama: Ctrl+S, `.hep` açma (dosya iletişimi ve sürükle-bırak),
   2 dakikada bir değişiklik varsa `%LOCALAPPDATA%\Hephaistos\autosave.hep`, düzgün kapanış/kaydetmede silinir,
   açılışta "kurtarılsın mı?" sorusu. Test: tüm paket geçti.
+- **9.2 Ek dışa aktarma biçimleri** — `formats/zip_png.py` (1..N.png + run.gcode başlığı + preview.png,
+  CHITUBOX ZIP benzeri), `formats/uvtools.py` (UVtoolsCmd bulma: UVTOOLS_CMD / PATH / Program Files;
+  `convert <girdi> <uzantı> <çıktı>`; yoksa açık kurulum mesajı). CLI çıktı uzantısına göre: .goo, .zip,
+  .stl/.3mf/.obj/.ply (desteklerle model), diğerleri .goo + UVtools. Not: bu makinede UVtools kurulu değil →
+  gerçek dönüştürme doğrulanmadı (komut yapısı ve hata yolu test edildi). Test: tüm paket geçti.

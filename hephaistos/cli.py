@@ -71,11 +71,32 @@ def cmd_slice(a) -> int:
             last[0] = pct
             print(f"  %{pct:3d}  ({done}/{total} katman)", file=sys.stderr)
 
-    g = export_goo(mesh, a.output, printer, resin, progress=progress)
+    out = Path(a.output)
+    ext = out.suffix.lower()
+    if ext in (".stl", ".3mf", ".obj", ".ply"):
+        from .core import mesh_io
+        mesh_io.save(mesh, out)
+        print(f"{out}: model (desteklerle) kaydedildi")
+        return 0
+    if ext == ".zip":
+        from .core.formats.zip_png import export_zip
+        n = export_zip(mesh, out, printer, resin, progress=progress)
+        print(f"{out}: {n} katman PNG arşivi · {time.time() - t0:.1f} s")
+        return 0
+    goo_path = out if ext == ".goo" else out.with_suffix(".goo")
+    g = export_goo(mesh, goo_path, printer, resin, progress=progress)
     p = g.params
-    print(f"{a.output}: {p['total_layers']} katman · {p['total_volume'] / 1000:.2f} ml · "
+    print(f"{goo_path}: {p['total_layers']} katman · {p['total_volume'] / 1000:.2f} ml · "
           f"{p['total_weight']:.2f} g · tahmini baskı {format_duration(p['printing_time'])} "
           f"· {time.time() - t0:.1f} s'de dilimlendi")
+    if ext != ".goo":
+        from .core.formats import uvtools
+        try:
+            uvtools.convert(goo_path, out)
+            print(f"{out}: UVtools ile dönüştürüldü")
+        except uvtools.UVtoolsNotFound as ex:
+            print(f"hata: {ex}", file=sys.stderr)
+            return 2
     return 0
 
 
@@ -97,7 +118,7 @@ def cmd_info(a) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hephaistos", description="Saturn 3 Ultra için baskı hazırlama")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("slice", help="model(ler)i .goo dosyasına dilimle")
+    s = sub.add_parser("slice", help="model(ler)i dilimle; çıktı uzantısı biçimi seçer: .goo | .zip (PNG) | .stl/.3mf | .ctb vb. (UVtools)")
     s.add_argument("inputs", nargs="+")
     s.add_argument("-o", "--output", required=True)
     s.add_argument("--resin", default="normal", help="reçine profili adı veya .json yolu")

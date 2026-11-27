@@ -70,7 +70,7 @@ Kurallar:
 
 ## Faz 9 — Akış & ek formatlar
 - [x] 9.1 (2026-11-27) Proje dosyası (.hep), otomatik kurtarma
-- [ ] 9.2 STL/3MF/ZIP-PNG dışa aktarma, UVtools ile diğer formatlar
+- [x] 9.2 (2026-11-27) STL/3MF/ZIP-PNG dışa aktarma, UVtools ile diğer formatlar
 - [ ] 9.3 [TASARIM] Plaka Tanımları (yazıcı + reçine profili) penceresi
 - [ ] 9.4 Plaka Tanımlarının uygulanması
 
