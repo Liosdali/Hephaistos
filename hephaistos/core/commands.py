@@ -124,6 +124,28 @@ class UndoStack:
     def history(self) -> list[str]:
         return [c.text for c in self._done]
 
+    def entries(self) -> list[str]:
+        """Zaman sırasıyla tüm adımlar (yapılanlar + geri alınıp yinelenebilenler)."""
+        return [c.text for c in self._done] + [c.text for c in reversed(self._undone)]
+
+    @property
+    def position(self) -> int:
+        """Uygulanmış adım sayısı (0 = başlangıç)."""
+        return len(self._done)
+
+    def goto(self, n: int) -> None:
+        """Geçmişte n. adımın sonrasına git (tek görünüm yenilemesiyle)."""
+        n = max(0, min(n, len(self._done) + len(self._undone)))
+        cb, self.on_change = self.on_change, None
+        try:
+            while len(self._done) > n:
+                self.undo()
+            while len(self._done) < n:
+                self.redo()
+        finally:
+            self.on_change = cb
+        self._changed()
+
     def _changed(self) -> None:
         if self.on_change:
             self.on_change()

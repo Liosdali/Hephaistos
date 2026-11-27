@@ -183,6 +183,7 @@ class MainWindow(QMainWindow):
             self.side_buttons[key] = b
             h.addWidget(b)
         self.side_buttons["plates"].clicked.connect(self.open_plate_settings)
+        self.side_buttons["history"].clicked.connect(lambda: self.open_transform("history"))
         h.addStretch(1)
         self.tool_buttons: dict[str, QToolButton] = {}
         for key, label, ic in TOOLS:
@@ -251,13 +252,15 @@ class MainWindow(QMainWindow):
         from .repair_panel import RepairPanel
         from .support_panel import SupportPanel
         from .hollow_panel import HollowPanel
+        from .history_panel import HistoryPanel
         self.repair_panel = RepairPanel(self)
         self.support_panel = SupportPanel(self)
         self.hollow_panel = HollowPanel(self)
+        self.history_panel = HistoryPanel(self)
         self.panels = {"move": self.transform_panel, "rotate": self.transform_panel, "scale": self.transform_panel,
                        "repair": self.repair_panel, "support": self.support_panel,
-                       "hollow": self.hollow_panel, "hole": self.hollow_panel}
-        for p in (self.repair_panel, self.support_panel, self.hollow_panel):
+                       "hollow": self.hollow_panel, "hole": self.hollow_panel, "history": self.history_panel}
+        for p in (self.repair_panel, self.support_panel, self.hollow_panel, self.history_panel):
             self.tool_panel.body.addWidget(p)
             p.hide()
         self.tool_panel.closed.connect(self._tool_panel_closed)
@@ -402,7 +405,7 @@ class MainWindow(QMainWindow):
         sel = [o for o in objs if o.id in ids]
         return sel or objs
 
-    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt",
+    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt", "history": "Geçmiş",
                     "hole": "Delik / Tuzak"}
 
     def _panel_for(self, mode: str | None):

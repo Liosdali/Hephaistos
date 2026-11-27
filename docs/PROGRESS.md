@@ -116,7 +116,7 @@ Kurallar:
 - [x] 13.7 (2026-11-27) DİLİMLEME açılışını hızlandır: büyük plakada (D.va 1831 katman) ~13 s — dilimleme arka plan iş parçacığında + ilerleme çubuğu, önizleme alanları önbellek
 
 ## Faz 14 — İş akışı ve hız (Faz 13 sonrası tarama)
-- [ ] 14.1 "Geçmiş" düğmesi işlevsiz: geri-al yığınını listeleyen panel, bir adıma tıklayınca oraya dön
+- [x] 14.1 (2026-11-27) "Geçmiş" düğmesi işlevsiz: geri-al yığınını listeleyen panel, bir adıma tıklayınca oraya dön
 - [ ] 14.2 Dışa aktarmayı arka plana al + ilerleme çubuğu (büyük plakada .goo yazımı arayüzü donduruyor)
 - [ ] 14.3 Tüm plakaları dışa aktar: her plaka için ayrı .goo (ad_plakaN.goo)
 - [ ] 14.4 Dilimlemeyi paralelleştir (katman aralıklarını iş parçacıklarına böl) — D.va 6 s hedef ≤ 2 s

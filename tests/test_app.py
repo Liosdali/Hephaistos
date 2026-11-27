@@ -467,3 +467,28 @@ def test_slice_view_background_and_cache(app, tmp_path):
         app.processEvents()
     assert sv.sr.n_layers == 120
     w.close()
+
+
+def test_history_panel_goto(app, tmp_path):
+    from hephaistos.core import transform as T
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 10)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    o = w.scene.objects[0]
+    w.on_tool("move")
+    for x in (20.0, 30.0, 40.0):
+        w.transform_panel.spins[0].setValue(x)
+    w.side_buttons["history"].click()
+    hp = w.history_panel
+    assert not hp.isHidden() and w.tool_panel.title.text() == "Geçmiş"
+    n = w.history.position
+    assert hp.list.count() == n + 1 and hp.list.currentRow() == n
+    hp.goto(n - 2)                                          # iki taşımayı geri al
+    assert T.position(o)[0] == pytest.approx(20.0)
+    assert hp.list.count() == n + 1 and hp.list.currentRow() == n - 2   # geri alınanlar listede kalır
+    hp.goto(n)                                              # ileri sar
+    assert T.position(o)[0] == pytest.approx(40.0)
+    hp.goto(0)
+    assert w.scene.objects == []                            # başlangıç: içe aktarma da geri alındı
+    w.close()

@@ -377,3 +377,7 @@ Bu maddeler Faz 13'e eklendi.
 Faz 13 tamamlandı. Uçtan uca akışta kalan eksikler: araç çubuğundaki "Geçmiş" düğmesi hiçbir şey yapmıyor;
 dışa aktarma ana iş parçacığında (büyük plakada donma); çok plakalı projelerde plakalar tek tek dışa
 aktarılıyor; dilimleme tek iş parçacığında 6 s (D.va); AA çekirdekte var ama arayüzde yok. Faz 14'e eklendi.
+- **14.1 Geçmiş paneli** — Araç çubuğundaki "Geçmiş" düğmesi artık yüzen panelde geri-al yığınını listeliyor
+  ("Başlangıç" + adımlar; geri alınmışlar soluk, geçerli konum seçili). Bir adıma tıklayınca `UndoStack.goto(n)`
+  ile o ana dönülür (ara adımlarda görünüm yenilenmez, sonda tek yenileme); sonraki adımlar yinelenebilir kalır.
+  Test: üç taşıma → iki adım geri → ileri sar → başlangıç (içe aktarma da geri alınır).
