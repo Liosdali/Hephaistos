@@ -229,3 +229,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   çevresinde |dz| + r_xy < W/2 bölgesi duvardan çıkarılır → 45° kenarlı, kendini taşıyan elmas pencereler
   (W = 0.55·hücre, dikey adım 1.2·hücre). 30×30×20 kutuda kapalı hücre ağı sayısı >4 → ≤2; tek-iki delikle
   tuzak kalmıyor. Varsayılan açık (`honeycomb_windows=True`). Test: tüm paket geçti.
+- **Faz 11 araştırması (2026-11-27)** — Plan maddeleri (arayüz onayı bekleyenler hariç) bitti; iyileştirme taraması:
+  (1) Slicer'larda ayrılma kuvveti simülasyonu yok (Hackaday, 2026-08) ve başarısızlıkların önemli kısmı büyük
+  kesit/peel kaynaklı (Formlabs delaminasyon notu) → **11.11** katman alanı analizi + uyarlamalı kaldırma
+  (GOO katman başına parametreleri buna izin veriyor, biz zaten yazıyoruz). (2) Fil ayağı, uzun alt pozlamadan
+  → **11.12** alt katman telafisi. (3) Saturn 3 Ultra için resmî ağ API'si yok; topluluk aracı Cassini (SDCP/MQTT,
+  Saturn 3 Ultra'da test edilmiş) → **11.13** Wi-Fi gönderme. Kaynaklar: hackaday.com/2026/08/25/anatomy-of-an-sla-resin-printing-disaster,
+  formlabs.com/support/Delamination, github.com/vvuk/cassini, raise3d.com/blog/resin-3d-printing-failures-troubleshooting.
