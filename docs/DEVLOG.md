@@ -481,3 +481,9 @@ koyuyor. Faz 17'ye eklendi.
 Özellik seti Tango düzeyine geldi; asıl risk artık gerçek, büyük verilerdeki davranış. Kullanıcının tüm Tango
 projeleriyle uçtan uca (içe aktar → dilimle → .goo) otomatik bir duman testi ve 3.8 M üçgenli projelerde
 geri-al yığınının bellek kullanımı denetlenmeli. Faz 18'e eklendi.
+- **18.1 Duman testi (yarım)** — `tools/smoke_all.py` yazıldı: 12 Tango projesinin her plakası → içe aktarma →
+  analyze_plate → .goo (geçici klasör) → geri okuma; eşleşen Tango .goo ile katman sayısı + orta katman IoU;
+  rapor `docs/smoke_report.md`. İlk çalıştırma, sistem belleği kritik düşük olduğu için Claude Code tarafından
+  arka planda durduruldu (ilk plaka bitmeden, çıktı yok). Kural gereği kendiliğinden yeniden başlatılmadı;
+  kullanıcı onayıyla, makinede yeterli boş bellekken çalıştırılacak. Bu durum 18.2 (bellek denetimi) maddesinin
+  önemini de gösteriyor: betik tüm projeyi tek seferde belleğe alıyor.

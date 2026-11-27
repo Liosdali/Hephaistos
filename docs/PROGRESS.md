@@ -146,6 +146,6 @@ Kurallar:
 - [x] 17.4 (2026-11-27) Faz sonunda paketi yeniden üret + selftest
 
 ## Faz 18 — Gerçek veriyle sağlamlık (Faz 17 sonrası tarama)
-- [ ] 18.1 Uçtan uca duman testi: kullanıcının tüm .vxp projeleri → içe aktar → her plakayı dilimle → .goo yaz (geçici klasöre) → Tango .goo ile katman sayısı/IoU; süre ve hata raporu (tools/smoke_all.py)
+- [!] 18.1 (2026-11-27: betik hazır, çalıştırma sistem belleği azaldığı için Claude Code tarafından durduruldu — kullanıcı izniyle yeniden çalıştırılacak) Uçtan uca duman testi: kullanıcının tüm .vxp projeleri → içe aktar → her plakayı dilimle → .goo yaz (geçici klasöre) → Tango .goo ile katman sayısı/IoU; süre ve hata raporu (tools/smoke_all.py)
 - [ ] 18.2 Bellek denetimi: büyük projede (D.va) içe aktarma + birkaç işlem sonrası bellek; geri-al yığınına bellek sınırı
 - [ ] 18.3 Faz sonunda paketi yeniden üret + selftest
