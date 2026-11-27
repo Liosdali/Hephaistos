@@ -210,3 +210,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   noktasından plakaya kadar (aradaki duvarları da delerek) dikey delik önerir. Test: 24×24×16 kutu, gyroid ve
   bal peteği dolgu → önce tuzak var, delindikten sonra hiç tuzak yok. Bal peteğinde hücre başına bir delik
   gerekiyor; hücreleri birbirine açan elmas pencereler Faz 11.9'a.
+- **11.6 Paket boyutu (kısmi)** — Döküm: vtk.libs 244 MB, cv2 126 MB (40 MB ffmpeg), llvmlite 115 MB (numba),
+  PySide6 104 MB. Derleme sonrası güvenli budama (ffmpeg, Qt QML/Quick/PDF, opengl32sw, çeviriler) → 875 →
+  **815 MB**. **Ders:** matplotlib'i dışlamak paketi 3B açılışta çökertti (pyvista.plotting.colors ihtiyaç
+  duyuyor); 15 s "açık kaldı mı" kontrolü bunu yakalamadı çünkü pencereli exe hata kutusuyla açık kalıyor.
+  `--selftest` artık 3B görünüm içe aktarma zincirini de doğruluyor; paket hatasız açılıyor (Traceback 0).
+  400 MB hedefi daha derin iş gerektiriyor → 11.10.

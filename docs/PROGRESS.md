@@ -85,6 +85,7 @@ Kurallar:
 - [ ] 11.8 Ağaçta eğik gövdeli (diz noktalı) çubukları da dallara kat; destek hacmini dilimden (piksel) raporla
 - [x] 11.5 (2026-11-27) Dolgu drenajı: her boşluk ağına otomatik delik
 - [ ] 11.9 Bal peteğinde 45° elmas pencereler (hücreler birbirine açılsın, tek delik yetsin — Tango "petek delik")
-- [ ] 11.6 Paket boyutu 875 MB: kullanılmayan VTK/Qt modüllerini ve scipy/skimage alt paketlerini dışla, UPX; hedef < 400 MB
+- [x] 11.6 (2026-11-27, kısmi) Paket boyutu 875 → 815 MB (güvenli budama)
+- [ ] 11.10 Paket < 400 MB: VTK yalnız kullanılan modüller (viskores filtreleri, hacim render vb. hariç) + llvmlite yerine numba AOT ya da kritik çekirdekleri Cython; her adımda selftest
 - [x] 11.0 (2026-11-27, kısmi) Onarım hızı: dva-head 13.5→3.4 s, leg 6.8→3.0 s
 - [ ] 11.7 dva-body tipi parçalarda yerel onarım tutmuyor → MeshFix (9.6 s); karmaşık sıkışma bölgeleri için halka büyütme / yerel MeshFix (alt mesh)
