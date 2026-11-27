@@ -84,7 +84,7 @@ Kurallar:
 - [x] 11.4 (2026-11-27, kısmi) Ağaç destek görünümü: 12 kesit, konik dallar, pürüzsüz eklemler
 - [x] 11.8 (2026-11-27) Ağaçta eğik gövdeli (diz noktalı) çubukları da dallara kat; destek hacmini dilimden (piksel) raporla
 - [x] 11.5 (2026-11-27) Dolgu drenajı: her boşluk ağına otomatik delik
-- [ ] 11.9 Bal peteğinde 45° elmas pencereler (hücreler birbirine açılsın, tek delik yetsin — Tango "petek delik")
+- [x] 11.9 (2026-11-27) Bal peteğinde 45° elmas pencereler (hücreler birbirine açılsın, tek delik yetsin — Tango "petek delik")
 - [x] 11.6 (2026-11-27, kısmi) Paket boyutu 875 → 815 MB (güvenli budama)
 - [ ] 11.10 Paket < 400 MB: VTK yalnız kullanılan modüller (viskores filtreleri, hacim render vb. hariç) + llvmlite yerine numba AOT ya da kritik çekirdekleri Cython; her adımda selftest
 - [x] 11.0 (2026-11-27, kısmi) Onarım hızı: dva-head 13.5→3.4 s, leg 6.8→3.0 s

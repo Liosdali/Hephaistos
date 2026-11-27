@@ -225,3 +225,7 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   dal, ağaç düğümü diz noktasından başlayıp diğerleriyle birleşebiliyor. Ağaç dışı kalan yalnız model-üstü
   çubuklar. Destek hacmi raporu zaten dilimden (piksel) üretiliyor (.goo başlığı, CLI çıktısı) — ayrı iş yok.
   Test: tüm paket geçti.
+- **11.9 Bal peteği elmas pencereleri** — Hücre duvarı orta noktaları (üçgen kafes yarım vektörleri)
+  çevresinde |dz| + r_xy < W/2 bölgesi duvardan çıkarılır → 45° kenarlı, kendini taşıyan elmas pencereler
+  (W = 0.55·hücre, dikey adım 1.2·hücre). 30×30×20 kutuda kapalı hücre ağı sayısı >4 → ≤2; tek-iki delikle
+  tuzak kalmıyor. Varsayılan açık (`honeycomb_windows=True`). Test: tüm paket geçti.

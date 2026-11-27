@@ -56,9 +56,26 @@ def test_gyroid_and_honeycomb_drain_every_cavity():
     box = trimesh.creation.box((24, 24, 16))
     box.apply_translation((0, 0, 8))
     for infill in ("gyroid", "honeycomb"):
-        h = hollow(box, HollowSettings(wall=2.0, voxel=0.4, infill=infill, infill_spacing=8, infill_thickness=1.0))
+        h = hollow(box, HollowSettings(wall=2.0, voxel=0.4, infill=infill, infill_spacing=8, infill_thickness=1.0,
+                                       honeycomb_windows=False))
         assert find_traps(h.mesh, voxel=0.5, min_volume=5) != []
         holes = drain_every_cavity(box, h.inner, diameter=2.0, min_volume=5)
         assert len(holes) >= 2
         drained = drill_many(h.mesh, holes)
         assert find_traps(drained, voxel=0.5, min_volume=5) == [], infill
+
+
+def test_honeycomb_windows_connect_cells():
+    from hephaistos.core.holes import drain_every_cavity
+    box = trimesh.creation.box((30, 30, 20))
+    box.apply_translation((0, 0, 10))
+    closed = hollow(box, HollowSettings(wall=2.0, voxel=0.3, infill="honeycomb", infill_spacing=8,
+                                        infill_thickness=0.9, honeycomb_windows=False))
+    open_ = hollow(box, HollowSettings(wall=2.0, voxel=0.3, infill="honeycomb", infill_spacing=8,
+                                       infill_thickness=0.9, honeycomb_windows=True))
+    big = lambda inner: sum(1 for b in inner.split(only_watertight=False, repair=False) if abs(b.volume) > 5)
+    assert big(closed.inner) > 4
+    assert big(open_.inner) <= 2          # pencereler hücreleri birleştirdi
+    holes = drain_every_cavity(box, open_.inner, min_volume=5)
+    assert len(holes) <= 2
+    assert find_traps(drill_many(open_.mesh, holes), voxel=0.5, min_volume=5) == []

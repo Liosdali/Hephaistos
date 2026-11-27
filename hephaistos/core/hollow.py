@@ -29,6 +29,7 @@ class HollowSettings:
     infill: str | None = None       # None | "gyroid" (açık hücre, akar) | "honeycomb" (kapalı dikey hücreler)
     infill_spacing: float = 6.0     # hücre boyu (mm)
     infill_thickness: float = 0.8   # duvar/çubuk kalınlığı (mm)
+    honeycomb_windows: bool = True  # bal peteği duvarlarında 45° elmas pencereler (hücreler birbirine açılır)
 
 
 @dataclass
@@ -123,7 +124,25 @@ def infill_mask(shape, origin, vox: float, s: HollowSettings) -> np.ndarray:
                     second = np.where(d < best, best, np.minimum(second, d))
                     best = np.minimum(best, d)
         wall2d = (second - best) < s.infill_thickness
-        return np.broadcast_to(wall2d, (nz, ny, nx)).copy()
+        wall = np.broadcast_to(wall2d, (nz, ny, nx)).copy()
+        if s.honeycomb_windows:
+            # duvar orta noktaları = komşu merkezlerin orta noktaları (üçgen kafesin yarım vektörleri)
+            dmid = np.full(X.shape, np.inf)
+            for oy, ox in ((0.0, 0.0), (h, a / 2)):
+                jy = np.round((Y - oy) / (2 * h))
+                ix = np.round((X - ox) / a)
+                for dj in (-1, 0, 1):
+                    for di in (-1, 0, 1):
+                        cx = (ix + di) * a + ox
+                        cy = (jy + dj) * 2 * h + oy
+                        for vx, vy in ((a / 2, 0.0), (a / 4, h / 2), (-a / 4, h / 2)):
+                            dmid = np.minimum(dmid, np.hypot(X - cx - vx, Y - cy - vy))
+            W = a * 0.55          # pencere köşegeni
+            P = a * 1.2           # pencereler arası dikey adım
+            dz = np.abs(((z - z.min()) % P) - P / 2)  # (nz,)
+            window = (dz[:, None, None] + dmid[None, :, :]) < W / 2
+            wall &= ~window
+        return wall
     raise ValueError(f"bilinmeyen dolgu: {s.infill}")
 
 

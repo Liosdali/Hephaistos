@@ -74,7 +74,8 @@ def test_gyroid_infill_adds_material_and_stays_open():
 def test_honeycomb_infill_creates_closed_cells():
     box = trimesh.creation.box((30, 30, 16))
     box.apply_translation((0, 0, 8))
-    hc = hollow(box, HollowSettings(wall=2.0, voxel=0.3, infill="honeycomb", infill_spacing=6, infill_thickness=0.8))
+    hc = hollow(box, HollowSettings(wall=2.0, voxel=0.3, infill="honeycomb", infill_spacing=6, infill_thickness=0.8,
+                                    honeycomb_windows=False))
     assert hc.inner.body_count >= 8  # her altıgen hücre ayrı boşluk
 
 
