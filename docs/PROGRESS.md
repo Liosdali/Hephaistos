@@ -137,4 +137,10 @@ Kurallar:
 - [x] 16.2 (2026-11-27) 3B'de çıkıntı (overhang) görselleştirmesi: kritik açının altındaki yüzler vurgu renginde (aç/kapa, Destek panelinde)
 - [x] 16.3 (2026-11-27) Ölçüm aracı: 3B'de iki nokta seç → mesafe ve ΔX/ΔY/ΔZ
 - [x] 16.4 (2026-11-27) CLI: `hephaistos slice proje.hep|proje.vxp --plate N|--all` (projeden doğrudan dilimleme)
-- [ ] 16.5 Faz sonunda paketi yeniden üret + selftest
+- [x] 16.5 (2026-11-27) Faz sonunda paketi yeniden üret + selftest
+
+## Faz 17 — 3B etkileşim ve çıktı kalitesi (Faz 16 sonrası tarama)
+- [ ] 17.1 3B'de tıklayarak nesne seçimi (Ctrl ile çoklu), seçili nesneler vurgu renginde; listeyle eşzamanlı
+- [ ] 17.2 Destek sonrası doğrulama raporu: Destek panelinde kalan ada sayısı/alanı (dilimlemeden önce görünür)
+- [ ] 17.3 .goo önizleme resimleri: ayak izi yerine 3B işlenmiş görünüm (yazıcı ekranında model görünsün)
+- [ ] 17.4 Faz sonunda paketi yeniden üret + selftest

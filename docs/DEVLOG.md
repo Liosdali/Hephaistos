@@ -451,3 +451,10 @@ aracı hâlâ eksik. CLI .hep/.vxp projelerinden dilimleme yapamıyor. Faz 16'ya
   atlanır). `--printer/--resin` verilmezse .hep projesinin yazıcısı ve kayıtlı reçine verisi kullanılır; açık
   bayrak önceliklidir. Test: 3 plakalı (biri boş) Mars 5 Ultra projesi → 2 dosya, doğru katman sayısı,
   çözünürlük 8520 ve projedeki 3.3 s pozlama; `--printer` geçersiz kılması.
+- **16.5 Paket** — Yeniden üretildi; kılavuz pakette (`_internal/docs/KULLANIM.md`), selftest OK, 3B açılış hatasız.
+
+## 2026-11-27 — Faz 17 (tarama)
+Kullanılabilirlikte en büyük boşluk: nesneler yalnız listeden seçilebiliyor, 3B görünümde tıklayıp seçmek
+mümkün değil ve seçili nesne görsel olarak ayrışmıyor. Destek kalitesi ancak DİLİMLEME'de görülüyor; Destek
+panelinde doğrulama raporu olmalı. Yazıcı ekranındaki .goo önizlemesi şu an düz ayak izi — Tango 3B görünüm
+koyuyor. Faz 17'ye eklendi.
