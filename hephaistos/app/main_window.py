@@ -23,6 +23,7 @@ from ..core import mesh_io, profiles
 from ..core import transform as T
 from ..core.commands import AddObjects, SetMatrices, SetPlacements, UndoStack
 from ..core import arrange as A
+from ..core import project as P
 from ..core.scene import Scene
 from ..core.slicing.export_goo import estimate_print, format_duration
 from . import theme
@@ -80,6 +81,8 @@ class MainWindow(QMainWindow):
         self.resin = profiles.resin()
         self.scene = Scene(self.printer)
         self.history = UndoStack(on_change=self._history_changed)
+        self.project_path: Path | None = None
+        self.dirty = False
         self.project_name = "Adsız proje"
         self.setWindowTitle("Hephaistos")
         self.resize(1440, 900)
@@ -106,6 +109,10 @@ class MainWindow(QMainWindow):
             hl.addWidget(self.viewport.interactor if hasattr(self.viewport, "interactor") else self.viewport)
         self._build_overlays()
         self._build_shortcuts()
+        from PySide6.QtCore import QTimer
+        self._autosave_timer = QTimer(self)
+        self._autosave_timer.timeout.connect(self.autosave)
+        self._autosave_timer.start(120_000)
         self.refresh()
 
     # ------------------------------------------------------------ yapı
@@ -246,7 +253,7 @@ class MainWindow(QMainWindow):
             a.setShortcut(QKeySequence(k))
             a.triggered.connect(lambda _=False, n=name: self.viewport and self.viewport.view(n))
             self.addAction(a)
-        for seq, fn in [(QKeySequence.Open, self.open_files), (QKeySequence.Undo, self.undo),
+        for seq, fn in [(QKeySequence.Save, self.save_project_dialog), (QKeySequence.Open, self.open_files), (QKeySequence.Undo, self.undo),
                         (QKeySequence.Redo, self.redo), (QKeySequence("Ctrl+Y"), self.redo)]:
             a = QAction(self)
             a.setShortcut(seq)
@@ -303,10 +310,16 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def open_files(self) -> None:
-        paths, _ = QFileDialog.getOpenFileNames(self, "Model aç", "", "Modeller (*.stl *.obj *.3mf *.ply)")
+        paths, _ = QFileDialog.getOpenFileNames(self, "Aç", "", "Modeller ve projeler (*.stl *.obj *.3mf *.ply *.hep)")
         self.load_paths([Path(p) for p in paths])
 
     def load_paths(self, paths: list[Path]) -> None:
+        heps = [p for p in paths if Path(p).suffix.lower() == ".hep"]
+        if heps:
+            self.open_project(heps[0])
+            paths = [p for p in paths if Path(p).suffix.lower() != ".hep"]
+            if not paths:
+                return
         warnings = []
         added = []
         for p in paths:
@@ -392,8 +405,55 @@ class MainWindow(QMainWindow):
         if not self.history.redo():
             self.hint.setText("Yinelenecek işlem yok")
 
+    # ------------------------------------------------------------ proje
+    def save_project(self, path: str | Path) -> None:
+        P.save(self.scene, path, resin_id=self.resin.get("id", "normal"))
+        self.project_path = Path(path)
+        self.project_name = self.project_path.stem
+        self.dirty = False
+        P.clear_recovery()
+        self.refresh()
+
+    def save_project_dialog(self) -> None:
+        path = self.project_path
+        if path is None:
+            fn, _ = QFileDialog.getSaveFileName(self, "Projeyi kaydet", f"{self.project_name}.hep", "Hephaistos projesi (*.hep)")
+            if not fn:
+                return
+            path = Path(fn)
+        self.save_project(path)
+        self.hint.setText(f"Kaydedildi: {path}")
+
+    def open_project(self, path: str | Path, recovered: bool = False) -> None:
+        scene, doc = P.load(path)
+        self.scene = scene
+        self.history = UndoStack(on_change=self._history_changed)
+        while self.scene.plate_count > len(self.plate_group.buttons()):
+            self._add_plate_tab(len(self.plate_group.buttons()))
+        self.current_plate = 0
+        self.plate_group.button(0).setChecked(True)
+        self.project_path = None if recovered else Path(path)
+        self.project_name = "Kurtarılan proje" if recovered else Path(path).stem
+        if self.viewport:
+            self.viewport.clear_objects()
+        self._history_changed()
+        self.dirty = recovered  # yeni açılan proje temiz; kurtarılan proje kaydedilmemiş sayılır
+
+    def autosave(self) -> None:
+        if self.dirty and self.scene.objects:
+            try:
+                P.save(self.scene, P.autosave_path(), resin_id=self.resin.get("id", "normal"))
+            except Exception:  # otomatik kayıt asla çalışmayı bozmamalı
+                pass
+
+    def closeEvent(self, e) -> None:
+        if not self.dirty:
+            P.clear_recovery()
+        super().closeEvent(e)
+
     def _history_changed(self) -> None:
         """Her komuttan sonra görünümü sahneyle eşitle."""
+        self.dirty = True
         if self.viewport:
             present = {o.id for o in self.scene.objects if o.plate == self.current_plate and o.visible}
             for oid in list(self.viewport._actors):

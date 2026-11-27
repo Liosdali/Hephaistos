@@ -129,3 +129,24 @@ def test_switch_plate_filters_objects(app, tmp_path):
     assert w.current_plate == 1 and w.obj_list.count() == len(w.scene.on_plate(1))
     assert n0 + w.obj_list.count() <= 8
     w.close()
+
+
+def test_save_open_project_and_autosave(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "data"))
+    from hephaistos.core import project as P
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 10)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p, p])
+    assert w.dirty
+    w.autosave()
+    assert P.has_recovery()
+    out = tmp_path / "proje.hep"
+    w.save_project(out)
+    assert not w.dirty and not P.has_recovery()
+    w.close()
+    w2 = MainWindow(use_3d=False)
+    w2.load_paths([out])
+    assert len(w2.scene.objects) == 2 and "proje" in w2.title_label.text()
+    assert not w2.dirty
+    w2.close()

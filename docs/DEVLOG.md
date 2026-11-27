@@ -171,3 +171,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   (manifold olmayan girdi önce otomatik onarılır); `shrink_wrap` (voksel + kapama + iç boşluk doldurma +
   marching cubes, tek dış kabuk); `label` (Windows TrueType → PIL rasterize → OpenCV kontur → shapely
   çokgen → ekstrüzyon, yüzey normaline hizalı kabartma/oyma). Test: 8 yeni, tüm paket geçti.
+- **9.1 Proje dosyası + otomatik kurtarma** — `core/project.py`: `.hep` = ZIP (project.json + sıkıştırılmış
+  npz mesh'ler; paylaşılan mesh tek kez), atomik kayıt (geçici dosya + os.replace; hata halinde eski dosya
+  korunur — test), ileri sürüm reddi. Uygulama: Ctrl+S, `.hep` açma (dosya iletişimi ve sürükle-bırak),
+  2 dakikada bir değişiklik varsa `%LOCALAPPDATA%\Hephaistos\autosave.hep`, düzgün kapanış/kaydetmede silinir,
+  açılışta "kurtarılsın mı?" sorusu. Test: tüm paket geçti.

@@ -69,7 +69,7 @@ Kurallar:
 - [x] 8.2 (2026-11-27) Etiket (yüzeye yazı)
 
 ## Faz 9 — Akış & ek formatlar
-- [ ] 9.1 Proje dosyası (.hep), otomatik kurtarma
+- [x] 9.1 (2026-11-27) Proje dosyası (.hep), otomatik kurtarma
 - [ ] 9.2 STL/3MF/ZIP-PNG dışa aktarma, UVtools ile diğer formatlar
 - [ ] 9.3 [TASARIM] Plaka Tanımları (yazıcı + reçine profili) penceresi
 - [ ] 9.4 Plaka Tanımlarının uygulanması
