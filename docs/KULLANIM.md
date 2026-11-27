@@ -28,7 +28,7 @@ Uygulama beklenmedik şekilde kapanırsa bir sonraki açılışta kurtarma öner
 - **3B görünüm:** solda nesne listesi düğmesi (›) ve araç paneli, altta bilgi kutusu ve plaka sekmeleri
 - **Durum satırı:** o anki ipucu / uyarı
 
-Fare: sol tık döndür · orta tık kaydır · tekerlek yakınlaştır. Görünümler: `1`/`7` ön, `5` izometrik, `8` üst.
+Fare: modele sol tık → seç (Ctrl+tık çoklu seçim) · sol sürükle döndür · orta tık kaydır · tekerlek yakınlaştır. Görünümler: `1`/`7` ön, `5` izometrik, `8` üst.
 
 ---
 

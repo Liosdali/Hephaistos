@@ -458,3 +458,8 @@ Kullanılabilirlikte en büyük boşluk: nesneler yalnız listeden seçilebiliyo
 mümkün değil ve seçili nesne görsel olarak ayrışmıyor. Destek kalitesi ancak DİLİMLEME'de görülüyor; Destek
 panelinde doğrulama raporu olmalı. Yazıcı ekranındaki .goo önizlemesi şu an düz ayak izi — Tango 3B görünüm
 koyuyor. Faz 17'ye eklendi.
+- **17.1 3B'de tıklayarak seçim** — Viewport varsayılan etkileşimi nesne seçimi (pyvista aktör seçimi →
+  nesne kimliği); Ctrl+tık ekler/çıkarır, boşluğa tık temizler. Nesne listesiyle tek kaynak (liste seçimi);
+  seçili nesneler aktör yeniden kurulmadan `MODEL_SELECTED` renginde. Ölç/elle destek gibi nokta seçen araçlar
+  kapanınca seçim etkileşimi geri gelir. Kılavuz güncellendi. Test: tek/çoklu/çıkarma/temizleme; 3B'de renk
+  doğrulandı (#b8bbff) ve ölçüm sonrası seçim geri yüklendi. Gerçek fare tıklaması offscreen'de denenemedi.

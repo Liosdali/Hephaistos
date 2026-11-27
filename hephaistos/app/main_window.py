@@ -120,6 +120,8 @@ class MainWindow(QMainWindow):
             hl.setContentsMargins(0, 0, 0, 0)
             hl.addWidget(self.viewport.interactor if hasattr(self.viewport, "interactor") else self.viewport)
         self._build_overlays()
+        if self.viewport:
+            self.viewport.enable_selection(self._viewport_pick)
         self._build_shortcuts()
         from PySide6.QtCore import QTimer
         self._autosave_timer = QTimer(self)
@@ -427,8 +429,23 @@ class MainWindow(QMainWindow):
         return self.panels.get(mode, self.transform_panel)
 
     def _selection_changed(self) -> None:
+        if self.viewport:
+            self.viewport.set_selected(self._selected_ids())
         if not self.tool_panel.isHidden():
             self._panel_for(self.active_tool).sync()
+
+    def select_object(self, oid, add: bool = False) -> None:
+        """3B'de tıklama: nesneyi seç (Ctrl ile ekle/çıkar); boşluğa tık seçimi temizler."""
+        for i in range(self.obj_list.count()):
+            it = self.obj_list.item(i)
+            if it.data(Qt.UserRole) == oid:
+                it.setSelected(not it.isSelected() if add else True)
+            elif not add:
+                it.setSelected(False)
+
+    def _viewport_pick(self, oid) -> None:
+        from PySide6.QtWidgets import QApplication
+        self.select_object(oid, add=bool(QApplication.keyboardModifiers() & Qt.ControlModifier))
 
     def open_transform(self, mode: str) -> None:
         if self.active_tool == mode and not self.tool_panel.isHidden():
@@ -860,7 +877,8 @@ class MainWindow(QMainWindow):
             for o in self.scene.objects:
                 if o.plate == self.current_plate and o.visible:
                     wm = o.world_mesh()
-                    self.viewport.set_object(o.id, wm, o.supports, overhang=self.overhang_faces(o, wm))
+                    self.viewport.set_object(o.id, wm, o.supports, overhang=self.overhang_faces(o, wm),
+                                             selected=o.id in self._selected_ids())
         if hasattr(self, "title_buttons"):
             self.title_buttons["undo"].setEnabled(self.history.can_undo)
             self.title_buttons["redo"].setEnabled(self.history.can_redo)

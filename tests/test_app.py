@@ -721,3 +721,20 @@ def test_measure_tool(app, tmp_path):
     w.on_tool("move")                                         # başka araç → ölçüm temizlenir
     assert mp.points == []
     w.close()
+
+
+def test_click_selection_sync_with_list(app, tmp_path):
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 10)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p, p, p])
+    a, b, c = w.scene.objects
+    w.select_object(b.id)
+    assert w._selected_ids() == {b.id}
+    w.select_object(c.id, add=True)
+    assert w._selected_ids() == {b.id, c.id}
+    w.select_object(b.id, add=True)                           # Ctrl+tık seçiliyse çıkarır
+    assert w._selected_ids() == {c.id}
+    w.select_object(None)                                     # boşluk → temizle
+    assert w._selected_ids() == set()
+    w.close()

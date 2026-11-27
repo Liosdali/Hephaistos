@@ -54,6 +54,30 @@ class Viewport(QtInteractor):
         self._draw_plate()
         self.render()
 
+    _select_cb = None
+
+    def enable_selection(self, callback) -> None:
+        """Varsayılan etkileşim: sol tık nesneyi seçer → callback(nesne_id). Araç seçimleri bunu geçici kapatır."""
+        self._select_cb = callback
+        self.disable_picking()
+
+        def picked(actor):
+            name = actor.GetObjectName() if hasattr(actor, "GetObjectName") else ""
+            oid = next((k for k, acts in self._actors.items() if any(a is actor for a in acts)), None)
+            callback(oid)
+
+        self.enable_mesh_picking(callback=picked, use_actor=True, show=False, show_message=False,
+                                 left_clicking=True)
+
+    def set_selected(self, ids) -> None:
+        """Seçili nesneleri yeniden kurmadan renklendirir (çıkıntı boyalı aktörlere dokunmaz)."""
+        for oid, acts in self._actors.items():
+            a = acts[0]
+            if a.mapper is not None and a.mapper.scalar_visibility:
+                continue
+            a.prop.color = theme.MODEL_SELECTED if oid in ids else theme.MODEL
+        self.render()
+
     def start_picking(self, callback) -> None:
         """Sol tıkla yüzey noktası seçimi (destek elle düzenleme)."""
         self.disable_picking()
@@ -62,6 +86,8 @@ class Viewport(QtInteractor):
 
     def stop_picking(self) -> None:
         self.disable_picking()
+        if self._select_cb is not None:
+            self.enable_selection(self._select_cb)
 
     def show_measure(self, points) -> None:
         """Ölçüm noktaları (küre) ve aralarındaki çizgi."""
