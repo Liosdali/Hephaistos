@@ -46,6 +46,48 @@ def _clean(m: trimesh.Trimesh, rep: RepairReport, merge_tol: float) -> trimesh.T
     return m
 
 
+def fill_loops(mesh: trimesh.Trimesh, max_loop: int = 400) -> int:
+    """Sınır kenar döngülerini merkezden yelpaze üçgenlemeyle kapatır (yön tutarlı). Kapatılan delik sayısı."""
+    from .analysis import edge_keys
+    d = mesh.edges  # yönlü, üçgen başına 3
+    keys = edge_keys(np.sort(d, axis=1), len(mesh.vertices))
+    _, inv, cnt = np.unique(keys, return_inverse=True, return_counts=True)
+    bd = d[cnt[inv] == 1]
+    if not len(bd):
+        return 0
+    out_edges: dict[int, list[int]] = {}
+    for a, b in bd:  # delik kenarı ters yönde dolaşılır: b → a
+        out_edges.setdefault(int(b), []).append(int(a))
+    verts = [mesh.vertices]
+    faces = [mesh.faces]
+    n = len(mesh.vertices)
+    filled = 0
+    for start in list(out_edges):
+        while out_edges.get(start):
+            loop = [start]
+            cur = out_edges[start].pop()
+            ok = True
+            while cur != start:
+                if not out_edges.get(cur) or len(loop) > max_loop:
+                    ok = False
+                    break
+                loop.append(cur)
+                cur = out_edges[cur].pop()  # sıkışma köşesinde kenarlar teker teker tüketilir
+            if not ok or len(loop) < 3:
+                continue
+            c = mesh.vertices[loop].mean(axis=0)
+            verts.append(c[None])
+            ci = n
+            n += 1
+            L = len(loop)
+            faces.append(np.array([[loop[i], loop[(i + 1) % L], ci] for i in range(L)]))
+            filled += 1
+    if filled:
+        new = trimesh.Trimesh(np.vstack(verts), np.vstack(faces), process=False)
+        mesh.vertices, mesh.faces = new.vertices, new.faces
+    return filled
+
+
 def _orient(body: trimesh.Trimesh) -> trimesh.Trimesh:
     trimesh.repair.fix_winding(body)
     if body.is_watertight and body.volume < 0:
@@ -83,13 +125,32 @@ def repair(mesh: trimesh.Trimesh, merge_tol: float = 1e-5, max_hole_fill: bool =
 
     before_wt = m.is_watertight
     if max_hole_fill and not before_wt:
-        h0 = check(m).holes
-        trimesh.repair.fill_holes(m)
-        h1 = check(m).holes
-        if h1 < h0:
-            rep.log(f"{h0 - h1} delik kapatıldı")
+        f0 = len(m.faces)
+        trimesh.repair.fill_holes(m)          # 3–4 kenarlı delikleri tam yeniden kurar
+        n = fill_loops(m)                      # kalan büyük döngüler: merkezden yelpaze
+        if n or len(m.faces) != f0:
+            rep.log(f"{max(n, 1)} delik kapatıldı")
 
-    if meshfix:
+    # Yerel onarım: manifold olmayan kenarların çevresini (2 halka) kesip deliği kapat — MeshFix'ten çok hızlı
+    from .analysis import nonmanifold_faces
+    bad = nonmanifold_faces(m)
+    if len(bad):
+        ring = set(bad.tolist())
+        adj = m.face_adjacency
+        for _ in range(2):
+            sel = np.isin(adj, list(ring)).any(axis=1)
+            ring |= set(adj[sel].ravel().tolist())
+        keep = np.ones(len(m.faces), bool)
+        keep[list(ring)] = False
+        local = m.copy()
+        local.update_faces(keep)
+        local.remove_unreferenced_vertices()
+        fill_loops(local)
+        if local.is_watertight and local.is_winding_consistent:
+            rep.log(f"{len(bad)} manifold olmayan bölge yerel olarak onarıldı")
+            m = local
+
+    if meshfix and not (m.is_watertight and m.is_winding_consistent):
         bodies = m.split(only_watertight=False)
         fixed, n_fixed = [], 0
         for b in bodies:
@@ -109,10 +170,10 @@ def repair(mesh: trimesh.Trimesh, merge_tol: float = 1e-5, max_hole_fill: bool =
             rep.log(f"{n_fixed} gövde MeshFix ile onarıldı")
             m = trimesh.util.concatenate(fixed)
 
-    inv_before = check(m)
+    wc0 = m.is_winding_consistent
+    inv0 = m.is_watertight and m.volume < 0
     m = _shells_orientation(m)
-    h = check(m)
-    if (not inv_before.winding_consistent and h.winding_consistent) or (inv_before.inverted and not h.inverted):
+    if (not wc0 and m.is_winding_consistent) or (inv0 and not (m.is_watertight and m.volume < 0)):
         rep.log("yüz yönleri düzeltildi, normaller dışa çevrildi")
 
     if make_solid:

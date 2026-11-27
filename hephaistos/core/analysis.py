@@ -49,19 +49,34 @@ class Health:
         return asdict(self) | {"ok": self.ok, "problems": self.problems()}
 
 
+def edge_keys(edges_sorted: np.ndarray, n_vertices: int) -> np.ndarray:
+    """Sıralı kenarları tek int64 anahtara paketler (np.unique(axis=0)'dan ~10× hızlı)."""
+    e = edges_sorted.astype(np.int64)
+    return e[:, 0] * np.int64(n_vertices) + e[:, 1]
+
+
 def _edge_stats(mesh: trimesh.Trimesh) -> tuple[int, int, int]:
     edges = mesh.edges_sorted
     if len(edges) == 0:
         return 0, 0, 0
-    _, counts = np.unique(edges, axis=0, return_counts=True)
+    keys = edge_keys(edges, len(mesh.vertices))
+    uniq, inv, counts = np.unique(keys, return_inverse=True, return_counts=True)
     boundary = int((counts == 1).sum())
     nonmanifold = int((counts > 2).sum())
     holes = 0
     if boundary:
-        b_edges = grouping.group_rows(edges, require_count=1)
-        loops = trimesh.graph.connected_components(edges[b_edges], min_len=1)
-        holes = len(loops)
+        b_edges = edges[counts[inv] == 1]
+        holes = len(trimesh.graph.connected_components(b_edges, min_len=1))
     return boundary, nonmanifold, holes
+
+
+def nonmanifold_faces(mesh: trimesh.Trimesh) -> np.ndarray:
+    """Manifold olmayan kenarlara (>2 üçgen) değen üçgen indeksleri."""
+    edges = mesh.edges_sorted
+    keys = edge_keys(edges, len(mesh.vertices))
+    _, inv, counts = np.unique(keys, return_inverse=True, return_counts=True)
+    bad = counts[inv] > 2
+    return np.unique(mesh.edges_face[bad])
 
 
 def check(mesh: trimesh.Trimesh) -> Health:
@@ -69,8 +84,13 @@ def check(mesh: trimesh.Trimesh) -> Health:
     degenerate = int((~m.nondegenerate_faces(height=1e-9)).sum()) if len(m.faces) else 0
     dup = 0
     if len(m.faces):
-        _, inv = np.unique(np.sort(m.faces, axis=1), axis=0, return_inverse=True)
-        dup = int(len(m.faces) - len(np.unique(inv)))
+        f = np.sort(m.faces, axis=1).astype(np.int64)
+        nv = np.int64(max(len(m.vertices), 1))
+        if nv < 2 ** 21:
+            k = (f[:, 0] * nv + f[:, 1]) * nv + f[:, 2]
+            dup = int(len(k) - len(np.unique(k)))
+        else:
+            dup = int(len(f) - len(np.unique(f, axis=0)))
     boundary, nonmanifold, holes = _edge_stats(m)
     try:
         bodies = int(m.body_count)

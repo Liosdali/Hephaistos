@@ -84,4 +84,5 @@ Kurallar:
 - [ ] 11.4 Ağaç destek görünümü: köşeli kalın sütunlar yerine organik konik dallar, gövdede daha çok kesit; hacim ölçümünü pikselden yap
 - [ ] 11.5 Dolgu drenajı: gyroid iki ayrı labirent oluşturur, bal peteği kapalı hücreler — her boşluk ağına otomatik drenaj deliği; bal peteğinde 45° elmas pencereler (Tango "petek delik")
 - [ ] 11.6 Paket boyutu 875 MB: kullanılmayan VTK/Qt modüllerini ve scipy/skimage alt paketlerini dışla, UPX; hedef < 400 MB
-- [ ] 11.0 Onarım hızı: 200k köşeli parçada 11–13 s (check()/split tekrarları, MeshFix tüm gövdede) — hedef < 3 s
+- [x] 11.0 (2026-11-27, kısmi) Onarım hızı: dva-head 13.5→3.4 s, leg 6.8→3.0 s
+- [ ] 11.7 dva-body tipi parçalarda yerel onarım tutmuyor → MeshFix (9.6 s); karmaşık sıkışma bölgeleri için halka büyütme / yerel MeshFix (alt mesh)

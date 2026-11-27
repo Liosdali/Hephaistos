@@ -186,3 +186,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   derleme, **875 MB**). `--selftest` bayrağı: arayüz + dilimleyici duman testi → paketlenmiş exe "selftest OK".
   Gerçek 3B arayüzle model açılarak 15 s çökmeden çalıştı. `Hephaistos.bat`: paketsiz başlatıcı (pythonw).
   Boyut iyileştirmesi Faz 11.6'ya. `dist/`, `build/` git dışında.
+- **11.0 Onarım hızı (kısmi)** — Profil: zamanın ~%50'si MeshFix (tüm gövdeyi baştan işliyor), ~%40'ı
+  `check()` içindeki `np.unique(axis=0)`. Yapılanlar: kenar/yüz anahtarları tek int64'e paketlendi;
+  **yerel onarım** — manifold olmayan kenarların 2 halka çevresi kesilir, delikler kenar tabanlı döngü
+  takibiyle (sıkışma köşeleri dahil) merkezden yelpazeyle kapatılır; MeshFix yalnız bu tutmazsa çalışır;
+  ara `check()` çağrıları kaldırıldı. Küçük düzlemsel olmayan deliklerde yelpaze çöküklük yaptığı test
+  yakalandı → önce trimesh 3–4 kenarlı tam kapatma, sonra döngü kapatıcı. Sonuç: dva-head 13.5→3.4 s,
+  meka-right-leg 6.8→3.0 s, hacim farkı ≤ %0.07; dva-body hâlâ MeshFix'e düşüyor (9.6 s) → 11.7. 166 test geçti.
