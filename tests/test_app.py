@@ -271,3 +271,28 @@ def test_support_panel(app, tmp_path):
     sp.clear()
     assert o.supports is None and T._bounds(o)[0][2] == pytest.approx(0, abs=1e-6)
     w.close()
+
+
+def test_hollow_and_hole_panels(app, tmp_path):
+    from hephaistos.core.holes import find_traps
+    sph = trimesh.creation.icosphere(subdivisions=3, radius=10)
+    p = tmp_path / "kure.stl"
+    sph.export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    o = w.scene.objects[0]
+    v0 = o.mesh.volume
+    w.on_tool("hollow")
+    hp = w.hollow_panel
+    assert w.tool_panel.title.text() == "Boşalt" and not hp.hollow_box.isHidden()
+    hp.auto_drain.setChecked(False)
+    st = hp.run()
+    assert st["cavity_ml"] > 1.0 and o.mesh.volume < 0.6 * v0
+    assert any(t.kind == "tuzak" for t in hp.check())                 # kapalı boşluk = tuzak
+    w.on_tool("hole")
+    assert hp.hollow_box.isHidden() and "delik" in hp.run_btn.text()
+    st = hp.run()
+    assert st["holes"] >= 1 and find_traps(o.world_mesh()) == []       # delikten sonra tuzak kalmadı
+    w.undo(); w.undo()
+    assert o.mesh.volume == pytest.approx(v0)
+    w.close()

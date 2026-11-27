@@ -307,3 +307,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   (Tango davranışı), geri al ikisini de geri getirir. Panel geçişi `panels` sözlüğüyle genelleştirildi. Elle
   düzenleme (3B'de nokta ekle/sil) ayrı madde 12.11 olarak eklendi. Test: T-model destekleme, Z=5, taban z=0,
   tekrar destekleme, öteleme/döndürme etkisi, geri al, kaldır.
+- **12.9 Boşalt / Delik panelleri** — `app/hollow_panel.py`, iki kip: Boşalt (duvar, dolgu yok/gyroid/bal
+  peteği, hücre boyu ve kalınlığı, kendini taşıyan boşluk, otomatik drenaj — dolgulu boşaltmada her boşluk ağına
+  ayrı delik) ve Delik/Tuzak (tuzak/vantuz denetimi; her bölgenin en alçak noktasının altından dikey delik).
+  İşlemler dünya koordinatında (delikler gerçek Z yönünde), sonuç yerel koordinata çevrilir; `SetMeshes` ile tek
+  geri-al adımı. Test: küre boşalt → tuzak bulunur → Delik → tuzak kalmaz → iki geri al ile özgün hacim.
+  Bilinen kozmetik: iki form bölümünün alan sütunları hizalı değil.

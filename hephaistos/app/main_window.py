@@ -229,11 +229,14 @@ class MainWindow(QMainWindow):
         self.tool_panel.body.addWidget(self.transform_panel)
         from .repair_panel import RepairPanel
         from .support_panel import SupportPanel
+        from .hollow_panel import HollowPanel
         self.repair_panel = RepairPanel(self)
         self.support_panel = SupportPanel(self)
+        self.hollow_panel = HollowPanel(self)
         self.panels = {"move": self.transform_panel, "rotate": self.transform_panel, "scale": self.transform_panel,
-                       "repair": self.repair_panel, "support": self.support_panel}
-        for p in (self.repair_panel, self.support_panel):
+                       "repair": self.repair_panel, "support": self.support_panel,
+                       "hollow": self.hollow_panel, "hole": self.hollow_panel}
+        for p in (self.repair_panel, self.support_panel, self.hollow_panel):
             self.tool_panel.body.addWidget(p)
             p.hide()
         self.tool_panel.closed.connect(self._tool_panel_closed)
@@ -323,7 +326,7 @@ class MainWindow(QMainWindow):
             self.auto_orient()
         elif key == "arrange":
             self.arrange_plate()
-        elif key in ("move", "rotate", "scale", "repair", "support"):
+        elif key in ("move", "rotate", "scale", "repair", "support", "hollow", "hole"):
             self.open_transform(key)
         elif key == "duplicate":
             self.duplicate_last()
@@ -341,7 +344,8 @@ class MainWindow(QMainWindow):
         sel = [o for o in objs if o.id in ids]
         return sel or objs
 
-    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü"}
+    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt",
+                    "hole": "Delik / Tuzak"}
 
     def _panel_for(self, mode: str | None):
         return self.panels.get(mode, self.transform_panel)
@@ -362,8 +366,8 @@ class MainWindow(QMainWindow):
                 p.hide()
         current.show()
         self.tool_panel.title.setText(self.PANEL_TITLES.get(mode) or self._tf_titles[mode])
-        if current is self.transform_panel:
-            self.transform_panel.set_mode(mode)
+        if current is self.transform_panel or current is self.hollow_panel:
+            current.set_mode(mode)
         else:
             current.sync()
         for k, b in self.tool_buttons.items():
