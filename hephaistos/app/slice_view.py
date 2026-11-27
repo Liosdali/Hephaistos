@@ -16,7 +16,8 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QFileDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSlider, QVBoxLayout, QWidget,
+    QFileDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy, QSlider, QVBoxLayout,
+    QWidget,
 )
 
 from ..core.slicing.export_goo import (
@@ -91,6 +92,8 @@ def analyze_plate(mesh, printer, layer_height: float) -> dict:
 
 class SliceView(QWidget):
     _done = Signal(int, object, object)
+    _export_progress = Signal(int, int, int, int)   # iş, iş sayısı, katman, katman sayısı
+    _export_done = Signal(object, str)              # yazılan yollar, hata metni
 
     def __init__(self, win: "MainWindow"):
         super().__init__()
@@ -104,6 +107,10 @@ class SliceView(QWidget):
         self._cache_key = None
         self._gen = 0
         self._done.connect(self._finished)
+        self._export_progress.connect(self._on_export_progress)
+        self._export_done.connect(self._on_export_done)
+        self._export_busy = False
+        self.last_exported: list = []
         self.setObjectName("sliceView")  # yalnız kendi arka planı; alt öğelerin stilini ezme
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(f"QWidget#sliceView {{ background:{theme.BG}; }}")
@@ -137,7 +144,18 @@ class SliceView(QWidget):
             sv.addWidget(w)
         sv.addStretch(1)
         sv.addWidget(self.reslice_btn)
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(True)
+        self.progress.setStyleSheet(f"QProgressBar {{ background:{theme.BG}; border:1px solid {theme.BORDER2}; "
+                                    f"height:16px; text-align:center; font-size:10px; }}"
+                                    f"QProgressBar::chunk {{ background:{theme.ACCENT}; }}")
+        self.progress.hide()
+        sv.addWidget(self.progress)
         sv.addWidget(self.export_btn)
+        self.export_all_btn = QPushButton("Tüm plakaları dışa aktar…")
+        self.export_all_btn.setToolTip("Her dolu plaka için ayrı .goo: ad_plaka1.goo, ad_plaka2.goo …")
+        self.export_all_btn.clicked.connect(self.export_all_dialog)
+        sv.addWidget(self.export_all_btn)
         h.addWidget(side)
 
     # ------------------------------------------------------------ veri
@@ -211,6 +229,7 @@ class SliceView(QWidget):
         self.slider.blockSignals(False)
         self._summary()
         self.export_btn.setEnabled(True)
+        self.export_all_btn.setVisible(self.win.scene.plate_count > 1)
         self.reslice_btn.setEnabled(True)
         self.show_layer(self.slider.value())
 
@@ -282,19 +301,87 @@ class SliceView(QWidget):
             self.show_layer(self.slider.value())
 
     # ------------------------------------------------------------ dışa aktar
-    def export(self, path: str | Path):
+    def export(self, path: str | Path, mesh=None, sr=None, progress=None):
+        """Eşzamanlı dışa aktarma (testler/CLI benzeri kullanım). `mesh`/`sr` verilmezse geçerli plaka."""
         path = Path(path)
         win = self.win
+        mesh = self.mesh if mesh is None else mesh
         if path.suffix.lower() == ".zip":
             from ..core.formats.zip_png import export_zip
-            return export_zip(self.mesh, path, win.printer, win.resin)
-        return export_goo(self.mesh, path.with_suffix(".goo"), win.printer, win.resin, slice_result=self.sr)
+            return export_zip(mesh, path, win.printer, win.resin, progress=progress)
+        sr = self.sr if sr is None and mesh is self.mesh else sr
+        return export_goo(mesh, path.with_suffix(".goo"), win.printer, win.resin, progress=progress, slice_result=sr)
+
+    def export_async(self, jobs: list[tuple]) -> None:
+        """Arka planda dışa aktarır. jobs: [(yol, mesh, slice_result|None)]; ilerleme çubuğu toplam katmanla."""
+        self._export_busy = True
+        self.export_btn.setEnabled(False)
+        self.progress.setRange(0, 0)  # ilk dilimleme süresince belirsiz
+        self.progress.show()
+        printer, resin = self.win.printer, self.win.resin
+
+        def work():
+            done_paths = []
+            try:
+                for k, (path, mesh, sr) in enumerate(jobs):
+                    def prog(i, n, k=k):
+                        self._export_progress.emit(k, len(jobs), i, n)
+                    p = Path(path)
+                    if p.suffix.lower() == ".zip":
+                        from ..core.formats.zip_png import export_zip
+                        export_zip(mesh, p, printer, resin, progress=prog)
+                    else:
+                        export_goo(mesh, p.with_suffix(".goo"), printer, resin, progress=prog, slice_result=sr)
+                        p = p.with_suffix(".goo")
+                    done_paths.append(str(p))
+                self._export_done.emit(done_paths, "")
+            except Exception as e:  # noqa: BLE001 — kullanıcıya göster
+                self._export_done.emit(done_paths, str(e))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_export_progress(self, k: int, m: int, i: int, n: int) -> None:
+        self.progress.setRange(0, 1000)
+        self.progress.setValue(int(1000 * (k + (i / max(1, n))) / max(1, m)))
+        self.progress.setFormat(f"{k + 1}/{m} · katman {i}/{n}" if m > 1 else f"katman {i}/{n}")
+
+    def _on_export_done(self, paths: list, error: str) -> None:
+        self._export_busy = False
+        self.progress.hide()
+        self.export_btn.setEnabled(self.sr is not None)
+        if error:
+            self.win.hint.setText(f"Dışa aktarma hatası: {error}")
+        else:
+            self.win.hint.setText("Dışa aktarıldı: " + ", ".join(Path(p).name for p in paths))
+        self.last_exported = paths
+
+    def all_plate_jobs(self, base: str | Path) -> list[tuple]:
+        """Her dolu plaka için (yol, mesh, slice_result) işi; geçerli plakanın hazır dilimi yeniden kullanılır."""
+        base = Path(base)
+        stem, ext = base.with_suffix("").name, base.suffix.lower() or ".goo"
+        jobs = []
+        for i in range(self.win.scene.plate_count):
+            mesh = self.win.scene.plate_mesh(i)
+            if mesh is None:
+                continue
+            sr = self.sr if i == self.win.current_plate and self.mesh is not None else None
+            jobs.append((str(base.with_name(f"{stem}_plaka{i + 1}{ext}")), mesh, sr))
+        return jobs
+
+    def export_all_dialog(self) -> None:
+        if self._export_busy:
+            return
+        fn, _ = QFileDialog.getSaveFileName(self, "Tüm plakaları dışa aktar", f"{self.win.project_name}.goo",
+                                            "ELEGOO GOO (*.goo);;PNG katmanları (*.zip)")
+        if fn:
+            jobs = self.all_plate_jobs(fn)
+            if jobs:
+                self.export_async(jobs)
 
     def export_dialog(self) -> None:
-        if self.sr is None:
+        if self.sr is None or self._export_busy:
             return
         fn, _ = QFileDialog.getSaveFileName(self, "Dışa aktar", f"{self.win.project_name}.goo",
                                             "ELEGOO GOO (*.goo);;PNG katmanları (*.zip)")
         if fn:
-            self.export(fn)
-            self.win.hint.setText(f"Dışa aktarıldı: {fn}")
+            self.export_async([(fn, self.mesh, self.sr)])

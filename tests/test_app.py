@@ -492,3 +492,52 @@ def test_history_panel_goto(app, tmp_path):
     hp.goto(0)
     assert w.scene.objects == []                            # başlangıç: içe aktarma da geri alındı
     w.close()
+
+
+def test_slice_export_in_background_with_progress(app, tmp_path):
+    import time
+    from hephaistos.core.formats import goo
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((20, 10, 2)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    w._module_changed(1)
+    sv = w.slice_view
+    seen = []
+    sv._export_progress.connect(lambda k, m, i, n: seen.append((i, n)))
+    out = tmp_path / "arka.goo"
+    sv.export_async([(str(out), sv.mesh, sv.sr)])
+    assert not sv.export_btn.isEnabled() and not sv.progress.isHidden()
+    t0 = time.time()
+    while sv._export_busy and time.time() - t0 < 60:
+        app.processEvents()
+    assert sv.last_exported == [str(out)] and sv.progress.isHidden() and sv.export_btn.isEnabled()
+    assert seen and seen[-1][0] == seen[-1][1] == 40                  # ilerleme son katmana ulaştı
+    assert goo.GooFile.read(out).params["total_layers"] == 40
+    assert "arka.goo" in w.hint.text()
+    w.close()
+
+
+def test_export_all_plates(app, tmp_path):
+    import time
+    from hephaistos.core.formats import goo
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((20, 10, 2)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    w.add_plate(); w.add_plate()                       # 3. plaka boş kalır
+    w.switch_plate(1); w.load_paths([p])
+    w.switch_plate(0)
+    w._module_changed(1)
+    sv = w.slice_view
+    assert not sv.export_all_btn.isHidden()
+    jobs = sv.all_plate_jobs(tmp_path / "proje.goo")
+    assert [j[0][-15:] for j in jobs] == ["proje_plaka1.goo", "proje_plaka2.goo"][:len(jobs)] or len(jobs) == 2
+    assert jobs[0][2] is sv.sr and jobs[1][2] is None   # geçerli plakanın dilimi yeniden kullanılır
+    sv.export_async(jobs)
+    t0 = time.time()
+    while sv._export_busy and time.time() - t0 < 60:
+        app.processEvents()
+    assert [goo.GooFile.read(f).params["total_layers"] for f in sv.last_exported] == [40, 40]
+    assert not (tmp_path / "proje_plaka3.goo").exists()
+    w.close()

@@ -381,3 +381,10 @@ aktarılıyor; dilimleme tek iş parçacığında 6 s (D.va); AA çekirdekte var
   ("Başlangıç" + adımlar; geri alınmışlar soluk, geçerli konum seçili). Bir adıma tıklayınca `UndoStack.goto(n)`
   ile o ana dönülür (ara adımlarda görünüm yenilenmez, sonda tek yenileme); sonraki adımlar yinelenebilir kalır.
   Test: üç taşıma → iki adım geri → ileri sar → başlangıç (içe aktarma da geri alınır).
+- **14.2 Arka planda dışa aktarma** — `export_async(jobs)`: .goo/.zip yazımı iş parçacığında; yan panelde
+  vurgu renkli ilerleme çubuğu ("katman i/n", çok iş varsa "k/m · katman i/n"), bitince ipucu satırında dosya
+  adları, hata olursa metni. Çalışırken dışa aktar düğmeleri kilitli. Sinyaller Qt kuyruklu bağlantıyla ana
+  iş parçacığına geçer.
+- **14.3 Tüm plakaları dışa aktar** — Birden çok plaka varsa görünen düğme: her dolu plaka için ayrı dosya
+  (`ad_plaka1.goo` …), boş plakalar atlanır, geçerli plakanın hazır dilimi yeniden kullanılır, tek ilerleme
+  çubuğunda sırayla. Test: 3 plakalı projede 2 dosya, 40'ar katman, boş plaka dosyası yok.
