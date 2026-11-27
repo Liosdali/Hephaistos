@@ -121,6 +121,30 @@ def cmd_info(a) -> int:
     return 0
 
 
+def cmd_discover(a) -> int:
+    from .core import printer_net as N
+    ps = N.discover(timeout=a.timeout)
+    if not ps:
+        print("Ağda yazıcı bulunamadı (yazıcı açık ve aynı ağda mı?)")
+        return 1
+    for p in ps:
+        print(f"{p.ip:15} {p.machine or p.name}  firmware {p.firmware}  kimlik {p.id}")
+    return 0
+
+
+def cmd_send(a) -> int:
+    import asyncio
+    from .core import printer_net as N
+    ps = N.discover(timeout=a.timeout, address=a.printer or "<broadcast>")
+    if not ps:
+        print("hata: yazıcı bulunamadı", file=sys.stderr)
+        return 1
+    p = ps[0]
+    print(f"{p.machine or p.name} ({p.ip}) — gönderiliyor: {a.file}")
+    asyncio.run(N.send_file(p, a.file, start=a.start, progress=lambda m: print("  " + m)))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hephaistos", description="Saturn 3 Ultra için baskı hazırlama")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -139,6 +163,15 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("info", help=".goo dosyası özeti")
     i.add_argument("file")
     i.set_defaults(fn=cmd_info)
+    d = sub.add_parser("discover", help="ağdaki ELEGOO yazıcılarını bul (Wi-Fi)")
+    d.add_argument("--timeout", type=float, default=2.0)
+    d.set_defaults(fn=cmd_discover)
+    sd = sub.add_parser("send", help=".goo dosyasını Wi-Fi ile yazıcıya gönder (deneysel, SDCP)")
+    sd.add_argument("file")
+    sd.add_argument("--printer", help="yazıcı IP (yoksa ağda aranır)")
+    sd.add_argument("--start", action="store_true", help="yükledikten sonra baskıyı başlat")
+    sd.add_argument("--timeout", type=float, default=2.0)
+    sd.set_defaults(fn=cmd_send)
     a = ap.parse_args(argv)
     return a.fn(a)
 

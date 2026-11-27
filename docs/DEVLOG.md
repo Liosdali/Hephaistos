@@ -248,3 +248,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   Süreç notu: 11.12 ilk commit'i başarısız bir testle atıldı (`pytest | tail` zinciri çıkış kodunu gizledi);
   test eşiği hesaplanan değere (0.974) göre düzeltildi, ek commit'le 172/172. Döngü artık pytest çıkış
   kodunu ayrı kontrol ediyor.
+- **11.13 Wi-Fi gönderme (deneysel)** — `core/printer_net.py`: SDCP keşif (UDP 3000 "M99999"), küçük MQTT
+  sunucusu (CONNECT kimlik denetimi, SUBSCRIBE, PUBLISH/PUBACK, PING), yazıcıya "M66666 <port>", CHITUBOX
+  açılış sırası (0, 1, 512), 256 yükleme (yazıcı dosyayı bizim HTTP sunucumuzdan MD5 ile indirir), 128 baskı
+  başlat. Protokol Cassini'den (MIT) öğrenilip sıfırdan yazıldı. CLI: `hephaistos discover`, `hephaistos send
+  x.goo [--printer IP] [--start]`. Test: sahte SDCP yazıcısıyla uçtan uca (keşif → yükleme bayt bayt aynı →
+  komut sırası). **Gerçek yazıcıyla doğrulanmadı** — dış cihaza komut gönderdiği için canlı deneme kullanıcı
+  onayıyla yapılacak.
