@@ -58,7 +58,7 @@ Kurallar:
 - [x] 6.3 (2026-11-27, çekirdek) Desteksiz bölge işaretleme, ankraj düzenleme
 
 ## Faz 7 — Boşaltma
-- [ ] 7.1 SDF boşaltma, kendini destekleyen boşaltma
+- [x] 7.1 (2026-11-27) SDF boşaltma, kendini destekleyen boşaltma
 - [ ] 7.2 Delik (yuvarlak/yarık/petek), suction cup + reçine tuzağı tespiti
 - [ ] 7.3 Dolgu (bal peteği, FCC)
 - [ ] 7.4 [TASARIM] Boşalt / Delik / Petek panelleri

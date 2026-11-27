@@ -144,3 +144,11 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   (yüzeye oturtur, tür "elle"), `remove_near`, `remove_in_box` (Tango CTRL+pencere silme), `move_anchor`.
   `auto_support(anchors=...)`: elle düzenlenmiş ankrajlarla kurulum, doğrulama turu çalıştırılmaz.
   Arayüz tarafı 4.5/4.6 (Destek Modülü) tasarım onayına bağlı. Test: 5 yeni, tüm paket geçti.
+- **7.1 İçi boşaltma** — `core/hollow.py`: kendi rasterizer'ımızla voksel doluluk (sıfır olmayan sarım),
+  EDT ile duvar kalınlığı, marching cubes + Taubin yumuşatma, iç kabuk ters çevrilip dış kabukla
+  birleştirilir (dilimleyici halka olarak doğru doldurur; test). Küçük boşluk parçaları atılır, ince
+  parçalar boşaltılmaz. **Kendini destekleyen** seçenek: iki yanlış denemeden sonra doğru koşul
+  `erode(boşluk[k-1]) ⊆ boşluk[k]`, yukarıdan aşağı yalnız daraltarak uygulandı → düz tavan yerine 45°
+  ters piramit; kutu testinde destek isteyen iç tavan alanı 246 → 40 mm², dikey duvarlı boşluklar korunur
+  (dva-legs: 968 → 967 mm³). dva-legs boşaltma 1.0 s, %18 reçine tasarrufu (ince bacak).
+  Test: 5 yeni, tüm paket geçti.

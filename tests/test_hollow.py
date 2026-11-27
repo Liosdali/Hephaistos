@@ -1,0 +1,57 @@
+import numpy as np
+import pytest
+import trimesh
+
+from hephaistos.core.analysis import find_islands
+from hephaistos.core.hollow import HollowSettings, hollow, occupancy, wall_thickness_ok
+from hephaistos.core.slicing.slicer import rasterize, slice_mesh
+
+
+def test_occupancy_volume():
+    s = trimesh.creation.icosphere(subdivisions=4, radius=10)
+    g, _ = occupancy(s, 0.25)
+    assert g.sum() * 0.25 ** 3 == pytest.approx(s.volume, rel=0.03)
+
+
+def test_hollow_sphere_volume_and_wall():
+    s = trimesh.creation.icosphere(subdivisions=4, radius=10)
+    r = hollow(s, HollowSettings(wall=2.0, voxel=0.25))
+    expected = 4 / 3 * np.pi * (10 ** 3 - 8 ** 3)
+    assert r.mesh.volume == pytest.approx(expected, rel=0.08)
+    assert r.inner.volume < 0
+    assert wall_thickness_ok(s, r.inner, 2.0) == pytest.approx(2.0, abs=0.4)
+
+
+def test_hollow_slices_as_ring():
+    s = trimesh.creation.icosphere(subdivisions=4, radius=10)
+    s.apply_translation((50, 40, 10))
+    r = hollow(s, HollowSettings(wall=2.0, voxel=0.25))
+    sr = slice_mesh(r.mesh, 0.05)
+    mid = sr.n_layers // 2
+    bm = rasterize(sr.layer_segments(mid), (11520, 5120), (0.019, 0.024))
+    area = (bm > 0).sum() * 0.019 * 0.024
+    assert area == pytest.approx(np.pi * (100 - 64), rel=0.1)  # halka
+    assert bm[int(40 / 0.024), int(50 / 0.019)] == 0
+
+
+def test_self_supporting_cavity_ceiling_is_45deg():
+    from hephaistos.core.analysis import overhang_mask
+    box = trimesh.creation.box((20, 20, 16))
+    box.apply_translation((0, 0, 8))
+    plain = hollow(box, HollowSettings(wall=2.0, voxel=0.25))
+    selfs = hollow(box, HollowSettings(wall=2.0, voxel=0.25, self_supporting=True))
+    # iç kabukta destek isteyen (aşağı bakan, yatık) tavan alanı: düz tavanda büyük, 45° tavanda ~0
+    def ceiling_area(inner):
+        m = inner.copy()
+        m.invert()  # boşluk katısı olarak bak: boşluğun tavanı = katının üst yüzü; overhang = katı model tavanı
+        up = m.face_normals[:, 2] > np.cos(np.radians(40))
+        return float(m.area_faces[up].sum())
+    assert ceiling_area(plain.inner) > 100
+    assert ceiling_area(selfs.inner) < 0.25 * ceiling_area(plain.inner)  # 246 → ~40 mm² (halka tepeleri)
+    assert 0 < selfs.cavity_volume < plain.cavity_volume
+
+
+def test_thin_part_not_hollowed():
+    thin = trimesh.creation.box((20, 20, 3))
+    r = hollow(thin, HollowSettings(wall=2.0, voxel=0.2))
+    assert r.inner is None and r.cavity_volume == 0
