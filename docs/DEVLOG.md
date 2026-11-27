@@ -442,3 +442,7 @@ aracı hâlâ eksik. CLI .hep/.vxp projelerinden dilimleme yapamıyor. Faz 16'ya
   üçgenler (`overhang_mask`, plakaya oturan taban hariç) 3B'de vurgu renginde boyanır (hücre skaleri + iki renkli
   harita); kritik açı değişince anında güncellenir. Görünüm değişikliği projeyi "değişti" saymaz. Test:
   T-modelde yalnız aşağı bakan kanat altları işaretli, taban işaretsiz; 3B duman testi.
+- **16.3 Ölçüm aracı** — Araç çubuğuna "Ölç" (yeni cetvel ikonu, kısayol `D`): 3B'de iki yüzey noktasına
+  tıkla → mesafe (büyük punto) ve ΔX/ΔY/ΔZ; noktalar vurgu renginde küre + çizgi; üçüncü tık yeni ölçüm;
+  başka araca geçince/kapatınca seçim modu kapanır ve işaretler silinir. Kılavuza eklendi. Test: 3-4-12 → 13 mm,
+  sıfırlama, araç değişiminde temizleme; 3B duman testi.

@@ -67,6 +67,7 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | Boşalt / Delik / Petek | `B` | duvar kalınlığı, gyroid / bal peteği dolgu, drenaj |
 | Etiket | — | kabartma/oyma yazı |
 | Boolean | — | iki nesne: birleşim / fark / kesişim |
+| Ölç | `D` | 3B'de iki noktaya tıkla → mesafe ve ΔX/ΔY/ΔZ |
 | Destek Modülü | `U` | çubuk/ağaç destek, taban, elle düzenleme |
 | Dilimle | `Ctrl+E` | DİLİMLEME sekmesi |
 | Paneli kapat | `Esc` | DİLİMLEME'den HAZIRLIK'a döner |

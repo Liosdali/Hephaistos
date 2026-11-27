@@ -115,6 +115,60 @@ class LabelPanel(QWidget):
         return True
 
 
+class MeasurePanel(QWidget):
+    """Ölç: 3B'de iki yüzey noktası seç → mesafe ve ΔX/ΔY/ΔZ (Tango 'Measure')."""
+
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        self.points: list[np.ndarray] = []
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.result = QLabel()
+        self.result.setWordWrap(True)
+        self.result.setStyleSheet(f"font-family:'{theme.FONT_HEAD}';")
+        self.clear_btn = QPushButton("Temizle")
+        self.clear_btn.clicked.connect(self.reset)
+        note = QLabel("Modelde iki noktaya tıklayın. Üçüncü tık yeni ölçüm başlatır.")
+        note.setWordWrap(True)
+        note.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
+        for w in (self.result, self.clear_btn, note):
+            lay.addWidget(w)
+        self.reset()
+
+    def reset(self) -> None:
+        self.points = []
+        self.result.setText("Nokta 1: —\nNokta 2: —")
+        if self.win.viewport:
+            self.win.viewport.show_measure([])
+
+    def sync(self) -> None:
+        if self.win.viewport and self.isVisible():
+            self.win.viewport.start_picking(self.add_point)
+
+    def add_point(self, p) -> dict | None:
+        if p is None:
+            return None
+        if len(self.points) == 2:
+            self.points = []
+        self.points.append(np.asarray(p, float))
+        if self.win.viewport:
+            self.win.viewport.show_measure(self.points)
+        if len(self.points) < 2:
+            self.result.setText(f"Nokta 1: {self._fmt(self.points[0])}\nNokta 2: —")
+            return None
+        a, b = self.points
+        d = b - a
+        out = {"distance": float(np.linalg.norm(d)), "dx": float(d[0]), "dy": float(d[1]), "dz": float(d[2])}
+        self.result.setText(f"<b style='font-size:16px'>{out['distance']:.2f} mm</b><br>"
+                            f"ΔX {abs(d[0]):.2f} · ΔY {abs(d[1]):.2f} · ΔZ {abs(d[2]):.2f} mm")
+        return out
+
+    @staticmethod
+    def _fmt(p) -> str:
+        return f"({p[0]:.2f}, {p[1]:.2f}, {p[2]:.2f})"
+
+
 class BooleanPanel(QWidget):
     OPS = [("union", "Birleşim (A ∪ B)"), ("difference", "Fark (A − B)"), ("intersect", "Kesişim (A ∩ B)")]
 

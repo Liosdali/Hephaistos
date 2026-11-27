@@ -63,6 +63,18 @@ class Viewport(QtInteractor):
     def stop_picking(self) -> None:
         self.disable_picking()
 
+    def show_measure(self, points) -> None:
+        """Ölçüm noktaları (küre) ve aralarındaki çizgi."""
+        for name in ("m_pts", "m_line"):
+            self.remove_actor(name)
+        if points:
+            self.add_points(np.asarray(points), color=theme.ACCENT, point_size=12, render_points_as_spheres=True,
+                            name="m_pts", pickable=False)
+        if len(points) == 2:
+            self.add_mesh(pv.Line(points[0], points[1]), color=theme.ACCENT, line_width=3, name="m_line",
+                          pickable=False)
+        self.render()
+
     # -- nesneler
     def set_object(self, oid: int, mesh: trimesh.Trimesh, supports: trimesh.Trimesh | None = None,
                    selected: bool = False, overhang=None) -> None:

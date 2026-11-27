@@ -37,6 +37,7 @@ TOOLS = [
     ("duplicate", "Çoğalt", "cogalt"), ("onplate", "Plakaya", "plakaya"), ("orient", "Yönlendir", "yon"),
     ("arrange", "Diz", "diz"), ("hollow", "Boşalt", "bosalt"), ("hole", "Delik", "delik"),
     ("label", "Etiket", "etiket"), ("honeycomb", "Petek", "petek"), ("boolean", "Boolean", "bool"),
+    ("measure", "Ölç", "olc"),
     ("support", "Destek\nModülü", "destek"), ("slice", "Dilimle", "dilim"),
 ]
 HINTS = {
@@ -255,19 +256,21 @@ class MainWindow(QMainWindow):
         from .support_panel import SupportPanel
         from .hollow_panel import HollowPanel
         from .history_panel import HistoryPanel
-        from .modeling_panels import BooleanPanel, LabelPanel
+        from .modeling_panels import BooleanPanel, LabelPanel, MeasurePanel
         self.repair_panel = RepairPanel(self)
         self.support_panel = SupportPanel(self)
         self.hollow_panel = HollowPanel(self)
         self.history_panel = HistoryPanel(self)
         self.label_panel = LabelPanel(self)
         self.boolean_panel = BooleanPanel(self)
+        self.measure_panel = MeasurePanel(self)
         self.panels = {"move": self.transform_panel, "rotate": self.transform_panel, "scale": self.transform_panel,
                        "repair": self.repair_panel, "support": self.support_panel,
                        "hollow": self.hollow_panel, "hole": self.hollow_panel, "history": self.history_panel,
-                       "label": self.label_panel, "boolean": self.boolean_panel, "honeycomb": self.hollow_panel}
+                       "label": self.label_panel, "boolean": self.boolean_panel, "honeycomb": self.hollow_panel,
+                       "measure": self.measure_panel}
         for p in (self.repair_panel, self.support_panel, self.hollow_panel, self.history_panel, self.label_panel,
-                  self.boolean_panel):
+                  self.boolean_panel, self.measure_panel):
             self.tool_panel.body.addWidget(p)
             p.hide()
         self.tool_panel.closed.connect(self._tool_panel_closed)
@@ -319,7 +322,8 @@ class MainWindow(QMainWindow):
             self.addAction(a)
         # araç kısayolları (metin kutuları harf tuşlarını önce kendileri alır, çakışmaz)
         self.tool_shortcuts = {"M": "move", "R": "rotate", "S": "scale", "H": "repair", "U": "support",
-                               "B": "hollow", "O": "orient", "A": "arrange", "Ctrl+E": "slice"}
+                               "B": "hollow", "O": "orient", "A": "arrange", "D": "measure",
+                               "Ctrl+E": "slice"}
         for seq, key in self.tool_shortcuts.items():
             a = QAction(self)
             a.setShortcut(QKeySequence(seq))
@@ -393,7 +397,7 @@ class MainWindow(QMainWindow):
         elif key == "arrange":
             self.arrange_plate()
         elif key in ("move", "rotate", "scale", "repair", "support", "hollow", "hole", "label", "boolean",
-                     "honeycomb"):
+                     "honeycomb", "measure"):
             self.open_transform(key)
         elif key == "export":
             self.export_parts_dialog()
@@ -415,7 +419,7 @@ class MainWindow(QMainWindow):
         sel = [o for o in objs if o.id in ids]
         return sel or objs
 
-    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt", "history": "Geçmiş", "label": "Etiket", "boolean": "Boolean",
+    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt", "history": "Geçmiş", "label": "Etiket", "boolean": "Boolean", "measure": "Ölç",
                     "honeycomb": "Petek (bal peteği dolgu)",
                     "hole": "Delik / Tuzak"}
 
@@ -431,6 +435,8 @@ class MainWindow(QMainWindow):
             self.tool_panel.hide()
             self._tool_panel_closed()
             return
+        if mode != "measure":
+            self._leave_measure()
         self.active_tool = mode
         current = self._panel_for(mode)
         for p in self.panels.values():
@@ -449,7 +455,14 @@ class MainWindow(QMainWindow):
         self._place_overlays()
         QTimer.singleShot(0, self._place_overlays)  # yeni kipin düzeni olay döngüsünden sonra ölçülür
 
+    def _leave_measure(self) -> None:
+        if self.active_tool == "measure":
+            if self.viewport:
+                self.viewport.stop_picking()
+            self.measure_panel.reset()
+
     def _tool_panel_closed(self) -> None:
+        self._leave_measure()
         self.active_tool = None
         for b in self.tool_buttons.values():
             b.setChecked(False)

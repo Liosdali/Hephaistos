@@ -701,3 +701,23 @@ def test_overhang_view(app, tmp_path):
     w.support_panel.show_oh.setChecked(False)
     assert w.overhang_faces(o) is None
     w.close()
+
+
+def test_measure_tool(app, tmp_path):
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((20, 10, 5)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    assert "measure" in w.tool_buttons
+    acts = {a.shortcut().toString(): a for a in w.actions()}
+    acts["D"].trigger()
+    mp = w.measure_panel
+    assert w.active_tool == "measure" and not mp.isHidden()
+    assert mp.add_point((0, 0, 0)) is None and "Nokta 1" in mp.result.text()
+    r = mp.add_point((3, 4, 12))
+    assert r["distance"] == pytest.approx(13.0) and "13.00 mm" in mp.result.text()
+    mp.add_point((1, 1, 1))                                   # üçüncü tık yeni ölçüm
+    assert len(mp.points) == 1
+    w.on_tool("move")                                         # başka araç → ölçüm temizlenir
+    assert mp.points == []
+    w.close()
