@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 import numpy as np
+import trimesh
 
 from .scene import Scene, SceneObject
 
@@ -130,3 +131,21 @@ class SetPlacements(Command):
     def undo(self) -> None:
         for o, (m, p) in zip(self.objects, self.old):
             o.matrix, o.plate = m, p
+
+
+@dataclass
+class SetMeshes(Command):
+    """Nesnelerin mesh'ini değiştirir (onar, azalt, kabuk sil, boşalt…); matris korunur."""
+    objects: list[SceneObject]
+    new: list[trimesh.Trimesh]
+    text: str = "mesh değişikliği"
+    old: list[trimesh.Trimesh] = field(default_factory=list)
+
+    def do(self) -> None:
+        self.old = [o.mesh for o in self.objects]
+        for o, m in zip(self.objects, self.new):
+            o.mesh = m
+
+    def undo(self) -> None:
+        for o, m in zip(self.objects, self.old):
+            o.mesh = m

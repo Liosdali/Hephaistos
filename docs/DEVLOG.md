@@ -293,3 +293,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   tek geri-al adımı. Düzeltmeler: QGridLayout satır sayısı küçülmediği için her kipte yeni kap; panel boyutu olay
   döngüsünden sonra ölçülüyor; genel QPushButton koyu tema stili eklendi. Test: seçim, taşı+geri al, X+90 (plakada
   kalır), orantılı/serbest/% ölçek, araç kapatma.
+- **12.7 Otomatik Onar paneli** — `app/repair_panel.py`: seçili nesnenin sağlık tablosu (11 satır; sorunlu
+  değerler vurgu renginde, "Sorun bulunmadı"/"Onarım gerekiyor" durumu), seçenekler (katı yap, küçük kabukları
+  sil), vurgu renkli "Otomatik Onar", "Mesh azalt" (% kalsın) ve adım günlüğü. Yeni `SetMeshes` komutu: mesh
+  değişiklikleri tek geri-al adımı (matris korunur). Dönüşüm paneliyle aynı yüzen panelde, araç seçimine göre
+  içerik değişir. HTML tablo değer sütununu kırptığı için iki sütunlu QGridLayout'a geçildi. Test: delikli kutu
+  → onar → su geçirmez → geri al/yinele; ikosfer %25 azaltma; panel geçişi.

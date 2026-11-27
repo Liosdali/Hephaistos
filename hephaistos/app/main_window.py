@@ -227,6 +227,10 @@ class MainWindow(QMainWindow):
         self.tool_panel = FloatingPanel(host, "")
         self.transform_panel = TransformPanel(self)
         self.tool_panel.body.addWidget(self.transform_panel)
+        from .repair_panel import RepairPanel
+        self.repair_panel = RepairPanel(self)
+        self.tool_panel.body.addWidget(self.repair_panel)
+        self.repair_panel.hide()
         self.tool_panel.closed.connect(self._tool_panel_closed)
         self.tool_panel.hide()
         self.active_tool: str | None = None
@@ -314,7 +318,7 @@ class MainWindow(QMainWindow):
             self.auto_orient()
         elif key == "arrange":
             self.arrange_plate()
-        elif key in ("move", "rotate", "scale"):
+        elif key in ("move", "rotate", "scale", "repair"):
             self.open_transform(key)
         elif key == "duplicate":
             self.duplicate_last()
@@ -334,7 +338,7 @@ class MainWindow(QMainWindow):
 
     def _selection_changed(self) -> None:
         if not self.tool_panel.isHidden():
-            self.transform_panel.sync()
+            (self.repair_panel if self.active_tool == "repair" else self.transform_panel).sync()
 
     def open_transform(self, mode: str) -> None:
         if self.active_tool == mode and not self.tool_panel.isHidden():
@@ -342,8 +346,16 @@ class MainWindow(QMainWindow):
             self._tool_panel_closed()
             return
         self.active_tool = mode
-        self.tool_panel.title.setText(self._tf_titles[mode])
-        self.transform_panel.set_mode(mode)
+        if mode == "repair":
+            self.tool_panel.title.setText("Otomatik Onar")
+            self.transform_panel.hide()
+            self.repair_panel.show()
+            self.repair_panel.sync()
+        else:
+            self.tool_panel.title.setText(self._tf_titles[mode])
+            self.repair_panel.hide()
+            self.transform_panel.show()
+            self.transform_panel.set_mode(mode)
         for k, b in self.tool_buttons.items():
             b.setCheckable(True)
             b.setChecked(k == mode)
@@ -613,5 +625,5 @@ class MainWindow(QMainWindow):
             it.setSelected(o.id in keep)
         self.obj_list.blockSignals(False)
         if getattr(self, "tool_panel", None) is not None and not self.tool_panel.isHidden():
-            self.transform_panel.sync()
+            (self.repair_panel if self.active_tool == "repair" else self.transform_panel).sync()
         self._place_overlays()

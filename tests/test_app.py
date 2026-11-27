@@ -209,3 +209,31 @@ def test_transform_panels(app, tmp_path):
     w.on_tool("scale")                                         # aynı araç ikinci kez → panel kapanır
     assert w.tool_panel.isHidden() and not w.tool_buttons["scale"].isChecked()
     w.close()
+
+
+def test_repair_panel(app, tmp_path):
+    import numpy as np
+    box = trimesh.creation.box((10, 10, 10))
+    holed = trimesh.Trimesh(box.vertices, box.faces[2:], process=False)   # iki üçgen eksik → delik
+    p = tmp_path / "delikli.stl"
+    holed.export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    w.on_tool("repair")
+    rp = w.repair_panel
+    assert not rp.isHidden() and w.transform_panel.isHidden()
+    assert "Onarım gerekiyor" in rp.status.text()
+    rep = rp.run_repair()
+    assert w.scene.objects[0].mesh.is_watertight and rep.steps
+    assert "Sorun bulunmadı" in rp.status.text()
+    w.undo()
+    assert not w.scene.objects[0].mesh.is_watertight              # tek adımda geri alındı
+    w.redo()
+    ico = trimesh.creation.icosphere(subdivisions=4)
+    w.scene.objects[0].mesh = ico
+    rp.ratio.setValue(25)
+    rp.run_decimate()
+    assert len(w.scene.objects[0].mesh.faces) < 0.4 * len(ico.faces)
+    w.on_tool("move")
+    assert rp.isHidden() and not w.transform_panel.isHidden()
+    w.close()
