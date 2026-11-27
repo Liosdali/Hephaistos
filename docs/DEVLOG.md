@@ -272,3 +272,7 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   (`verified: false`) — marka/şişe farkı büyük, kalibrasyon şart. `per_printer` ile yazıcıya özel derin
   birleştirmeli geçersiz kılma; `profiles.resins()`, CLI `hephaistos resins`; `slice --printer` ilgili
   geçersiz kılmayı uygular. Test: katalog tutarlılığı + derin birleşme.
+- **12.3 Kullanıcı profilleri** — `%LOCALAPPDATA%\Hephaistos\profiles\{printers,resins}\*.json`
+  (HEPHAISTOS_DATA ile değiştirilebilir). Aynı id yerleşik profili gölgeler; silince yerleşik geri gelir.
+  `validate` zorunlu alanları, pozitif değerleri ve güvenli id'yi (yol kaçışı yok) denetler; bozuk kullanıcı
+  dosyası atlanır, diğer profilleri bozmaz. Kayıt atomik (tmp → replace). `save_user`, `delete_user`.

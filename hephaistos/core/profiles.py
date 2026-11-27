@@ -2,9 +2,77 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
+
+
+PRINTER_KEYS = ("id", "name", "printer_type", "resolution", "pixel_size_um", "build_volume_mm", "mirror", "grey_scale_level")
+RESIN_KEYS = ("id", "name", "layer_thickness_mm", "bottom_layers", "exposure_s", "bottom_exposure_s", "normal", "bottom")
+
+
+def user_dir(kind: str) -> Path:
+    """Kullanıcı profil klasörü (kind: 'printers' | 'resins'); HEPHAISTOS_DATA ile değiştirilebilir."""
+    base = Path(os.environ.get("HEPHAISTOS_DATA") or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Hephaistos")
+    return base / "profiles" / kind
+
+
+def _user(kind: str) -> dict[str, dict]:
+    d = user_dir(kind)
+    out = {}
+    if d.is_dir():
+        for f in sorted(d.glob("*.json")):
+            try:
+                data = json.loads(f.read_text("utf-8"))
+                validate(data, kind)
+            except (ValueError, OSError):
+                continue  # bozuk kullanıcı dosyası yerleşikleri gizlemesin
+            out[data["id"]] = dict(data, user=True)
+    return out
+
+
+def validate(data: dict, kind: str) -> None:
+    keys = PRINTER_KEYS if kind == "printers" else RESIN_KEYS
+    missing = [k for k in keys if k not in data]
+    if missing:
+        raise ValueError(f"eksik alan(lar): {', '.join(missing)}")
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{1,40}", str(data["id"])):
+        raise ValueError("id yalnız harf, rakam, _ ve - içermeli")
+    if kind == "printers":
+        if any(v <= 0 for v in [*data["resolution"], *data["pixel_size_um"], *data["build_volume_mm"]]):
+            raise ValueError("çözünürlük, piksel ve hacim pozitif olmalı")
+    else:
+        if not (0 < data["exposure_s"] and 0 < data["bottom_exposure_s"] and 0 < data["layer_thickness_mm"] <= 0.3):
+            raise ValueError("pozlama pozitif, katman kalınlığı 0–0.3 mm olmalı")
+
+
+def save_user(data: dict, kind: str) -> Path:
+    """Profili kullanıcı klasörüne kaydeder (aynı id yerleşik profili gölgeler)."""
+    validate(data, kind)
+    d = user_dir(kind)
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{data['id']}.json"
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({k: v for k, v in data.items() if k != "user"}, ensure_ascii=False, indent=2), "utf-8")
+    tmp.replace(f)
+    return f
+
+
+def delete_user(pid: str, kind: str) -> bool:
+    f = user_dir(kind) / f"{pid}.json"
+    if f.exists():
+        f.unlink()
+        return True
+    return False
+
+
+def _builtin(sub: str) -> dict[str, dict]:
+    root = resources.files("hephaistos.profiles")
+    if sub:
+        root = root.joinpath(sub)
+    return {d["id"]: d for d in (json.loads(f.read_text("utf-8")) for f in root.iterdir() if f.name.endswith(".json"))}
 
 
 def _load(rel: str) -> dict:
@@ -45,12 +113,14 @@ class Resin:
 
 def printers() -> list[Printer]:
     """Yerleşik yazıcı profilleri (doğrulanmış olan önce)."""
-    root = resources.files("hephaistos.profiles")
-    out = [Printer(json.loads(f.read_text("utf-8"))) for f in root.iterdir() if f.name.endswith(".json")]
-    return sorted(out, key=lambda p: (not p.data.get("verified", False), p.data["name"]))
+    allp = {**_builtin(""), **_user("printers")}
+    return sorted((Printer(d) for d in allp.values()), key=lambda p: (not p.data.get("verified", False), p.data["name"]))
 
 
 def printer(pid: str = "saturn3ultra") -> Printer:
+    user = _user("printers")
+    if pid in user:
+        return Printer(user[pid])
     try:
         return Printer(_load(f"{pid}.json"))
     except FileNotFoundError:
@@ -59,9 +129,8 @@ def printer(pid: str = "saturn3ultra") -> Printer:
 
 
 def resins() -> list[Resin]:
-    root = resources.files("hephaistos.profiles").joinpath("resins")
-    out = [Resin(json.loads(f.read_text("utf-8"))) for f in root.iterdir() if f.name.endswith(".json")]
-    return sorted(out, key=lambda r: (not r.data.get("verified", False), r.data["name"]))
+    allr = {**_builtin("resins"), **_user("resins")}
+    return sorted((Resin(d) for d in allr.values()), key=lambda r: (not r.data.get("verified", False), r.data["name"]))
 
 
 def _merge(base: dict, over: dict) -> dict:
@@ -77,7 +146,7 @@ def resin(rid: str = "normal", path: str | Path | None = None, printer: str | No
         data = json.loads(Path(path).read_text("utf-8"))
     else:
         try:
-            data = _load(f"resins/{rid}.json")
+            data = _user("resins").get(rid) or _load(f"resins/{rid}.json")
         except FileNotFoundError:
             ids = ", ".join(r["id"] for r in resins())
             raise ValueError(f"bilinmeyen reçine '{rid}' (mevcut: {ids})") from None

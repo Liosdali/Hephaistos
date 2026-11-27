@@ -69,3 +69,22 @@ def test_resin_catalog_and_per_printer_override(tmp_path):
     a, b = profiles.resin(path=f), profiles.resin(path=f, printer="mars5")
     assert a["exposure_s"] == 2.5 and b["exposure_s"] == 1.8
     assert b["normal"]["after_retract_s"] == 0.5 and b["normal"]["lift"] == a["normal"]["lift"]   # derin birleşme
+
+
+def test_user_profiles_shadow_and_validate(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path))
+    mine = dict(profiles.resin().data, id="normal", exposure_s=2.2, name="Benim normalim")
+    profiles.save_user(mine, "resins")
+    assert profiles.resin("normal")["exposure_s"] == 2.2          # kullanıcı yerleşiği gölgeler
+    assert sum(r["id"] == "normal" for r in profiles.resins()) == 1
+    p = dict(profiles.printer().data, id="benim_s3u", name="S3U (FEP yeni)")
+    profiles.save_user(p, "printers")
+    assert profiles.printer("benim_s3u").data.get("user") and "benim_s3u" in [x["id"] for x in profiles.printers()]
+    with pytest.raises(ValueError, match="eksik"):
+        profiles.save_user({"id": "x"}, "resins")
+    with pytest.raises(ValueError, match="id"):
+        profiles.save_user(dict(mine, id="../kaçış"), "resins")
+    (profiles.user_dir("resins") / "bozuk.json").write_text("{", "utf-8")
+    assert profiles.resin("8k")["id"] == "8k"                      # bozuk dosya diğerlerini bozmaz
+    assert profiles.delete_user("normal", "resins") and profiles.resin("normal")["exposure_s"] == 2.5

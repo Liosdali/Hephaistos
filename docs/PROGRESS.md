@@ -96,7 +96,7 @@ Kurallar:
 ## Faz 12 — Profil kataloğu ve arayüz panelleri (kullanıcı: "ben durdurana kadar devam et")
 - [x] 12.1 (2026-11-27) Yazıcı kataloğu: ELEGOO .goo ailesi (Mars 5, Mars 5 Ultra, Saturn 4, Saturn 4 Ultra, Saturn 4 Ultra 16K) + `profiles.printers()` + CLI `--printer`, `hephaistos printers`
 - [x] 12.2 (2026-11-27) Reçine kataloğu: Standart, ABS-like, Su ile yıkanabilir, 8K, Bitki bazlı, Tough/Dayanıklı; yazıcıya göre pozlama geçersiz kılma (`per_printer`) + `profiles.resins()` + CLI `hephaistos resins`
-- [ ] 12.3 Kullanıcı profilleri: %LOCALAPPDATA%\Hephaistos\profiles (yazıcı/reçine) yükle-kaydet-doğrula, yerleşiklerle aynı ad önceliği
+- [x] 12.3 (2026-11-27) Kullanıcı profilleri: %LOCALAPPDATA%\Hephaistos\profiles (yazıcı/reçine) yükle-kaydet-doğrula, yerleşiklerle aynı ad önceliği
 - [ ] 12.4 Reçine maliyeti: yoğunluk + litre fiyatı → baskı gramı ve maliyeti (CLI raporu + GooFile özetine)
 - [ ] 12.5 Plaka Tanımları penceresi (9.4): yazıcı + reçine seçimi, parametre tablosu, kullanıcı profili olarak kaydet
 - [ ] 12.6 Dönüşüm panelleri (1.4)
