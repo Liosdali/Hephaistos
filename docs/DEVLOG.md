@@ -372,3 +372,8 @@ Bu maddeler Faz 13'e eklendi.
   katman kalınlığı anahtarı) yeniden dilimlenmez. Gerçek D.va plakası (1831 katman): arayüz donması 13 s →
   0.46 s; sonuç 13 s sonra gelir; sekmeye geri dönüş 0.44 s (önbellek). Toplam süre aynı (dilimleme 6 s
   baskın) — gerçek hızlandırma için dilimlemenin paralelleştirilmesi ayrı iş.
+
+## 2026-11-27 — Faz 14 (iş akışı taraması)
+Faz 13 tamamlandı. Uçtan uca akışta kalan eksikler: araç çubuğundaki "Geçmiş" düğmesi hiçbir şey yapmıyor;
+dışa aktarma ana iş parçacığında (büyük plakada donma); çok plakalı projelerde plakalar tek tek dışa
+aktarılıyor; dilimleme tek iş parçacığında 6 s (D.va); AA çekirdekte var ama arayüzde yok. Faz 14'e eklendi.

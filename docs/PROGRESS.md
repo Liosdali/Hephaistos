@@ -114,3 +114,11 @@ Kurallar:
 - [x] 13.5 (2026-11-27) Ayarlar penceresi (başlık çubuğu dişlisi): varsayılan yazıcı/reçine, otomatik kayıt aralığı, son projeler
 - [x] 13.6 (2026-11-27) .exe paketini yeni panellerle yeniden üret + selftest + 3B açılış denetimi
 - [x] 13.7 (2026-11-27) DİLİMLEME açılışını hızlandır: büyük plakada (D.va 1831 katman) ~13 s — dilimleme arka plan iş parçacığında + ilerleme çubuğu, önizleme alanları önbellek
+
+## Faz 14 — İş akışı ve hız (Faz 13 sonrası tarama)
+- [ ] 14.1 "Geçmiş" düğmesi işlevsiz: geri-al yığınını listeleyen panel, bir adıma tıklayınca oraya dön
+- [ ] 14.2 Dışa aktarmayı arka plana al + ilerleme çubuğu (büyük plakada .goo yazımı arayüzü donduruyor)
+- [ ] 14.3 Tüm plakaları dışa aktar: her plaka için ayrı .goo (ad_plakaN.goo)
+- [ ] 14.4 Dilimlemeyi paralelleştir (katman aralıklarını iş parçacıklarına böl) — D.va 6 s hedef ≤ 2 s
+- [ ] 14.5 Kenar yumuşatma (AA) seçeneği Plaka Tanımları'nda + GOO gri seviye doğrulaması
+- [ ] 14.6 Faz sonunda paketi yeniden üret + selftest
