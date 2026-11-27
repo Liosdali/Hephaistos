@@ -108,3 +108,16 @@ def test_layer_analysis_and_adaptive_lift(tmp_path):
     assert back.params["per_layer_setting"] is True
     assert back.layers[-1].params["lift_speed"] == pytest.approx(40)
     assert back.layers[10].params["lift_speed"] == pytest.approx(90)  # sap katmanı normal
+
+
+def test_elephant_foot_compensation(tmp_path):
+    box = trimesh.creation.box((10, 10, 1))
+    box.apply_translation((50, 40, 0.5))
+    plain = export_goo(box, tmp_path / "a.goo")
+    r = profiles.resin()
+    r.data["elephant_foot"] = {"layers": 4, "pixels": 3}
+    comp = export_goo(box, tmp_path / "b.goo", resin=r)
+    a, b = goo.GooFile.read(tmp_path / "a.goo"), goo.GooFile.read(tmp_path / "b.goo")
+    n0a, n0b = (a.layer_bitmap(0) > 0).sum(), (b.layer_bitmap(0) > 0).sum()
+    assert n0b < n0a * 0.97                     # alt katman küçüldü
+    assert (a.layer_bitmap(10) > 0).sum() == (b.layer_bitmap(10) > 0).sum()  # üst katmanlar aynı

@@ -242,3 +242,6 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   düşürülür ve GOO `per_layer_setting` açılır (varsayılan kapalı — firmware'in katman başına hızı uyguladığı
   baskıyla doğrulanmadı). Referans: kullanıcının 3 başarılı D.va baskısında sıçrama 0 (yanlış alarm yok),
   en büyük kesit tabanda. Test: mantar modeli sıçrama yakalanıyor, yavaş kaldırma yalnız geniş katmanlarda.
+- **11.12 Fil ayağı telafisi** — Reçine profilinde `elephant_foot: {layers, pixels}` verilirse ilk N katman
+  dilimlenirken k piksel elips çekirdekle içe aşındırılır (varsayılan kapalı: desteklenen baskılarda taşma
+  yalnız tabanı etkiler). Test: alt katman alanı küçülüyor, üst katmanlar değişmiyor.

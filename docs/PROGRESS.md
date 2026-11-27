@@ -90,5 +90,5 @@ Kurallar:
 - [x] 11.0 (2026-11-27, kısmi) Onarım hızı: dva-head 13.5→3.4 s, leg 6.8→3.0 s
 - [x] 11.7 (2026-11-27) dva-body tipi parçalarda yerel onarım tutmuyor → MeshFix (9.6 s); karmaşık sıkışma bölgeleri için halka büyütme / yerel MeshFix (alt mesh)
 - [x] 11.11 (2026-11-27) Katman alanı / ayrılma (peel) kuvveti analizi: dilimden katman alanları, ani alan sıçramaları ve en büyük kesit uyarısı; büyük katmanlarda GOO katman başına parametrelerle yavaş kaldırma (uyarlamalı kaldırma)
-- [ ] 11.12 Fil ayağı telafisi: ilk N katmanı k piksel aşındır (alt pozlama taşmasını dengeler)
+- [x] 11.12 (2026-11-27) Fil ayağı telafisi: ilk N katmanı k piksel aşındır (alt pozlama taşmasını dengeler)
 - [ ] 11.13 Wi-Fi ile yazıcıya gönder: SDCP (Cassini, Saturn 3 Ultra'da test edilmiş) — keşif, yükleme, baskı başlatma; yazıcı ağda olmadan doğrulanamaz → kullanıcı onayıyla canlı test

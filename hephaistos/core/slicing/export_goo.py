@@ -110,9 +110,15 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     footprint = np.zeros((fh, fw), bool)
     on_pixels = np.zeros(sr.n_layers, np.int64)
 
+    ef = resin.get("elephant_foot") or {}
+    ef_layers, ef_px = int(ef.get("layers", 0)), int(ef.get("pixels", 0))
+    ef_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * ef_px + 1, 2 * ef_px + 1)) if ef_px > 0 else None
+
     def work(i: int) -> bytes:
         seg = sr.layer_segments(i)
         bm = rasterize_supersampled(seg, res, px, aa) if aa > 1 else rasterize(seg, res, px)
+        if ef_layers and i < ef_layers and ef_px > 0:  # fil ayağı telafisi: alt katmanları içe aşındır
+            bm = cv2.erode(bm, ef_kernel)
         on_pixels[i] = int(np.count_nonzero(bm))
         if i % 4 == 0:
             footprint[:] |= cv2.resize(bm, (fw, fh), interpolation=cv2.INTER_AREA) > 0
