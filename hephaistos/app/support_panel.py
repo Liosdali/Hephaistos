@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
+import numpy as np
 import trimesh.transformations as tf
 from PySide6.QtWidgets import (
     QButtonGroup, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton,
@@ -20,11 +21,19 @@ from ..core import transform as T
 from ..core.commands import SetSupports
 from ..core.supports.base import BaseSettings, SupportSettings, auto_support
 from ..core.supports.geometry import BarSettings
-from ..core.supports.points import AnchorSettings
+from ..core.supports.points import AnchorSettings, Anchors, add_anchor, remove_near
 from . import theme
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
+
+def transform_anchors(a: Anchors, m: np.ndarray) -> Anchors:
+    """Temas noktalarını 4×4 matrisle dönüştürür (normaller döndürme kısmıyla, birim uzunlukta)."""
+    pts = tf.transform_points(a.points, m) if len(a.points) else a.points.copy()
+    n = a.normals @ m[:3, :3].T
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    return Anchors(pts, n, a.kinds.copy())
+
 
 BASES = [("projected", "İzdüşüm"), ("convex", "Dışbükey"), ("none", "Yok")]
 
@@ -78,7 +87,12 @@ class SupportPanel(QWidget):
         self.run_btn.clicked.connect(self.run)
         self.clear_btn = QPushButton("Desteği kaldır")
         self.clear_btn.clicked.connect(self.clear)
+        self.edit_btn = QPushButton("Elle düzenle")
+        self.edit_btn.setCheckable(True)
+        self.edit_btn.setToolTip("Açıkken: modele tıkla → temas noktası ekle · Shift+tık → yakındaki noktayı sil")
+        self.edit_btn.toggled.connect(self._edit_toggled)
         lay.addWidget(self.run_btn)
+        lay.addWidget(self.edit_btn)
         lay.addWidget(self.clear_btn)
         self.info = QLabel()
         self.info.setWordWrap(True)
@@ -102,6 +116,9 @@ class SupportPanel(QWidget):
         self.setEnabled(bool(objs))
         n = sum(o.supports is not None for o in objs)
         self.clear_btn.setEnabled(n > 0)
+        self.edit_btn.setEnabled(any(o.anchors is not None for o in objs))
+        if not self.edit_btn.isEnabled() and self.edit_btn.isChecked():
+            self.edit_btn.setChecked(False)
         state = f"{len(objs)} nesne seçili, {n} tanesi destekli" if objs else "Nesne yok"
         self.info.setText(state + (f"\n{self._last}" if self._last else ""))
 
@@ -111,7 +128,7 @@ class SupportPanel(QWidget):
             return {}
         s = self.settings()
         t0 = time.time()
-        mats, sups, anchors, bars = [], [], 0, 0
+        mats, sups, ancs, anchors, bars = [], [], [], 0, 0
         for o in objs:
             # desteksiz, plakaya oturmuş hâli temel alınır (yeniden desteklemede eski kaldırma birikmesin)
             base_m = T.drop_to_plate(o)
@@ -119,11 +136,13 @@ class SupportPanel(QWidget):
             world = o.world_mesh()
             o.matrix = keep
             _, res = auto_support(world, s)
-            mats.append(tf.translation_matrix((0, 0, res.lift)) @ base_m)
+            new_m = tf.translation_matrix((0, 0, res.lift)) @ base_m
+            mats.append(new_m)
             sups.append(res.mesh())
+            ancs.append(transform_anchors(res.anchors, np.linalg.inv(new_m)))
             anchors += len(res.anchors)
             bars += len(res.structure.bars)
-        self.win.history.push(SetSupports(objs, mats, sups, "otomatik destek"))
+        self.win.history.push(SetSupports(objs, mats, sups, "otomatik destek", new_anchors=ancs))
         stats = {"anchors": anchors, "bars": bars, "seconds": time.time() - t0}
         self._last = f"Son üretim: {anchors} temas noktası, {bars} çubuk · {stats['seconds']:.1f} s"
         self.sync()
@@ -136,3 +155,63 @@ class SupportPanel(QWidget):
                                               "desteği kaldır"))
             self._last = ""
             self.sync()
+
+    # ------------------------------------------------------------ elle düzenleme
+    def edit_target(self):
+        objs = [o for o in self.objects() if o.anchors is not None]
+        return objs[0] if objs else None
+
+    def _rebuild(self, o, world_anchors: Anchors, text: str) -> int:
+        """Düzenlenmiş temas noktalarıyla desteği yeniden kurar (kaldırma yüksekliği korunur)."""
+        s = self.settings()
+        base_m = T.drop_to_plate(o)
+        s.z_lift = float(T._bounds(o)[0][2])
+        keep, o.matrix = o.matrix, base_m
+        world = o.world_mesh()
+        o.matrix = keep
+        _, res = auto_support(world, s, anchors=world_anchors)
+        new_m = tf.translation_matrix((0, 0, res.lift)) @ base_m
+        self.win.history.push(SetSupports([o], [new_m], [res.mesh()], text,
+                                          new_anchors=[transform_anchors(world_anchors, np.linalg.inv(new_m))]))
+        self._last = f"Elle düzenleme: {len(world_anchors)} temas noktası, {len(res.structure.bars)} çubuk"
+        self.sync()
+        return len(world_anchors)
+
+    def world_anchors(self, o) -> Anchors:
+        return transform_anchors(o.anchors, o.matrix)
+
+    def add_point(self, world_point) -> int:
+        o = self.edit_target()
+        if o is None:
+            return 0
+        return self._rebuild(o, add_anchor(o.world_mesh(), self.world_anchors(o), world_point), "temas noktası ekle")
+
+    def remove_point(self, world_point, radius: float = 1.0) -> int:
+        o = self.edit_target()
+        if o is None:
+            return 0
+        a = self.world_anchors(o)
+        b = remove_near(a, world_point, radius)
+        if len(b) == len(a):
+            return len(a)
+        return self._rebuild(o, b, "temas noktası sil")
+
+    def _edit_toggled(self, on: bool) -> None:
+        vp = self.win.viewport
+        if vp is None:
+            return
+        if on:
+            vp.start_picking(self._picked)
+            self.win.hint.setText("Elle düzenleme: modele tıkla → nokta ekle · Shift+tık → nokta sil")
+        else:
+            vp.stop_picking()
+
+    def _picked(self, point) -> None:
+        from PySide6.QtCore import Qt as _Qt
+        from PySide6.QtWidgets import QApplication
+        if point is None:
+            return
+        if QApplication.keyboardModifiers() & _Qt.ShiftModifier:
+            self.remove_point(point, radius=1.5)
+        else:
+            self.add_point(point)

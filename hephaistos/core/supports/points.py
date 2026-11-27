@@ -70,8 +70,9 @@ def _project_up(mesh: trimesh.Trimesh, pts: np.ndarray) -> tuple[np.ndarray, np.
     locs, ray_idx, tri_idx = mesh.ray.intersects_location(origins, dirs, multiple_hits=False)
     P = np.full((len(origins), 3), np.nan)
     N = np.full((len(origins), 3), np.nan)
-    P[ray_idx] = locs
-    N[ray_idx] = mesh.face_normals[tri_idx]
+    if len(ray_idx):  # hiç çarpma yoksa trimesh (0,) biçimli boş dizi döner
+        P[ray_idx] = np.asarray(locs).reshape(-1, 3)
+        N[ray_idx] = mesh.face_normals[tri_idx]
     return P, N
 
 

@@ -54,6 +54,15 @@ class Viewport(QtInteractor):
         self._draw_plate()
         self.render()
 
+    def start_picking(self, callback) -> None:
+        """Sol tıkla yüzey noktası seçimi (destek elle düzenleme)."""
+        self.disable_picking()
+        self.enable_surface_point_picking(callback=callback, show_point=False, show_message=False,
+                                          left_clicking=True)
+
+    def stop_picking(self) -> None:
+        self.disable_picking()
+
     # -- nesneler
     def set_object(self, oid: int, mesh: trimesh.Trimesh, supports: trimesh.Trimesh | None = None,
                    selected: bool = False) -> None:

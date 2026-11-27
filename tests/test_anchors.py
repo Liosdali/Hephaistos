@@ -63,3 +63,12 @@ def test_spacing_setting_changes_density():
     dense = generate_anchors(box, AnchorSettings(spacing=2.0))
     sparse = generate_anchors(box, AnchorSettings(spacing=5.0))
     assert len(dense) > 2 * len(sparse)
+
+
+def test_project_up_no_hits_does_not_crash():
+    import numpy as np
+    import trimesh
+    from hephaistos.core.supports.points import _project_up
+    box = trimesh.creation.box((2, 2, 2))
+    P, N = _project_up(box, np.array([[50.0, 50.0, 0.0]]))   # modelin dışında: çarpma yok
+    assert np.isnan(P).all() and np.isnan(N).all()

@@ -24,6 +24,7 @@ class SceneObject:
     plate: int = 0
     visible: bool = True
     supports: trimesh.Trimesh | None = None  # dünya koordinatında (matristen bağımsız)
+    anchors: object = None  # destek temas noktaları (Anchors), nesnenin YEREL koordinatında
     id: int = field(default_factory=lambda: next(_ids))
 
     def world_mesh(self) -> trimesh.Trimesh:

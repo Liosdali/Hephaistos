@@ -320,3 +320,11 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   renkli "Dışa aktar…" (.goo veya .zip). Boş plakada açıklayıcı boş durum. Düzeltme: görünümün arka plan stili
   alt öğelere yayılıp vurgu düğmesini görünmez yapıyordu → nesne adıyla sınırlandı. 900 katmanlı destekli torus
   dilim+önizleme ~0.1 s. Test: boş durum, 40 katman, alan 200 mm², katman bilgisi, .goo dışa aktarımı, geri dönüş.
+- **12.11 Destek elle düzenleme** — Temas noktaları artık nesnede (`SceneObject.anchors`, YEREL koordinatta)
+  saklanıyor; böylece öteleme sonrası da geçerli, döndürme/ölçekte destekle birlikte düşüyor (geri al ikisini
+  getirir). Destek panelinde "Elle düzenle" (açılır/kapanır): 3B'de sol tık → yüzeye oturtulmuş yeni nokta,
+  Shift+tık → 1.5 mm içindeki noktayı sil; her değişiklik desteği aynı kaldırma yüksekliğiyle yeniden kurar ve
+  tek geri-al adımıdır. Viewport: `start_picking/stop_picking` (pyvista yüzey noktası seçimi). Hata düzeltmesi:
+  `_project_up` hiç ışın çarpmadığında (trimesh `(0,)` boş dizi) çöküyordu — torus elle düzenlemede ortaya çıktı.
+  Test: ekle/sil, kaldırma korunur, geri al, öteleme ile taşınma, döndürmede geçersiz kılma; boş çarpma.
+  Kutu seçimiyle toplu silme (Ctrl+pencere) henüz arayüzde yok (çekirdekte `remove_in_box` hazır).

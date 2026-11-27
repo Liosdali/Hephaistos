@@ -32,7 +32,7 @@ class SetMatrices(Command):
         """Destekler dünya koordinatında: saf öteleme destekleri birlikte taşır; döndürme/ölçek/ayna
         destekleri geçersiz kıldığı için kaldırır (Tango davranışı). Geri al ikisini de geri getirir."""
         self.old = [o.matrix.copy() for o in self.objects]
-        self.old_supports = [o.supports for o in self.objects]
+        self.old_supports = [(o.supports, o.anchors) for o in self.objects]
         for o, m in zip(self.objects, self.new):
             m = np.array(m, float)
             if o.supports is not None:
@@ -43,12 +43,13 @@ class SetMatrices(Command):
                         o.supports.apply_translation(delta[:3, 3])
                 else:
                     o.supports = None
+                    o.anchors = None
             o.matrix = m
 
     def undo(self) -> None:
-        for o, m, sp in zip(self.objects, self.old, self.old_supports):
+        for o, m, (sp, an) in zip(self.objects, self.old, self.old_supports):
             o.matrix = m
-            o.supports = sp
+            o.supports, o.anchors = sp, an
 
 
 @dataclass
@@ -173,14 +174,16 @@ class SetSupports(Command):
     new_matrices: list[np.ndarray]
     new_supports: list[trimesh.Trimesh | None]
     text: str = "destek"
-    old: list[tuple[np.ndarray, trimesh.Trimesh | None]] = field(default_factory=list)
+    new_anchors: list | None = None   # yerel koordinatta Anchors (elle düzenleme için saklanır)
+    old: list[tuple] = field(default_factory=list)
 
     def do(self) -> None:
-        self.old = [(o.matrix.copy(), o.supports) for o in self.objects]
-        for o, m, s in zip(self.objects, self.new_matrices, self.new_supports):
+        self.old = [(o.matrix.copy(), o.supports, o.anchors) for o in self.objects]
+        anchors = self.new_anchors or [None] * len(self.objects)
+        for o, m, s, a in zip(self.objects, self.new_matrices, self.new_supports, anchors):
             o.matrix = np.array(m, float)
-            o.supports = s
+            o.supports, o.anchors = s, a
 
     def undo(self) -> None:
-        for o, (m, s) in zip(self.objects, self.old):
-            o.matrix, o.supports = m, s
+        for o, (m, s, a) in zip(self.objects, self.old):
+            o.matrix, o.supports, o.anchors = m, s, a
