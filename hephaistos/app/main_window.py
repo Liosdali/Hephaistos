@@ -754,6 +754,27 @@ class MainWindow(QMainWindow):
         if outside:
             self.hint.setText(f"Uyarı: {len(outside)} nesne {printer['name']} baskı hacmine sığmıyor")
 
+    show_overhangs = False
+    overhang_angle = 45.0
+
+    def overhang_faces(self, o, world=None):
+        """Çıkıntı görünümü açıksa nesnenin destek isteyen üçgenleri (dünya konumunda), değilse None."""
+        if not self.show_overhangs:
+            return None
+        from ..core.analysis import overhang_mask
+        world = o.world_mesh() if world is None else world
+        return overhang_mask(world, self.overhang_angle)
+
+    def set_overhang_view(self, on: bool, angle: float | None = None) -> None:
+        self.show_overhangs = on
+        if angle is not None:
+            self.overhang_angle = angle
+        if self.viewport:
+            self.viewport.clear_objects()
+        dirty = self.dirty
+        self._history_changed()
+        self.dirty = dirty  # görünüm değişikliği projeyi değiştirmez
+
     def _project_extra(self) -> dict:
         return {"resin_data": {k: v for k, v in self.resin.data.items() if k != "user"}}
 
@@ -825,7 +846,8 @@ class MainWindow(QMainWindow):
                     self.viewport.remove_object(oid)
             for o in self.scene.objects:
                 if o.plate == self.current_plate and o.visible:
-                    self.viewport.set_object(o.id, o.world_mesh(), o.supports)
+                    wm = o.world_mesh()
+                    self.viewport.set_object(o.id, wm, o.supports, overhang=self.overhang_faces(o, wm))
         if hasattr(self, "title_buttons"):
             self.title_buttons["undo"].setEnabled(self.history.can_undo)
             self.title_buttons["redo"].setEnabled(self.history.can_redo)

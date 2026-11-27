@@ -679,3 +679,25 @@ def test_help_shows_user_guide(app):
     acts = {a.shortcut().toString() for a in w.actions()}
     assert {"M", "R", "S", "H", "U", "B", "O", "A", "Ctrl+E", "Esc", "Ctrl+O"} <= acts
     dlg.close(); w.close()
+
+
+def test_overhang_view(app, tmp_path):
+    stem = trimesh.creation.box((4, 4, 10)); stem.apply_translation((0, 0, 5))
+    top = trimesh.creation.box((16, 4, 2)); top.apply_translation((0, 0, 11))
+    p = tmp_path / "t.stl"
+    trimesh.util.concatenate([stem, top]).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    o = w.scene.objects[0]
+    assert w.overhang_faces(o) is None                         # varsayılan kapalı
+    w.dirty = False
+    w.on_tool("support")
+    w.support_panel.show_oh.setChecked(True)
+    m = w.overhang_faces(o)
+    assert m is not None and m.any() and not w.dirty
+    wm = o.world_mesh()
+    assert (wm.face_normals[m][:, 2] < -0.7).all()           # kanat altları (aşağı bakan) işaretli
+    assert not m[wm.triangles[:, :, 2].max(axis=1) < 0.05].any()   # plakadaki taban işaretsiz
+    w.support_panel.show_oh.setChecked(False)
+    assert w.overhang_faces(o) is None
+    w.close()

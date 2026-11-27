@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import trimesh.transformations as tf
 from PySide6.QtWidgets import (
-    QButtonGroup, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton,
+    QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton,
     QVBoxLayout, QWidget,
 )
 
@@ -83,6 +83,10 @@ class SupportPanel(QWidget):
                          ("Taban kalınlığı", self.base_thick)]:
             form.addRow(label, w)
         lay.addLayout(form)
+        self.show_oh = QCheckBox("Çıkıntıları göster (kritik açıya göre)")
+        self.show_oh.toggled.connect(lambda on: self.win.set_overhang_view(on, self.angle.value()))
+        self.angle.valueChanged.connect(lambda v: self.show_oh.isChecked() and self.win.set_overhang_view(True, v))
+        lay.addWidget(self.show_oh)
         self.run_btn = QPushButton("Otomatik Destek", objectName="accent")
         self.run_btn.clicked.connect(self.run)
         self.clear_btn = QPushButton("Desteği kaldır")

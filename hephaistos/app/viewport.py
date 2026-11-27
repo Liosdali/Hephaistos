@@ -65,10 +65,20 @@ class Viewport(QtInteractor):
 
     # -- nesneler
     def set_object(self, oid: int, mesh: trimesh.Trimesh, supports: trimesh.Trimesh | None = None,
-                   selected: bool = False) -> None:
+                   selected: bool = False, overhang=None) -> None:
+        """`overhang`: üçgen başına bool (destek isteyen yüzler) → vurgu renginde boyanır."""
         self.remove_object(oid)
-        actors = [self.add_mesh(to_pv(mesh), color=theme.MODEL_SELECTED if selected else theme.MODEL,
-                                smooth_shading=True, specular=0.25, specular_power=20, name=f"obj{oid}")]
+        base = theme.MODEL_SELECTED if selected else theme.MODEL
+        if overhang is not None and np.any(overhang):
+            pm = to_pv(mesh)
+            pm.cell_data["oh"] = np.asarray(overhang, np.uint8)
+            from matplotlib.colors import ListedColormap
+            actors = [self.add_mesh(pm, scalars="oh", cmap=ListedColormap([base, theme.ACCENT]), clim=(0, 1),
+                                    show_scalar_bar=False, smooth_shading=False, specular=0.25,
+                                    name=f"obj{oid}")]
+        else:
+            actors = [self.add_mesh(to_pv(mesh), color=base, smooth_shading=True, specular=0.25,
+                                    specular_power=20, name=f"obj{oid}")]
         if supports is not None and len(supports.faces):
             actors.append(self.add_mesh(to_pv(supports), color=theme.SUPPORT, smooth_shading=True,
                                         name=f"sup{oid}"))

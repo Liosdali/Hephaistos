@@ -438,3 +438,7 @@ aracı hâlâ eksik. CLI .hep/.vxp projelerinden dilimleme yapamıyor. Faz 16'ya
   araç/kısayol tablosu, yazıcı/reçine doğrulama durumu, kalibrasyon parçasının yorumu, ilk baskı kontrol
   listesi, CLI ve sık sorunlar. Başlık çubuğundaki "?" düğmesi kılavuzu uygulama içinde açar (QTextBrowser
   markdown); pakete `docs/` olarak eklendi. Test: kılavuz açılır ve kılavuzdaki tüm kısayollar gerçekten tanımlı.
+- **16.2 Çıkıntı görselleştirmesi** — Destek panelinde "Çıkıntıları göster": kritik açıya göre destek isteyen
+  üçgenler (`overhang_mask`, plakaya oturan taban hariç) 3B'de vurgu renginde boyanır (hücre skaleri + iki renkli
+  harita); kritik açı değişince anında güncellenir. Görünüm değişikliği projeyi "değişti" saymaz. Test:
+  T-modelde yalnız aşağı bakan kanat altları işaretli, taban işaretsiz; 3B duman testi.
