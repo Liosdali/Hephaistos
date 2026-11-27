@@ -175,3 +175,37 @@ def test_plate_settings_dialog_and_apply(app, tmp_path, monkeypatch):
     w2.open_project(f)
     assert w2.printer["id"] == "mars5ultra" and w2.resin["exposure_s"] == 2.7
     w.close(); w2.close()
+
+
+def test_transform_panels(app, tmp_path):
+    import numpy as np
+    from hephaistos.core import transform as T
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 20, 30)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p, p])
+    a, b = w.scene.objects
+    w.obj_list.item(0).setSelected(True)                      # yalnız ilk nesne seçili
+    assert w.selected_objects() == [a]
+    w.on_tool("move")
+    tp = w.transform_panel
+    assert not w.tool_panel.isHidden() and w.tool_buttons["move"].isChecked()
+    before_b = b.matrix.copy()
+    tp.spins[0].setValue(50.0)
+    assert T.position(a)[0] == pytest.approx(50.0) and np.allclose(b.matrix, before_b)
+    w.undo()
+    assert T.position(a)[0] != pytest.approx(50.0)
+    w.on_tool("rotate")
+    tp._quick("X")                                             # 30 mm yükseklik → Y'ye yatar, plakada kalır
+    assert T.size(a) == pytest.approx([10, 30, 20], abs=1e-6) and T._bounds(a)[0][2] == pytest.approx(0, abs=1e-6)
+    w.on_tool("scale")
+    tp.spins[0].setValue(20.0)                                 # orantılı: 10 → 20 mm, tümü ×2
+    assert T.size(a) == pytest.approx([20, 60, 40], abs=1e-6)
+    tp.uniform.setChecked(False)
+    tp.spins[2].setValue(10.0)
+    assert T.size(a) == pytest.approx([20, 60, 10], abs=1e-6)
+    tp.percent.setValue(50)
+    assert T.size(a)[0] == pytest.approx(10, abs=1e-6)
+    w.on_tool("scale")                                         # aynı araç ikinci kez → panel kapanır
+    assert w.tool_panel.isHidden() and not w.tool_buttons["scale"].isChecked()
+    w.close()

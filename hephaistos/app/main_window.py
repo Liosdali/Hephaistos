@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
@@ -219,6 +219,17 @@ class MainWindow(QMainWindow):
         self.obj_list.setMinimumHeight(240)
         self.obj_panel.body.addWidget(self.obj_list)
         self.obj_panel.hide()
+        self.obj_list.setSelectionMode(QListWidget.ExtendedSelection)
+        self.obj_list.itemSelectionChanged.connect(self._selection_changed)
+
+        from .transform_panel import TITLES, TransformPanel
+        self._tf_titles = TITLES
+        self.tool_panel = FloatingPanel(host, "")
+        self.transform_panel = TransformPanel(self)
+        self.tool_panel.body.addWidget(self.transform_panel)
+        self.tool_panel.closed.connect(self._tool_panel_closed)
+        self.tool_panel.hide()
+        self.active_tool: str | None = None
 
         self.info = QLabel(host, objectName="info")
         self.info.setTextFormat(Qt.RichText)
@@ -277,12 +288,17 @@ class MainWindow(QMainWindow):
         self.list_btn.move(12, 10)
         self.obj_panel.move(44, 18)
         self.obj_panel.adjustSize()
+        if hasattr(self, "tool_panel"):
+            self.tool_panel.layout().activate()
+            self.tool_panel.resize(self.tool_panel.sizeHint())
+            self.tool_panel.move(44 + (self.obj_panel.width() + 8 if self.obj_panel.isVisible() else 0), 18)
         self.info.adjustSize()
         self.info.move(16, r.height() - self.info.height() - 14)
         self.plate_bar.adjustSize()
         self.plate_bar.move((r.width() - self.plate_bar.width()) // 2, r.height() - self.plate_bar.height() - 10)
         self.layer_slider.setGeometry(r.width() - 30, 110, 20, max(100, r.height() - 200))
-        for w in (self.list_btn, self.obj_panel, self.info, self.plate_bar, self.layer_slider):
+        for w in (self.list_btn, self.obj_panel, self.info, self.plate_bar, self.layer_slider,
+                  *([self.tool_panel] if hasattr(self, "tool_panel") else [])):
             w.raise_()
 
     # ------------------------------------------------------------ davranış
@@ -298,10 +314,47 @@ class MainWindow(QMainWindow):
             self.auto_orient()
         elif key == "arrange":
             self.arrange_plate()
+        elif key in ("move", "rotate", "scale"):
+            self.open_transform(key)
         elif key == "duplicate":
             self.duplicate_last()
         else:
             self.hint.setText(f"“{dict((k, l) for k, l, _ in TOOLS)[key].replace(chr(10), ' ')}” henüz uygulanmadı — bkz. docs/PROGRESS.md")
+
+    # ------------------------------------------------------------ seçim + dönüşüm paneli
+    def _selected_ids(self) -> set[int]:
+        return {it.data(Qt.UserRole) for it in self.obj_list.selectedItems()} if hasattr(self, "obj_list") else set()
+
+    def selected_objects(self) -> list:
+        """Listede seçili nesneler; seçim yoksa geçerli plakadaki tüm nesneler (Tango davranışı)."""
+        objs = self.scene.on_plate(self.current_plate)
+        ids = self._selected_ids()
+        sel = [o for o in objs if o.id in ids]
+        return sel or objs
+
+    def _selection_changed(self) -> None:
+        if not self.tool_panel.isHidden():
+            self.transform_panel.sync()
+
+    def open_transform(self, mode: str) -> None:
+        if self.active_tool == mode and not self.tool_panel.isHidden():
+            self.tool_panel.hide()
+            self._tool_panel_closed()
+            return
+        self.active_tool = mode
+        self.tool_panel.title.setText(self._tf_titles[mode])
+        self.transform_panel.set_mode(mode)
+        for k, b in self.tool_buttons.items():
+            b.setCheckable(True)
+            b.setChecked(k == mode)
+        self.tool_panel.show()
+        self._place_overlays()
+        QTimer.singleShot(0, self._place_overlays)  # yeni kipin düzeni olay döngüsünden sonra ölçülür
+
+    def _tool_panel_closed(self) -> None:
+        self.active_tool = None
+        for b in self.tool_buttons.values():
+            b.setChecked(False)
 
     def toggle_objects(self) -> None:
         self.obj_panel.setVisible(not self.obj_panel.isVisible())
@@ -551,7 +604,14 @@ class MainWindow(QMainWindow):
             f"<tr><td width=84>{a}</td><td width=14 style='color:{theme.MUTED}'>{b}</td>"
             f"<td align=right width=100>{c}</td></tr>" for a, b, c in rows) + "</table>"
         self.info.setText(html)
+        keep = self._selected_ids()
+        self.obj_list.blockSignals(True)
         self.obj_list.clear()
         for o in self.scene.on_plate(getattr(self, "current_plate", 0)):
-            QListWidgetItem(o.name, self.obj_list)
+            it = QListWidgetItem(o.name, self.obj_list)
+            it.setData(Qt.UserRole, o.id)
+            it.setSelected(o.id in keep)
+        self.obj_list.blockSignals(False)
+        if getattr(self, "tool_panel", None) is not None and not self.tool_panel.isHidden():
+            self.transform_panel.sync()
         self._place_overlays()

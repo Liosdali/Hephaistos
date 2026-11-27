@@ -44,6 +44,12 @@ QFrame#floatPanel {{
     background: rgba(43,43,43,245); border: 1px solid #3d3d3d; border-radius: 4px;
 }}
 QLabel#panelTitle {{ color: #e6e6e6; font-weight: 600; }}
+QPushButton {{
+    background: #383838; border: 1px solid {BORDER2}; border-radius: 3px; padding: 5px 8px; color: #e6e6e6;
+}}
+QPushButton:hover {{ background: #444444; }}
+QPushButton:disabled {{ color: #6a6a6a; }}
+QCheckBox {{ spacing: 6px; }}
 QPushButton#accent {{
     background: {ACCENT}; color: {ACCENT_TEXT}; border: 0; padding: 7px; font-weight: 700;
 }}

@@ -286,3 +286,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   nesneler uyarılır. Düzeltme: proje açılışı yazıcıyı/reçineyi geri yüklemiyordu — artık reçine verisi projeye
   (`extra.resin_data`) yazılıyor ve açılışta yazıcıyla birlikte geri yükleniyor. Test: diyalog akışı + kayıt
   + proje gidiş-dönüş; 3B modda hacim değişimi duman testi.
+- **12.6 Dönüşüm panelleri** — `app/transform_panel.py`: Taşı (X/Y/Z konum — XY merkez, Z alt; Plakada ortala,
+  Plakaya indir), Döndür (X/Y/Z açı + Döndür, hızlı ±90°, En büyük yüz aşağı; döndürme sonrası plakada kalır),
+  Ölçekle (mm boyut, % oran, Orantılı, Ayna X/Y/Z). Araç düğmesi paneli açar/kapar (Tango gibi vurgulu durum).
+  Nesne listesi çoklu seçimli ve seçim yenilemede korunuyor; seçim yoksa plakadaki tüm nesneler. Her değişiklik
+  tek geri-al adımı. Düzeltmeler: QGridLayout satır sayısı küçülmediği için her kipte yeni kap; panel boyutu olay
+  döngüsünden sonra ölçülüyor; genel QPushButton koyu tema stili eklendi. Test: seçim, taşı+geri al, X+90 (plakada
+  kalır), orantılı/serbest/% ölçek, araç kapatma.
