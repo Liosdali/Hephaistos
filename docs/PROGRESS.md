@@ -103,5 +103,5 @@ Kurallar:
 - [x] 12.7 (2026-11-27) Onar paneli (3.6)
 - [x] 12.8 (2026-11-27) Destek Modülü paneli (4.6)
 - [x] 12.9 (2026-11-27) Boşalt / Delik panelleri (7.5)
-- [ ] 12.10 DİLİMLEME sekmesi (2.8): katman önizleme kaydırıcısı + dışa aktarma
+- [x] 12.10 (2026-11-27) DİLİMLEME sekmesi (2.8): katman önizleme kaydırıcısı + dışa aktarma
 - [ ] 12.11 Destek elle düzenleme modu: 3B'de tıklayarak temas noktası ekle/sil (picking), Ctrl ile kutu seçimi

@@ -296,3 +296,28 @@ def test_hollow_and_hole_panels(app, tmp_path):
     w.undo(); w.undo()
     assert o.mesh.volume == pytest.approx(v0)
     w.close()
+
+
+def test_slicing_tab_preview_and_export(app, tmp_path):
+    from hephaistos.core.formats import goo
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((20, 10, 2)).export(p)
+    w = MainWindow(use_3d=False)
+    w._module_changed(1)
+    assert w.slice_view.sr is None and not w.slice_view.export_btn.isEnabled()   # boş plaka
+    w._module_changed(0)
+    w.load_paths([p])
+    w.on_tool("slice")
+    sv = w.slice_view
+    assert w.toolbar.isHidden() and not sv.isHidden() and w.module_group.button(1).isChecked()
+    assert sv.sr.n_layers == 40 and sv.slider.maximum() == 39
+    assert sv.areas[20] == pytest.approx(200, rel=0.03)                          # 20×10 mm kesit
+    sv.slider.setValue(0)
+    assert "1 / 40" in sv.layer_info.text()
+    img = sv.layer_image(5)
+    assert (img == 235).all(axis=2).sum() > 0
+    g = sv.export(tmp_path / "out.goo")
+    assert goo.GooFile.read(tmp_path / "out.goo").params["total_layers"] == 40
+    w._module_changed(0)
+    assert sv.isHidden() and not w.toolbar.isHidden()
+    w.close()

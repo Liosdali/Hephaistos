@@ -313,3 +313,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   İşlemler dünya koordinatında (delikler gerçek Z yönünde), sonuç yerel koordinata çevrilir; `SetMeshes` ile tek
   geri-al adımı. Test: küre boşalt → tuzak bulunur → Delik → tuzak kalmaz → iki geri al ile özgün hacim.
   Bilinen kozmetik: iki form bölümünün alan sütunları hizalı değil.
+- **12.10 DİLİMLEME sekmesi** — `app/slice_view.py`: başlıktaki DİLİMLEME sekmesi (veya Dilimle aracı) araç
+  çubuğunu ve 3B görünümü gizler, plakayı dilimler. Sol: katmanın LCD önizlemesi (yazıcı çözünürlüğü ≤1600 px
+  genişliğe küçültülerek, plaka çerçeveli); dikey katman kaydırıcısı; sağ panel: katman no/Z/kesit alanı/pozlama,
+  yazıcı, reçine, katman, yükseklik, süre, hacim, ağırlık, maliyet, peel uyarıları; "Yeniden dilimle" ve vurgu
+  renkli "Dışa aktar…" (.goo veya .zip). Boş plakada açıklayıcı boş durum. Düzeltme: görünümün arka plan stili
+  alt öğelere yayılıp vurgu düğmesini görünmez yapıyordu → nesne adıyla sınırlandı. 900 katmanlı destekli torus
+  dilim+önizleme ~0.1 s. Test: boş durum, 40 katman, alan 200 mm², katman bilgisi, .goo dışa aktarımı, geri dönüş.

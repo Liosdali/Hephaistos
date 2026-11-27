@@ -95,9 +95,14 @@ class MainWindow(QMainWindow):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         v.addWidget(self._build_titlebar())
-        v.addWidget(self._build_toolbar())
+        self.toolbar = self._build_toolbar()
+        v.addWidget(self.toolbar)
         self.view_host = QWidget()
         v.addWidget(self.view_host, 1)
+        from .slice_view import SliceView
+        self.slice_view = SliceView(self)
+        v.addWidget(self.slice_view, 1)
+        self.slice_view.hide()
         v.addWidget(self._build_status())
 
         self.viewport = None
@@ -315,7 +320,17 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ davranış
     def _module_changed(self, idx: int) -> None:
-        self.hint.setText("DİLİMLEME modülü yakında (PROGRESS 2.7–2.8)" if idx == 1 else HINTS["default"])
+        """0: HAZIRLIK (3B + araçlar), 1: DİLİMLEME (katman önizleme + dışa aktar)."""
+        slicing = idx == 1
+        self.module_group.button(idx).setChecked(True)
+        self.toolbar.setVisible(not slicing)
+        self.view_host.setVisible(not slicing)
+        self.slice_view.setVisible(slicing)
+        if slicing:
+            self.slice_view.load()
+            self.hint.setText("Kaydırıcı: katman seç · Dışa aktar: .goo (yazıcı) veya .zip (PNG katmanları)")
+        else:
+            self.hint.setText(HINTS["default"])
 
     def on_tool(self, key: str) -> None:
         if key == "file":
@@ -328,6 +343,8 @@ class MainWindow(QMainWindow):
             self.arrange_plate()
         elif key in ("move", "rotate", "scale", "repair", "support", "hollow", "hole"):
             self.open_transform(key)
+        elif key == "slice":
+            self._module_changed(1)
         elif key == "duplicate":
             self.duplicate_last()
         else:
