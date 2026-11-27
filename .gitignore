@@ -15,3 +15,4 @@ dist/
 .claude/settings.local.json
 .remember/
 .idea/
+build_log.txt
