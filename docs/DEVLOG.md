@@ -362,3 +362,7 @@ Bu maddeler Faz 13'e eklendi.
   çubuğu dişlisi). Uygulama açılışta varsayılan profilleri yükler (silinmiş kullanıcı profili → yerleşik), proje
   kaydet/aç son projelere eklenir, listeden çift tıkla açılır. Test yalıtımı: conftest'te otomatik fixture ile
   her test ayrı HEPHAISTOS_DATA kullanır — testler artık kullanıcının gerçek ayar/son proje dosyasına yazamaz.
+- **13.6 Paket** — `dist/Hephaistos/Hephaistos.exe` yeniden üretildi (815 MB). Selftest genişletildi: artık
+  gecikmeli içe aktarılan pencereleri (Plaka Tanımları, Ayarlar), kalibrasyon parçası + otomatik destek,
+  boşaltma + tuzak denetimi ve DİLİMLEME önizlemesini paket içinde çalıştırıyor → "selftest OK"; 3B açılış
+  20 s boyunca hatasız çalıştı (timeout ile kapatıldı).

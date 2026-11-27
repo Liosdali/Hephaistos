@@ -112,5 +112,5 @@ Kurallar:
 - [x] 13.3 (2026-11-27) DİLİMLEME önizlemesinde ada (desteksiz başlangıç) vurgusu: o katmanda yeni başlayan bölgeler kırmızı
 - [x] 13.4 (2026-11-27) Kalibrasyon modeli üretici: pozlama testi için ince detaylı test parçası (pim, delik, duvar, köprü) STL
 - [x] 13.5 (2026-11-27) Ayarlar penceresi (başlık çubuğu dişlisi): varsayılan yazıcı/reçine, otomatik kayıt aralığı, son projeler
-- [ ] 13.6 .exe paketini yeni panellerle yeniden üret + selftest + 3B açılış denetimi
+- [x] 13.6 (2026-11-27) .exe paketini yeni panellerle yeniden üret + selftest + 3B açılış denetimi
 - [ ] 13.7 DİLİMLEME açılışını hızlandır: büyük plakada (D.va 1831 katman) ~13 s — dilimleme arka plan iş parçacığında + ilerleme çubuğu, önizleme alanları önbellek
