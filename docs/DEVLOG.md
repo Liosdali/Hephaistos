@@ -463,3 +463,8 @@ koyuyor. Faz 17'ye eklendi.
   seçili nesneler aktör yeniden kurulmadan `MODEL_SELECTED` renginde. Ölç/elle destek gibi nokta seçen araçlar
   kapanınca seçim etkileşimi geri gelir. Kılavuz güncellendi. Test: tek/çoklu/çıkarma/temizleme; 3B'de renk
   doğrulandı (#b8bbff) ve ölçüm sonrası seçim geri yüklendi. Gerçek fare tıklaması offscreen'de denenemedi.
+- **17.2 Destek doğrulama raporu** — `verify_support(model, destek)`: destekli modelde (taban altı hariç) hâlâ
+  desteksiz başlayan adalar (≥0.05 mm², Tango baskılarında tolere edilen eşik). Destek paneli otomatik üretim ve
+  her elle düzenlemeden sonra "desteksiz ada kalmadı ✓" ya da vurgu renginde "N ada (toplam alan, en alttaki z)
+  — Elle düzenle ile nokta ekleyin" gösterir; DİLİMLEME'ye geçmeden görülür. Test: T-modelde otomatik destek
+  sonrası ada yok; desteksiz hâlde adalar raporlanır.

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import trimesh.transformations as tf
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton,
     QVBoxLayout, QWidget,
@@ -100,6 +101,7 @@ class SupportPanel(QWidget):
         lay.addWidget(self.clear_btn)
         self.info = QLabel()
         self.info.setWordWrap(True)
+        self.info.setTextFormat(Qt.RichText)
         self.info.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
         lay.addWidget(self.info)
         self._last = ""
@@ -124,7 +126,7 @@ class SupportPanel(QWidget):
         if not self.edit_btn.isEnabled() and self.edit_btn.isChecked():
             self.edit_btn.setChecked(False)
         state = f"{len(objs)} nesne seçili, {n} tanesi destekli" if objs else "Nesne yok"
-        self.info.setText(state + (f"\n{self._last}" if self._last else ""))
+        self.info.setText(state + (f"<br>{self._last}" if self._last else ""))
 
     def run(self) -> dict:
         objs = self.objects()
@@ -148,9 +150,28 @@ class SupportPanel(QWidget):
             bars += len(res.structure.bars)
         self.win.history.push(SetSupports(objs, mats, sups, "otomatik destek", new_anchors=ancs))
         stats = {"anchors": anchors, "bars": bars, "seconds": time.time() - t0}
-        self._last = f"Son üretim: {anchors} temas noktası, {bars} çubuk · {stats['seconds']:.1f} s"
+        stats["islands"] = self.verify(objs)
+        self._last = (f"Son üretim: {anchors} temas noktası, {bars} çubuk · {stats['seconds']:.1f} s<br>"
+                      + self._verify_text(stats["islands"]))
         self.sync()
         return stats
+
+    def verify(self, objs=None) -> list:
+        """Desteklenmiş nesnelerde kalan desteksiz adalar (Tango baskılarında tolere edilen 0.05 mm² üstü)."""
+        from ..core.supports.base import verify_support
+        out = []
+        for o in (objs if objs is not None else self.objects()):
+            if o.supports is not None:
+                out += verify_support(o.world_mesh(), o.supports)
+        return out
+
+    @staticmethod
+    def _verify_text(isl) -> str:
+        if not isl:
+            return "Doğrulama: desteksiz ada kalmadı ✓"
+        area = sum(i.area_mm2 for i in isl)
+        return (f"<span style='color:{theme.ACCENT}'>Doğrulama: {len(isl)} desteksiz ada kaldı "
+                f"(toplam {area:.2f} mm², en alttaki z {isl[0].z:.2f} mm) — Elle düzenle ile nokta ekleyin</span>")
 
     def clear(self) -> None:
         objs = [o for o in self.objects() if o.supports is not None]
@@ -177,7 +198,8 @@ class SupportPanel(QWidget):
         new_m = tf.translation_matrix((0, 0, res.lift)) @ base_m
         self.win.history.push(SetSupports([o], [new_m], [res.mesh()], text,
                                           new_anchors=[transform_anchors(world_anchors, np.linalg.inv(new_m))]))
-        self._last = f"Elle düzenleme: {len(world_anchors)} temas noktası, {len(res.structure.bars)} çubuk"
+        self._last = (f"Elle düzenleme: {len(world_anchors)} temas noktası, {len(res.structure.bars)} çubuk<br>"
+                      + self._verify_text(self.verify([o])))
         self.sync()
         return len(world_anchors)
 

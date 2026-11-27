@@ -738,3 +738,25 @@ def test_click_selection_sync_with_list(app, tmp_path):
     w.select_object(None)                                     # boşluk → temizle
     assert w._selected_ids() == set()
     w.close()
+
+
+def test_support_verification_report(app, tmp_path):
+    from hephaistos.core.supports.base import verify_support
+    stem = trimesh.creation.box((4, 4, 10)); stem.apply_translation((0, 0, 5))
+    top = trimesh.creation.box((16, 4, 2)); top.apply_translation((0, 0, 11))
+    p = tmp_path / "t.stl"
+    trimesh.util.concatenate([stem, top]).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    o = w.scene.objects[0]
+    w.on_tool("support")
+    st = w.support_panel.run()
+    assert st["islands"] == [] and "ada kalmadı" in w.support_panel.info.text()
+    # desteksiz (yalnız taban) hâlde kanat uçları ada olarak raporlanmalı
+    isl = verify_support(o.world_mesh(), None)
+    assert isl and all(i.z >= T_min(o) for i in isl)
+    w.close()
+
+
+def T_min(o):
+    return float(o.world_mesh().bounds[0][2]) - 1e-3

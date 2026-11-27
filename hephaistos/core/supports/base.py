@@ -155,3 +155,15 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None,
     feet = np.array(feet).reshape(-1, 2)
     outline = base_outline(feet, s.base)
     return m, SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline, tree)
+
+
+def verify_support(model: trimesh.Trimesh, supports: trimesh.Trimesh | None, min_area_mm2: float = 0.05,
+                   cell_mm: float = 0.1) -> list:
+    """Destekli modelde (aynı dünya koordinatında) hâlâ desteksiz başlayan adalar.
+
+    Taban/ayak altı (model tabanının altı) sayılmaz. Döner: analysis.Island listesi (z artan)."""
+    from ..analysis import find_islands
+    comb = trimesh.util.concatenate([model, supports]) if supports is not None else model
+    floor = float(model.bounds[0][2]) - 1e-3
+    isl = [i for i in find_islands(comb, cell_mm=cell_mm, min_area_mm2=min_area_mm2) if i.z >= floor]
+    return sorted(isl, key=lambda i: i.z)
