@@ -88,3 +88,23 @@ def test_estimate_print_and_format():
     assert t == pytest.approx(8469, abs=2)  # Meka-D.va_3 ile aynı katman sayısı ve profil
     assert format_duration(t) == "2 sa 21 dk"
     assert format_duration(90) == "2 dk"
+
+
+def test_layer_analysis_and_adaptive_lift(tmp_path):
+    from hephaistos.core.slicing.export_goo import analyze_layers
+    rpt = analyze_layers([10, 10, 12, 400, 400, 20], 0.05)
+    assert rpt["max_area_mm2"] == 400 and [w[0] for w in rpt["jumps"]] == [3]
+    # ince sap + ani geniş tabla (mantar): sıçrama uyarısı ve yavaş kaldırma
+    stem = trimesh.creation.box((3, 3, 2))
+    stem.apply_translation((60, 50, 1))
+    cap = trimesh.creation.box((40, 40, 1))
+    cap.apply_translation((60, 50, 2.5))
+    m = trimesh.util.concatenate([stem, cap])
+    r = profiles.resin()
+    r.data["adaptive_lift"] = {"enabled": True, "area_threshold_mm2": 1000, "slow_lift_speed": 40}
+    g = export_goo(m, tmp_path / "mantar.goo", resin=r)
+    assert g.report["jumps"] and g.report["jumps"][0][1] == pytest.approx(2.05, abs=0.06)
+    back = goo.GooFile.read(tmp_path / "mantar.goo")
+    assert back.params["per_layer_setting"] is True
+    assert back.layers[-1].params["lift_speed"] == pytest.approx(40)
+    assert back.layers[10].params["lift_speed"] == pytest.approx(90)  # sap katmanı normal

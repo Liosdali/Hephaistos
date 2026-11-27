@@ -125,6 +125,17 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
             if progress:
                 progress(done, sr.n_layers)
 
+    areas = on_pixels * px[0] * px[1]
+    report = analyze_layers(areas, lh)
+    adaptive = resin.get("adaptive_lift") or {}
+    per_layer = False
+    if adaptive.get("enabled"):
+        thr = float(adaptive.get("area_threshold_mm2", 1500.0))
+        slow = float(adaptive.get("slow_lift_speed", 45.0))
+        for i, a in enumerate(areas):
+            if a > thr and i >= resin["bottom_layers"]:
+                params[i]["lift_speed"] = min(params[i]["lift_speed"], slow)
+                per_layer = True
     volume = float(on_pixels.sum()) * px[0] * px[1] * lh
     density = resin.get("density_g_ml", 1.0)
     weight = volume / 1000.0 * density
@@ -157,7 +168,7 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
         "bottom_second_retract_distance": b["retract"][1][0], "bottom_second_retract_speed": b["retract"][1][1],
         "second_retract_distance": n["retract"][1][0], "second_retract_speed": n["retract"][1][1],
         "bottom_light_pwm": resin["bottom_light_pwm"], "light_pwm": resin["light_pwm"],
-        "per_layer_setting": False,
+        "per_layer_setting": per_layer,
         "printing_time": int(round(estimate_time(params, printer.data.get("layer_overhead_s", 2.5)))),
         "total_volume": volume, "total_weight": weight,
         "total_price": weight / 1000.0 * resin.get("price_per_kg", 0.0),
@@ -167,6 +178,7 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     g = goo.GooFile(header, _preview(footprint, goo.SMALL_PREVIEW), _preview(footprint, goo.BIG_PREVIEW), gparams,
                     [goo.GooLayer(p, d) for p, d in zip(params, datas)])
     g.write(path)
+    g.report = report
     return g
 
 
@@ -181,3 +193,20 @@ def estimate_print(n_layers: int, resin: profiles.Resin, printer: profiles.Print
 def format_duration(seconds: float) -> str:
     m = int(round(seconds / 60))
     return f"{m // 60} sa {m % 60} dk" if m >= 60 else f"{m} dk"
+
+
+def analyze_layers(areas_mm2, layer_height: float, jump_ratio: float = 2.0, min_jump_mm2: float = 50.0) -> dict:
+    """Katman alanı analizi: ayrılma (peel) kuvveti alanla orantılı; ani sıçramalar delaminasyon riskidir.
+
+    Döner: en büyük alan/katman ve uyarı listesi [(katman, z, alan, önceki alan, oran)].
+    """
+    a = np.asarray(areas_mm2, float)
+    warnings = []
+    for i in range(1, len(a)):
+        prev = a[i - 1]
+        if a[i] - prev >= min_jump_mm2 and (prev <= 0 or a[i] / prev >= jump_ratio):
+            warnings.append((i, round((i + 1) * layer_height, 3), float(a[i]), float(prev),
+                             float(a[i] / prev) if prev > 0 else float("inf")))
+    imax = int(np.argmax(a)) if len(a) else 0
+    return {"max_area_mm2": float(a.max()) if len(a) else 0.0, "max_layer": imax,
+            "max_z": round((imax + 1) * layer_height, 3), "jumps": warnings}

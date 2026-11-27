@@ -89,6 +89,12 @@ def cmd_slice(a) -> int:
     print(f"{goo_path}: {p['total_layers']} katman · {p['total_volume'] / 1000:.2f} ml · "
           f"{p['total_weight']:.2f} g · tahmini baskı {format_duration(p['printing_time'])} "
           f"· {time.time() - t0:.1f} s'de dilimlendi")
+    rpt = getattr(g, "report", None)
+    if rpt:
+        print(f"en büyük katman kesiti: {rpt['max_area_mm2']:.0f} mm² (z={rpt['max_z']} mm)")
+        for (i, z, area, prev, ratio) in rpt["jumps"][:5]:
+            print(f"  uyarı: katman {i} (z={z} mm) alan {prev:.0f} → {area:.0f} mm² (×{ratio:.1f}) — ani kesit artışı, ayrılma riski",
+                  file=sys.stderr)
     if ext != ".goo":
         from .core.formats import uvtools
         try:

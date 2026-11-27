@@ -236,3 +236,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   → **11.12** alt katman telafisi. (3) Saturn 3 Ultra için resmî ağ API'si yok; topluluk aracı Cassini (SDCP/MQTT,
   Saturn 3 Ultra'da test edilmiş) → **11.13** Wi-Fi gönderme. Kaynaklar: hackaday.com/2026/08/25/anatomy-of-an-sla-resin-printing-disaster,
   formlabs.com/support/Delamination, github.com/vvuk/cassini, raise3d.com/blog/resin-3d-printing-failures-troubleshooting.
+- **11.11 Katman alanı analizi + uyarlamalı kaldırma** — `export_goo.analyze_layers`: dilimleme sırasında
+  sayılan piksellerden katman alanları; ani sıçrama (≥2× ve ≥50 mm²) ve en büyük kesit raporu; CLI'de
+  uyarı olarak basılır. Reçine profilinde `adaptive_lift` açılırsa eşik üstü katmanlarda kaldırma hızı
+  düşürülür ve GOO `per_layer_setting` açılır (varsayılan kapalı — firmware'in katman başına hızı uyguladığı
+  baskıyla doğrulanmadı). Referans: kullanıcının 3 başarılı D.va baskısında sıçrama 0 (yanlış alarm yok),
+  en büyük kesit tabanda. Test: mantar modeli sıçrama yakalanıyor, yavaş kaldırma yalnız geniş katmanlarda.
