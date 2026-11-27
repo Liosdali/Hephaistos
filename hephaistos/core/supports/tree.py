@@ -23,6 +23,8 @@ class TreeSettings:
     min_height: float = 2.0      # birleşme düğümünün taban üstündeki en az yüksekliği
     radius_growth: float = 0.35  # r = r0 * w^growth (0.5 aşırı kalın sütunlar üretti)
     max_radius: float = 1.2
+    sections: int = 12           # dal kesit çokgeni (çubuklarda 8; ağaçta daha yuvarlak)
+    taper: float = 0.75          # dalın üst ucu, alt ucun bu oranı kadar incelir
 
 
 @dataclass
@@ -37,6 +39,7 @@ class TreeStructure:
     segments: list[tuple] = field(default_factory=list)  # (üst, alt, r_üst, r_alt)
     feet: list[tuple] = field(default_factory=list)      # (nokta, r)
     settings: BarSettings = field(default_factory=BarSettings)
+    tree_settings: TreeSettings = field(default_factory=TreeSettings)
 
     def mesh(self) -> trimesh.Trimesh | None:
         s = self.settings
@@ -46,9 +49,10 @@ class TreeStructure:
             tip_dir = tip_dir / max(np.linalg.norm(tip_dir), 1e-9)
             parts.append(_frustum(b.anchor + tip_dir * s.penetration, b.tip_bottom,
                                   s.tip_top_width / 2, s.tip_bottom_width / 2, s.sections))
+        ts = self.tree_settings
         for top, bot, rt, rb in self.segments:
-            parts.append(_frustum(top, bot, rt, rb, s.sections))
-            j = trimesh.creation.icosphere(subdivisions=1, radius=rb)  # eklem küresi
+            parts.append(_frustum(top, bot, max(rt * ts.taper, s.tip_bottom_width / 2), rb, ts.sections))
+            j = trimesh.creation.icosphere(subdivisions=2, radius=rb * 1.02)  # pürüzsüz eklem küresi
             j.apply_translation(bot)
             parts.append(j)
         for p, r in self.feet:
@@ -86,7 +90,7 @@ def build_tree(mesh: trimesh.Trimesh, structure: SupportStructure,
     """Plakaya dikey inen çubukları ağaca dönüştürür. Döner: (ağaç, ağaca katılmayan çubuklar)."""
     t = t or TreeSettings()
     s = structure.settings
-    tree = TreeStructure(settings=s)
+    tree = TreeStructure(settings=s, tree_settings=t)
     rest = SupportStructure(settings=s)
     active: list[_Node] = []
     for b in structure.bars:

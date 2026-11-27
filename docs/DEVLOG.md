@@ -203,3 +203,6 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   ankraj ekleniyordu (kokpitte gerçek ada 0 iken +48 çubuk). Model tabanının altındaki adalar artık yok
   sayılıyor. Sonuç (Tango oranı): dva-head 1.25→**0.95**, cockpit 1.45→**1.02**, dva-legs 1.53→**0.97**,
   dva-body 1.61→**1.07**; kalan ada (≥0.05 mm²) 0/0/1/1, süre de düştü (head 5.3→4.8 s). Test: tüm paket geçti.
+- **11.4 Ağaç destek görünümü (kısmi)** — dal kesiti 8→12, dal üst ucu %75 inceltilmiş (konik), eklem küreleri
+  subdiv 2. dva-head görsel kontrol: dallar daha organik; ağaca katılmayan eğik gövdeli çubuklar hâlâ köşeli
+  dikey sütun gibi → 11.8. Test: tüm paket geçti.
