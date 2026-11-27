@@ -245,3 +245,6 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
 - **11.12 Fil ayağı telafisi** — Reçine profilinde `elephant_foot: {layers, pixels}` verilirse ilk N katman
   dilimlenirken k piksel elips çekirdekle içe aşındırılır (varsayılan kapalı: desteklenen baskılarda taşma
   yalnız tabanı etkiler). Test: alt katman alanı küçülüyor, üst katmanlar değişmiyor.
+  Süreç notu: 11.12 ilk commit'i başarısız bir testle atıldı (`pytest | tail` zinciri çıkış kodunu gizledi);
+  test eşiği hesaplanan değere (0.974) göre düzeltildi, ek commit'le 172/172. Döngü artık pytest çıkış
+  kodunu ayrı kontrol ediyor.
