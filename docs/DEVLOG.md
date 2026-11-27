@@ -342,3 +342,12 @@ Bu maddeler Faz 13'e eklendi.
 - **13.2 Araç kısayolları** — M taşı, R döndür, S ölçekle, H onar, U destek, B boşalt, O yönlendir, A diz,
   Ctrl+E dilimle; Esc açık paneli (ve elle destek düzenlemeyi) kapatır, DİLİMLEME'de HAZIRLIK'a döner. Araç
   ipuçlarında kısayol yazıyor. Harf kısayolları metin/sayı kutularında yazarken tetiklenmez (Qt önceliği).
+- **13.3 Dilim önizlemesinde ada vurgusu** — Her katmanda, alttaki katmanla (1 px genişletilmiş) hiç örtüşmeyen
+  bağlı bölgeler "desteksiz ada" sayılır; ilgili katmanda vurgu renginde (Tango'daki kırmızı) çizilir, yan
+  panelde sayısı ve ilk katmanlar listelenir. İlk denemede gerçek D.va plakasında (başarıyla basılmış) 8 katmanda
+  ada çıktı — tam çözünürlükte kontrol edince 5'i önizlemenin kaba pikselinde ince detayların kopuk görünmesinden
+  kaynaklanan SAHTE adaydı. Çözüm: önizleme yalnız aday bulur, aday katman yazıcı çözünürlüğünde yeniden
+  rasterleştirilip doğrulanır (≥0.5 mm²; kullanıcının baskılarında ≤0.46 mm² adalar tolere edilmişti). D.va
+  plakasında kalan 3 katmandaki gerçek adalar (0.56–8.8 mm²) Tango baskısında da vardı ve baskı başarılıydı —
+  uyarı bilgilendirme amaçlı. Hızlı yol: alttakinin dışına taşan piksel yoksa bağlı bileşen analizi atlanır.
+  Performans: D.va 1831 katman açılışı ~13 s (6 s dilimleme) → 13.7 maddesi eklendi.

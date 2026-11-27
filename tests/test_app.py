@@ -368,3 +368,31 @@ def test_tool_shortcuts_and_escape(app, tmp_path):
     acts["Esc"].trigger()
     assert w.slice_view.isHidden() and not w.toolbar.isHidden()
     w.close()
+
+
+def test_slice_preview_highlights_islands(app, tmp_path):
+    import numpy as np
+    from hephaistos.app.slice_view import island_components
+    # havada asılı küçük küp (z 3..5) + plakada büyük blok: küp ilk katmanında desteksiz ada
+    base = trimesh.creation.box((10, 10, 2)); base.apply_translation((0, 0, 1))
+    floating = trimesh.creation.box((3, 3, 2)); floating.apply_translation((20, 0, 4))
+    p = tmp_path / "ada.stl"
+    trimesh.util.concatenate([base, floating]).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    w.on_tool("slice")
+    sv = w.slice_view
+    assert len(sv.island_layers) == 1
+    i = next(iter(sv.island_layers))
+    assert abs((i + 0.5) * 0.05 - 3.0) < 0.06                         # adanın başladığı yükseklik
+    red = (sv.layer_image(i) == (240, 80, 70)).all(axis=2).sum()
+    assert red > 0 and (sv.layer_image(i + 3) == (240, 80, 70)).all(axis=2).sum() == 0
+    assert "Desteksiz ada" in sv.warnings.text()
+    # destek eklenince ada kalmaz
+    w._module_changed(0)
+    w.on_tool("support"); w.support_panel.run()
+    w.on_tool("slice")
+    assert sv.island_layers == {}
+    a = np.zeros((10, 10), np.uint8); a[2:4, 2:4] = 1
+    assert island_components(a, np.zeros_like(a)) and not island_components(a, a)
+    w.close()

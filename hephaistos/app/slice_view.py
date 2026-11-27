@@ -28,6 +28,28 @@ if TYPE_CHECKING:
     from .main_window import MainWindow
 
 PREVIEW_MAX_W = 1600
+ISLAND_MIN_MM2 = 0.5
+
+
+def island_components(bm: np.ndarray, prev: np.ndarray, min_px: int = 2) -> list[np.ndarray]:
+    """Bu katmanda başlayan, alttaki katmanla hiç örtüşmeyen bölgeler (desteksiz ada) — maske listesi.
+
+    Önceki katman 1 piksel genişletilir (önizleme ölçeğinde yuvarlama payı); `min_px`'ten küçük kırıntılar atlanır.
+    """
+    import cv2
+    below = cv2.dilate((prev > 0).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    cur = bm > 0
+    if not np.any(cur & ~below):  # hızlı yol: alttakinin dışına taşan piksel yoksa ada olamaz
+        return []
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(cur.astype(np.uint8), connectivity=8)
+    if n <= 1:
+        return []
+    touched = np.unique(labels[below & (labels > 0)])
+    out = []
+    for lab in range(1, n):
+        if stats[lab, cv2.CC_STAT_AREA] >= min_px and lab not in touched:
+            out.append(labels == lab)
+    return out
 
 
 class SliceView(QWidget):
@@ -38,6 +60,7 @@ class SliceView(QWidget):
         self.mesh = None
         self.areas = np.zeros(0)
         self.report: dict = {}
+        self.island_layers: dict[int, int] = {}
         self.setObjectName("sliceView")  # yalnız kendi arka planı; alt öğelerin stilini ezme
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(f"QWidget#sliceView {{ background:{theme.BG}; }}")
@@ -100,10 +123,21 @@ class SliceView(QWidget):
         self._pres = (rx // k, ry // k)
         px = win.printer.pixel_mm
         self._ppx = (px[0] * k, px[1] * k)
-        buf = np.zeros((self._pres[1], self._pres[0]), np.uint8)
-        counts = np.array([int(np.count_nonzero(rasterize(self.sr.layer_segments(i), self._pres, self._ppx, out=buf)))
-                           for i in range(self.sr.n_layers)])
-        self.areas = counts * self._ppx[0] * self._ppx[1]
+        prev = np.zeros((self._pres[1], self._pres[0]), np.uint8)
+        # 0.5 mm² altı adalar sayılmaz (kullanıcının başarılı Tango baskılarında ≤0.46 mm² adalar vardı)
+        self._min_px = max(2, int(np.ceil(ISLAND_MIN_MM2 / (self._ppx[0] * self._ppx[1]))))
+        counts, self.island_layers, self._island_masks = [], {}, {}
+        for i in range(self.sr.n_layers):
+            bm = rasterize(self.sr.layer_segments(i), self._pres, self._ppx)
+            counts.append(int(np.count_nonzero(bm)))
+            if i:
+                if island_components(bm, prev, self._min_px):
+                    masks = self._confirm_islands(i)  # önizleme adayı → tam çözünürlükte doğrula
+                    if masks:
+                        self.island_layers[i] = len(masks)
+                        self._island_masks[i] = masks
+            prev = bm
+        self.areas = np.array(counts) * self._ppx[0] * self._ppx[1]
         self.report = analyze_layers(self.areas, lh)
         n = self.sr.n_layers
         self.slider.blockSignals(True)
@@ -114,6 +148,20 @@ class SliceView(QWidget):
         self.export_btn.setEnabled(True)
         self.show_layer(self.slider.value())
         return True
+
+    def _confirm_islands(self, i: int) -> list[np.ndarray]:
+        """Önizlemede ada görünen katmanı yazıcı çözünürlüğünde yeniden dener (ince detaylar düşük
+        çözünürlükte kopuk görünüp sahte ada üretir). Doğrulanan adaları önizleme maskesine küçültür."""
+        import cv2
+        res, px = self.win.printer.resolution, self.win.printer.pixel_mm
+        cur = rasterize(self.sr.layer_segments(i), res, px)
+        prev = rasterize(self.sr.layer_segments(i - 1), res, px)
+        min_px = max(2, int(np.ceil(ISLAND_MIN_MM2 / (px[0] * px[1]))))
+        out = []
+        for m in island_components(cur, prev, min_px):
+            small = cv2.resize(m.astype(np.uint8) * 255, self._pres, interpolation=cv2.INTER_AREA) > 0
+            out.append(small)
+        return out
 
     def _summary(self) -> None:
         win, n = self.win, self.sr.n_layers
@@ -129,6 +177,13 @@ class SliceView(QWidget):
         self.summary.setText(self._table(rows))
         jumps = self.report.get("jumps", [])
         warn = [f"En büyük kesit {self.report['max_area_mm2']:.0f} mm² (z {self.report['max_z']:.2f} mm)"]
+        if self.island_layers:
+            first = sorted(self.island_layers)[:3]
+            warn.append(f"<span style='color:{theme.ACCENT}'>Desteksiz ada: {sum(self.island_layers.values())} "
+                        f"bölge, {len(self.island_layers)} katmanda (ilk: "
+                        + ", ".join(str(i + 1) for i in first) + ")</span>")
+        else:
+            warn.append("Desteksiz ada yok")
         warn += [f"<span style='color:{theme.ACCENT}'>Ani alan artışı: katman {j[0]} (z {j[1]:.2f}) "
                  f"{j[3]:.0f}→{j[2]:.0f} mm²</span>" for j in jumps[:4]]
         if len(jumps) > 4:
@@ -144,6 +199,9 @@ class SliceView(QWidget):
         bm = rasterize(self.sr.layer_segments(i), self._pres, self._ppx)
         img = np.full(bm.shape + (3,), (34, 34, 34), np.uint8)  # LCD kapalı alan
         img[bm > 0] = (235, 235, 235)
+        if i in self.island_layers:  # desteksiz başlayan bölgeler: vurgu rengi (Tango'daki kırmızı ada)
+            for m in self._island_masks.get(i, []):
+                img[m] = (240, 80, 70)
         img[[0, -1], :] = (90, 90, 90)
         img[:, [0, -1]] = (90, 90, 90)
         return img[::-1]  # y yukarı (önden görünüm, Tango gibi)
@@ -162,6 +220,9 @@ class SliceView(QWidget):
         ex = layer_exposures(self.sr.n_layers, self.win.resin)[i]
         rows = [("Katman", f"{i + 1} / {self.sr.n_layers}"), ("Z", f"{(i + 1) * self.sr.layer_height:.3f} mm"),
                 ("Kesit alanı", f"{self.areas[i]:.1f} mm²"), ("Pozlama", f"{ex:.2f} s")]
+        if i in self.island_layers:
+            rows.append((f"<span style='color:{theme.ACCENT}'>Ada</span>",
+                         f"<span style='color:{theme.ACCENT}'>{self.island_layers[i]}</span>"))
         self.layer_info.setText(self._table(rows))
 
     def resizeEvent(self, e) -> None:
