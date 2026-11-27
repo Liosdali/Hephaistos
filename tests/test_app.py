@@ -570,3 +570,21 @@ def test_antialiasing_option_exports_grey_goo(app, tmp_path):
     d2 = PlateSettingsDialog(w, w.printer, w.resin)
     assert d2.aa.currentData() == 2                                    # geri okunur
     w.close()
+
+
+def test_export_parts(app, tmp_path):
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 10)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p, p])
+    w.obj_list.item(0).setSelected(True)
+    w.on_tool("support"); w.support_panel.run()
+    a = tmp_path / "destekli.stl"; b = tmp_path / "model.stl"; c = tmp_path / "hepsi.3mf"
+    assert w.export_parts(a) == 1 and w.export_parts(b, supports=False) == 1
+    ma, mb = trimesh.load(a), trimesh.load(b)
+    assert mb.volume == pytest.approx(1000, rel=1e-3) and ma.volume > mb.volume   # destek eklendi
+    assert mb.bounds[0][2] == pytest.approx(5.0, abs=1e-4)                     # dünya konumu (Z kaldırma)
+    w.obj_list.clearSelection()
+    assert w.export_parts(c) == 2                                              # seçimsiz: plakadaki tümü
+    assert len(trimesh.load(c).geometry) >= 2
+    w.close()

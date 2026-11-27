@@ -405,3 +405,6 @@ Araç çubuğunda hâlâ "henüz uygulanmadı" diyen araçlar var: Parçayı Dı
 çekirdek işlevleri (mesh_io.save, modeling.label/boolean, hollow honeycomb) hazır, yalnız arayüz eksik.
 Kullanıcının elindeki tüm baskılar Tango .vxp projeleri; okuyucumuz var ama uygulamaya içe aktarma yok.
 DİLİMLEME açılışında kalan 7 s önizleme rasterleştirmesi tek iş parçacığında. Faz 15'e eklendi.
+- **15.1 Parçayı Dışa Aktar** — Araç artık çalışıyor: seçili (yoksa plakadaki) görünür nesneler dünya
+  koordinatında (Z kaldırma dahil) STL/OBJ (tek birleşik mesh) veya 3MF (her nesne ayrı gövde) olarak; destekli
+  ya da yalnız model seçeneğiyle. Test: destekli > model hacmi, model 1000 mm³ ve z=5, 3MF'de 2 gövde.

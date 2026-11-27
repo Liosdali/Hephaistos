@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 
 import numpy as np
+import trimesh
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QKeySequence
@@ -387,6 +388,8 @@ class MainWindow(QMainWindow):
             self.arrange_plate()
         elif key in ("move", "rotate", "scale", "repair", "support", "hollow", "hole"):
             self.open_transform(key)
+        elif key == "export":
+            self.export_parts_dialog()
         elif key == "slice":
             self._module_changed(1)
         elif key == "duplicate":
@@ -631,6 +634,31 @@ class MainWindow(QMainWindow):
         if dlg.open_path and Path(dlg.open_path).exists():
             self.open_project(dlg.open_path)
         return True
+
+    def export_parts(self, path, supports: bool = True) -> int:
+        """Seçili nesneleri (seçim yoksa plakadakileri) dünya koordinatında kaydeder.
+        .3mf: her nesne ayrı gövde; diğerleri: tek birleşik mesh. Döner: kaydedilen nesne sayısı."""
+        objs = [o for o in self.selected_objects() if o.visible]
+        if not objs:
+            return 0
+        parts = []
+        for o in objs:
+            parts.append(o.world_mesh())
+            if supports and o.supports is not None:
+                parts.append(o.supports)
+        mesh_io.save(parts if Path(path).suffix.lower() == ".3mf" else trimesh.util.concatenate(parts), path)
+        self.hint.setText(f"{len(objs)} parça kaydedildi: {Path(path).name}")
+        return len(objs)
+
+    def export_parts_dialog(self) -> None:
+        if not self.selected_objects():
+            self.hint.setText("Dışa aktarılacak nesne yok")
+            return
+        fn, flt = QFileDialog.getSaveFileName(
+            self, "Parçayı dışa aktar", f"{self.project_name}.stl",
+            "STL — destekli (*.stl);;STL — yalnız model (*.stl);;3MF — destekli (*.3mf);;OBJ — destekli (*.obj)")
+        if fn:
+            self.export_parts(fn, supports="yalnız model" not in flt)
 
     def add_calibration_part(self):
         """Pozlama kalibrasyon parçasını geçerli plakaya ekler (geri alınabilir)."""
