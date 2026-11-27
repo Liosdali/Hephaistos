@@ -26,14 +26,29 @@ class SetMatrices(Command):
     text: str = "dönüşüm"
     old: list[np.ndarray] = field(default_factory=list)
 
+    old_supports: list = field(default_factory=list)
+
     def do(self) -> None:
+        """Destekler dünya koordinatında: saf öteleme destekleri birlikte taşır; döndürme/ölçek/ayna
+        destekleri geçersiz kıldığı için kaldırır (Tango davranışı). Geri al ikisini de geri getirir."""
         self.old = [o.matrix.copy() for o in self.objects]
+        self.old_supports = [o.supports for o in self.objects]
         for o, m in zip(self.objects, self.new):
-            o.matrix = np.array(m, float)
+            m = np.array(m, float)
+            if o.supports is not None:
+                delta = m @ np.linalg.inv(o.matrix)
+                if np.allclose(delta[:3, :3], np.eye(3), atol=1e-9):
+                    if np.abs(delta[:3, 3]).max() > 0:
+                        o.supports = o.supports.copy()
+                        o.supports.apply_translation(delta[:3, 3])
+                else:
+                    o.supports = None
+            o.matrix = m
 
     def undo(self) -> None:
-        for o, m in zip(self.objects, self.old):
+        for o, m, sp in zip(self.objects, self.old, self.old_supports):
             o.matrix = m
+            o.supports = sp
 
 
 @dataclass
@@ -149,3 +164,23 @@ class SetMeshes(Command):
     def undo(self) -> None:
         for o, m in zip(self.objects, self.old):
             o.mesh = m
+
+
+@dataclass
+class SetSupports(Command):
+    """Destek ekler/kaldırır: nesnenin matrisi (Z kaldırma) ve dünya koordinatındaki destek mesh'i birlikte."""
+    objects: list[SceneObject]
+    new_matrices: list[np.ndarray]
+    new_supports: list[trimesh.Trimesh | None]
+    text: str = "destek"
+    old: list[tuple[np.ndarray, trimesh.Trimesh | None]] = field(default_factory=list)
+
+    def do(self) -> None:
+        self.old = [(o.matrix.copy(), o.supports) for o in self.objects]
+        for o, m, s in zip(self.objects, self.new_matrices, self.new_supports):
+            o.matrix = np.array(m, float)
+            o.supports = s
+
+    def undo(self) -> None:
+        for o, (m, s) in zip(self.objects, self.old):
+            o.matrix, o.supports = m, s

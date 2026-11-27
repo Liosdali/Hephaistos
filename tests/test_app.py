@@ -237,3 +237,37 @@ def test_repair_panel(app, tmp_path):
     w.on_tool("move")
     assert rp.isHidden() and not w.transform_panel.isHidden()
     w.close()
+
+
+def test_support_panel(app, tmp_path):
+    import numpy as np
+    from hephaistos.core import transform as T
+    # T şeklinde model: üst kanatlar desteğe ihtiyaç duyar
+    stem = trimesh.creation.box((4, 4, 10)); stem.apply_translation((0, 0, 5))
+    top = trimesh.creation.box((16, 4, 2)); top.apply_translation((0, 0, 11))
+    p = tmp_path / "t.stl"
+    trimesh.util.concatenate([stem, top]).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    o = w.scene.objects[0]
+    w.on_tool("support")
+    sp = w.support_panel
+    assert not sp.isHidden() and w.tool_panel.title.text() == "Destek Modülü"
+    st = sp.run()
+    assert o.supports is not None and st["anchors"] > 0 and st["bars"] > 0
+    assert T._bounds(o)[0][2] == pytest.approx(5.0, abs=1e-6)              # Z kaldırma 5 mm
+    assert o.supports.bounds[0][2] == pytest.approx(0.0, abs=0.05)         # taban plakada
+    sp.run()                                                               # yeniden destek: kaldırma birikmez
+    assert T._bounds(o)[0][2] == pytest.approx(5.0, abs=1e-6)
+    lo_sup = o.supports.bounds.copy()
+    w.history.push(__import__("hephaistos.core.commands", fromlist=["SetMatrices"]).SetMatrices(
+        [o], [T.translate(o, (10, 0, 0))], "taşı"))
+    assert np.allclose(o.supports.bounds, lo_sup + [[10, 0, 0], [10, 0, 0]])  # öteleme destekleri taşır
+    w.history.push(__import__("hephaistos.core.commands", fromlist=["SetMatrices"]).SetMatrices(
+        [o], [T.rotate(o, "z", 90)], "döndür"))
+    assert o.supports is None                                              # döndürme destekleri kaldırır
+    w.undo()
+    assert o.supports is not None
+    sp.clear()
+    assert o.supports is None and T._bounds(o)[0][2] == pytest.approx(0, abs=1e-6)
+    w.close()

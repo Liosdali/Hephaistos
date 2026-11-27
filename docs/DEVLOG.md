@@ -299,3 +299,11 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   değişiklikleri tek geri-al adımı (matris korunur). Dönüşüm paneliyle aynı yüzen panelde, araç seçimine göre
   içerik değişir. HTML tablo değer sütununu kırptığı için iki sütunlu QGridLayout'a geçildi. Test: delikli kutu
   → onar → su geçirmez → geri al/yinele; ikosfer %25 azaltma; panel geçişi.
+- **12.8 Destek Modülü paneli** — `app/support_panel.py`: Çubuk/Ağaç biçimi, ankraj aralığı, kritik açı, uç ve
+  gövde genişliği, Z kaldırma, taban türü ve kalınlığı (varsayılanlar Tango kalibrasyonu); "Otomatik Destek"
+  seçili nesnelere uygular (yeni `SetSupports` komutu: matris + destek mesh'i tek geri-al adımı), "Desteği
+  kaldır" plakaya indirir. Yeniden desteklemede kaldırma birikmez (önce plakaya indirilmiş hâl temel alınır).
+  `SetMatrices` artık destekleri hesaba katıyor: saf öteleme destekleri taşır, döndürme/ölçek/ayna kaldırır
+  (Tango davranışı), geri al ikisini de geri getirir. Panel geçişi `panels` sözlüğüyle genelleştirildi. Elle
+  düzenleme (3B'de nokta ekle/sil) ayrı madde 12.11 olarak eklendi. Test: T-model destekleme, Z=5, taban z=0,
+  tekrar destekleme, öteleme/döndürme etkisi, geri al, kaldır.
