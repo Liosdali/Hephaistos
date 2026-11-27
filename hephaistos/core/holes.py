@@ -81,6 +81,26 @@ def auto_drain_holes(outer: trimesh.Trimesh, inner: trimesh.Trimesh, diameter: f
     return holes
 
 
+def drain_every_cavity(outer: trimesh.Trimesh, inner: trimesh.Trimesh, diameter: float = 2.0,
+                       min_volume: float = 5.0) -> list[dict]:
+    """Dolgulu boşaltmada her ayrı boşluk ağına (gyroid'in iki labirenti, bal peteğinin her hücresi) en
+    alçak noktasından plakaya dikey bir drenaj deliği önerir."""
+    holes = []
+    for cav in inner.split(only_watertight=False, repair=False):
+        if abs(cav.volume) < min_volume:
+            continue
+        p = cav.vertices[np.argmin(cav.vertices[:, 2])]
+        locs, _, _ = outer.ray.intersects_location([p - [0, 0, 1e-3]], [[0, 0, -1.0]], multiple_hits=True)
+        if not len(locs):
+            continue
+        below = locs[locs[:, 2] < p[2]]
+        if not len(below):
+            continue
+        surf = below[np.argmin(below[:, 2])]  # en alttaki dış yüzey (aradaki duvarları da deler)
+        holes.append(dict(point=surf, direction=(0, 0, 1.0), diameter=diameter, depth=float(p[2] - surf[2]) + 0.5))
+    return holes
+
+
 @dataclass
 class TrapRegion:
     kind: str            # "tuzak" (kapalı) | "vantuz" (FEP'e açık cep)

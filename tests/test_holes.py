@@ -49,3 +49,16 @@ def test_cup_facing_fep_is_suction():
 
 def test_solid_has_no_traps():
     assert find_traps(trimesh.creation.box((10, 10, 10)), voxel=0.5) == []
+
+
+def test_gyroid_and_honeycomb_drain_every_cavity():
+    from hephaistos.core.holes import drain_every_cavity
+    box = trimesh.creation.box((24, 24, 16))
+    box.apply_translation((0, 0, 8))
+    for infill in ("gyroid", "honeycomb"):
+        h = hollow(box, HollowSettings(wall=2.0, voxel=0.4, infill=infill, infill_spacing=8, infill_thickness=1.0))
+        assert find_traps(h.mesh, voxel=0.5, min_volume=5) != []
+        holes = drain_every_cavity(box, h.inner, diameter=2.0, min_volume=5)
+        assert len(holes) >= 2
+        drained = drill_many(h.mesh, holes)
+        assert find_traps(drained, voxel=0.5, min_volume=5) == [], infill

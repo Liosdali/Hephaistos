@@ -206,3 +206,7 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
 - **11.4 Ağaç destek görünümü (kısmi)** — dal kesiti 8→12, dal üst ucu %75 inceltilmiş (konik), eklem küreleri
   subdiv 2. dva-head görsel kontrol: dallar daha organik; ağaca katılmayan eğik gövdeli çubuklar hâlâ köşeli
   dikey sütun gibi → 11.8. Test: tüm paket geçti.
+- **11.5 Dolgu drenajı** — `holes.drain_every_cavity`: iç kabuğu boşluk ağlarına ayırır, her ağın en alçak
+  noktasından plakaya kadar (aradaki duvarları da delerek) dikey delik önerir. Test: 24×24×16 kutu, gyroid ve
+  bal peteği dolgu → önce tuzak var, delindikten sonra hiç tuzak yok. Bal peteğinde hücre başına bir delik
+  gerekiyor; hücreleri birbirine açan elmas pencereler Faz 11.9'a.
