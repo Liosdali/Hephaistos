@@ -105,3 +105,11 @@ Kurallar:
 - [x] 12.9 (2026-11-27) Boşalt / Delik panelleri (7.5)
 - [x] 12.10 (2026-11-27) DİLİMLEME sekmesi (2.8): katman önizleme kaydırıcısı + dışa aktarma
 - [x] 12.11 (2026-11-27) Destek elle düzenleme modu: 3B'de tıklayarak temas noktası ekle/sil (picking), Ctrl ile kutu seçimi
+
+## Faz 13 — Kullanılabilirlik ve paketleme (Faz 12 sonrası iyileştirme taraması)
+- [ ] 13.1 Nesne listesi bağlam menüsü: sil (Del), yeniden adlandır, gizle/göster, çoğalt; geri alınabilir
+- [ ] 13.2 Araç kısayolları: M/R/S (taşı/döndür/ölçekle), H (onar), U (destek), Ctrl+E (dilimle), Esc (paneli kapat)
+- [ ] 13.3 DİLİMLEME önizlemesinde ada (desteksiz başlangıç) vurgusu: o katmanda yeni başlayan bölgeler kırmızı
+- [ ] 13.4 Kalibrasyon modeli üretici: pozlama testi için ince detaylı test parçası (pim, delik, duvar, köprü) STL
+- [ ] 13.5 Ayarlar penceresi (başlık çubuğu dişlisi): varsayılan yazıcı/reçine, otomatik kayıt aralığı, son projeler
+- [ ] 13.6 .exe paketini yeni panellerle yeniden üret + selftest + 3B açılış denetimi

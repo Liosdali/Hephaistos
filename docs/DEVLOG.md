@@ -328,3 +328,10 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   `_project_up` hiç ışın çarpmadığında (trimesh `(0,)` boş dizi) çöküyordu — torus elle düzenlemede ortaya çıktı.
   Test: ekle/sil, kaldırma korunur, geri al, öteleme ile taşınma, döndürmede geçersiz kılma; boş çarpma.
   Kutu seçimiyle toplu silme (Ctrl+pencere) henüz arayüzde yok (çekirdekte `remove_in_box` hazır).
+
+## 2026-11-27 — Faz 13 (iyileştirme taraması)
+Faz 12 bitti (tüm Tango panelleri uygulandı). Uygulamayı uçtan uca kullanırken eksik kalanlar: nesne
+silme/yeniden adlandırma yok (listeden yalnız seçim), araçlar yalnız fareyle açılıyor, dilim önizlemesi
+desteksiz adaları göstermiyor (Tango'da kırmızı vurgu var), yeni reçine profilleri "başlangıç değeri" olduğu
+için kalibrasyon parçası gerekli, ayarlar dişlisi işlevsiz, ve .exe paketi yeni panelleri içermiyor.
+Bu maddeler Faz 13'e eklendi.
