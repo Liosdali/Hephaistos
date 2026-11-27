@@ -629,3 +629,27 @@ def test_label_boolean_honeycomb_tools(app, tmp_path):
     assert w.hollow_panel.infill.currentData() == "honeycomb" and not w.hollow_panel.hollow_box.isHidden()
     assert "Petek" in w.tool_panel.title.text()
     w.close()
+
+
+def test_import_tango_vxp(app):
+    import numpy as np
+    from tests.conftest import REF_DIR
+    from hephaistos.core.formats.vxp import VxpProject
+    src = REF_DIR / "D.va.vxp"
+    if not src.exists():
+        pytest.skip("referans .vxp yok")
+    w = MainWindow(use_3d=False)
+    w.load_paths([src])
+    with VxpProject(src) as v:
+        plates = v.plates()
+        assert len(w.scene.objects) == len(v.parts)
+        assert w.scene.plate_count == len(plates) == len(w.plate_group.buttons())
+        for idx, cell in enumerate(plates):
+            ref = v.plate_mesh(cell)
+            mine = w.scene.plate_mesh(idx)
+            assert np.allclose(mine.bounds, ref.bounds, atol=1e-4)            # Tango konumu korunur
+    assert sum(o.supports is not None for o in w.scene.objects) > 0
+    assert w.project_name == "D.va"
+    w.undo()
+    assert w.scene.objects == []                                             # tek adımda geri alınır
+    w.close()

@@ -518,7 +518,7 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def open_files(self) -> None:
-        paths, _ = QFileDialog.getOpenFileNames(self, "Aç", "", "Modeller ve projeler (*.stl *.obj *.3mf *.ply *.hep)")
+        paths, _ = QFileDialog.getOpenFileNames(self, "Aç", "", "Modeller ve projeler (*.stl *.obj *.3mf *.ply *.hep *.vxp)")
         self.load_paths([Path(p) for p in paths])
 
     def load_paths(self, paths: list[Path]) -> None:
@@ -530,6 +530,13 @@ class MainWindow(QMainWindow):
                 return
         warnings = []
         added = []
+        vxps = [p for p in paths if Path(p).suffix.lower() == ".vxp"]
+        paths = [p for p in paths if Path(p).suffix.lower() != ".vxp"]
+        for v in vxps:
+            try:
+                added += self._import_vxp(v)
+            except Exception as ex:  # noqa: BLE001
+                warnings.append(f"{Path(v).name}: {ex}")
         for p in paths:
             try:
                 for res in mesh_io.load(p):
@@ -539,15 +546,34 @@ class MainWindow(QMainWindow):
                 warnings.append(f"{p.name}: {ex}")
         if added:
             for o in added:  # scene.add zaten ekledi; komut geri alınabilirlik için kaydedilir
-                self.scene.objects.remove(o)
+                if o in self.scene.objects:
+                    self.scene.objects.remove(o)
             self.history.push(AddObjects(self.scene, added, "içe aktar"))
-            if A.overlaps(self.scene.on_plate(self.current_plate)):
+            if not vxps and A.overlaps(self.scene.on_plate(self.current_plate)):  # Tango yerleşimini bozma
                 self.arrange_plate()
-        if paths and self.project_name == "Adsız proje":
-            self.project_name = paths[0].stem
+        names = [Path(p) for p in (vxps or paths)]
+        if names and self.project_name == "Adsız proje":
+            self.project_name = names[0].stem
         if warnings:
             QMessageBox.warning(self, "Uyarı", "\n".join(warnings))
         self.refresh()
+
+    def _import_vxp(self, path) -> list:
+        """Tango projesi: her plaka ayrı sekmeye, modeller destekleriyle ve Tango'daki konumlarıyla gelir.
+        Boş sahnede plaka 1'den, değilse mevcut plakaların arkasından başlar."""
+        from ..core.formats.vxp import VxpProject
+        from ..core.scene import SceneObject
+        empty = not self.scene.objects
+        base = 0 if empty else self.scene.plate_count
+        objs = []
+        with VxpProject(path) as v:
+            for name, mesh, sup, idx in v.scene_items():
+                objs.append(SceneObject(name, mesh, plate=base + idx, supports=sup))
+        need = max(o.plate for o in objs) + 1 if objs else 0
+        self.scene.plate_count = max(self.scene.plate_count, need)
+        while self.scene.plate_count > len(self.plate_group.buttons()):
+            self._add_plate_tab(len(self.plate_group.buttons()))
+        return objs
 
     def drop_selected_to_plate(self) -> None:
         objs = self.scene.on_plate(self.current_plate)

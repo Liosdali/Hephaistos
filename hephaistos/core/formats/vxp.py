@@ -150,6 +150,21 @@ class VxpProject:
         m.apply_translation(-self.plate_origin(cell))
         return m
 
+    def scene_items(self) -> list[tuple[str, trimesh.Trimesh, trimesh.Trimesh | None, int]]:
+        """İçe aktarma için: (ad, model, destek|None, plaka sırası); her ikisi de plaka orijinine taşınmış."""
+        out = []
+        for idx, (cell, parts) in enumerate(self.plates().items()):
+            o = self.plate_origin(cell)
+            for p in parts:
+                m = p.mesh.copy()
+                m.apply_translation(-o)
+                s = None
+                if p.supports is not None:
+                    s = p.supports.copy()
+                    s.apply_translation(-o)
+                out.append((p.name, m, s, idx))
+        return out
+
     def close(self) -> None:
         self._zip.close()
 

@@ -417,3 +417,10 @@ DİLİMLEME açılışında kalan 7 s önizleme rasterleştirmesi tek iş parça
   kutudan iç içe kaydırılmış eşi çıkarılınca hacim 1000 mm³, geri al ile B ve hacim geri gelir.
 - **15.4 Petek** — Araç, Boşalt panelini bal peteği dolgu ön ayarıyla açar.
   Araç çubuğunda artık "henüz uygulanmadı" diyen araç kalmadı.
+- **15.5 Tango .vxp içe aktarma** — Dosya aracı / sürükle-bırak .vxp kabul ediyor: her Tango plakası ayrı
+  plaka sekmesine (boş sahnede 1'den, değilse mevcutların arkasına), modeller Tango'daki konumlarıyla ve
+  Tango destekleriyle gelir; otomatik dizme bu durumda çalışmaz (yerleşim bozulmasın); tek geri-al adımı.
+  `VxpProject.scene_items()`. Test (gerçek D.va.vxp, salt okunur): nesne ve plaka sayıları, her plakanın sınırları
+  Tango plaka mesh'iyle 1e-4 mm içinde aynı, destekler var, proje adı, geri al. Düzeltmeler: içe aktarma geri-al
+  kaydı `scene.add` dışından gelen nesnelerde `list.remove` hatası veriyordu; yama sırasında silinen
+  `drop_selected_to_plate` başlığı tam test takımıyla yakalanıp geri kondu.
