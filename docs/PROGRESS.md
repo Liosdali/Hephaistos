@@ -121,4 +121,13 @@ Kurallar:
 - [x] 14.3 (2026-11-27) Tüm plakaları dışa aktar: her plaka için ayrı .goo (ad_plakaN.goo)
 - [x] 14.4 (2026-11-27) Dilimlemeyi paralelleştir (katman aralıklarını iş parçacıklarına böl) — D.va 6 s hedef ≤ 2 s
 - [x] 14.5 (2026-11-27) Kenar yumuşatma (AA) seçeneği Plaka Tanımları'nda + GOO gri seviye doğrulaması
-- [ ] 14.6 Faz sonunda paketi yeniden üret + selftest
+- [x] 14.6 (2026-11-27) Faz sonunda paketi yeniden üret + selftest
+
+## Faz 15 — Kalan araç çubuğu araçları ve Tango içe aktarma (Faz 14 sonrası tarama)
+- [ ] 15.1 "Parçayı Dışa Aktar": seçili nesneleri (destekleriyle/desteksiz) STL/3MF/OBJ olarak kaydet
+- [ ] 15.2 "Etiket" paneli: metin, boyut, derinlik, kabartma/oyma, konum (core/modeling.label arayüzü)
+- [ ] 15.3 "Boolean" paneli: iki seçili nesne arasında birleşim/fark/kesişim (core/modeling.boolean)
+- [ ] 15.4 "Petek" aracı: Boşalt panelini bal peteği dolgu ön ayarıyla aç
+- [ ] 15.5 Tango .vxp projesini içe aktar: plakalar, modeller ve destekler sahneye (Dosya aracı / sürükle-bırak)
+- [ ] 15.6 Önizleme rasterleştirmesini paralelleştir (D.va DİLİMLEME 8.8 s → hedef ≤ 4 s)
+- [ ] 15.7 Faz sonunda paketi yeniden üret + selftest

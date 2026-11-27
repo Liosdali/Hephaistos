@@ -398,3 +398,10 @@ aktarılıyor; dilimleme tek iş parçacığında 6 s (D.va); AA çekirdekte var
   ve pencere yeniden açıldığında geri okunur. GOO doğrulaması: 2× ile dışa aktarılan Ø10 mm silindir katmanında
   kenarlarda >100 gri ton pikseli, başlıkta anti_aliasing_level=2, gri değerlerle ağırlıklı alan πr²'ye 1 mm²
   içinde eşit (RLE gri kodlaması gidiş-dönüş doğru). Yazıcıda gerçek baskı denemesi yapılmadı.
+- **14.6 Paket** — Yeniden üretildi (815 MB); genişletilmiş selftest OK, 3B açılış 20 s hatasız.
+
+## 2026-11-27 — Faz 15 (tarama)
+Araç çubuğunda hâlâ "henüz uygulanmadı" diyen araçlar var: Parçayı Dışa Aktar, Etiket, Petek, Boolean —
+çekirdek işlevleri (mesh_io.save, modeling.label/boolean, hollow honeycomb) hazır, yalnız arayüz eksik.
+Kullanıcının elindeki tüm baskılar Tango .vxp projeleri; okuyucumuz var ama uygulamaya içe aktarma yok.
+DİLİMLEME açılışında kalan 7 s önizleme rasterleştirmesi tek iş parçacığında. Faz 15'e eklendi.
