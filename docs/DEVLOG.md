@@ -475,3 +475,9 @@ koyuyor. Faz 17'ye eklendi.
   derinlik ile giderildi (D.va plakası 0.28 s, temiz görüntü). `export_goo(preview_meshes=(model, destek))`;
   DİLİMLEME dışa aktarımları plaka parçalarını (`Scene.plate_parts`) geçirir; hata olursa ayak izi önizlemesine
   düşer. Test: 3B gölgelendirme (≥2 yüz tonu), .goo içindeki büyük önizleme dolu.
+- **17.4 Paket** — Yeniden üretildi; selftest OK, 3B açılış hatasız.
+
+## 2026-11-27 — Faz 18 (tarama)
+Özellik seti Tango düzeyine geldi; asıl risk artık gerçek, büyük verilerdeki davranış. Kullanıcının tüm Tango
+projeleriyle uçtan uca (içe aktar → dilimle → .goo) otomatik bir duman testi ve 3.8 M üçgenli projelerde
+geri-al yığınının bellek kullanımı denetlenmeli. Faz 18'e eklendi.

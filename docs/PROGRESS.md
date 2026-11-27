@@ -143,4 +143,9 @@ Kurallar:
 - [x] 17.1 (2026-11-27) 3B'de tıklayarak nesne seçimi (Ctrl ile çoklu), seçili nesneler vurgu renginde; listeyle eşzamanlı
 - [x] 17.2 (2026-11-27) Destek sonrası doğrulama raporu: Destek panelinde kalan ada sayısı/alanı (dilimlemeden önce görünür)
 - [x] 17.3 (2026-11-27) .goo önizleme resimleri: ayak izi yerine 3B işlenmiş görünüm (yazıcı ekranında model görünsün)
-- [ ] 17.4 Faz sonunda paketi yeniden üret + selftest
+- [x] 17.4 (2026-11-27) Faz sonunda paketi yeniden üret + selftest
+
+## Faz 18 — Gerçek veriyle sağlamlık (Faz 17 sonrası tarama)
+- [ ] 18.1 Uçtan uca duman testi: kullanıcının tüm .vxp projeleri → içe aktar → her plakayı dilimle → .goo yaz (geçici klasöre) → Tango .goo ile katman sayısı/IoU; süre ve hata raporu (tools/smoke_all.py)
+- [ ] 18.2 Bellek denetimi: büyük projede (D.va) içe aktarma + birkaç işlem sonrası bellek; geri-al yığınına bellek sınırı
+- [ ] 18.3 Faz sonunda paketi yeniden üret + selftest
