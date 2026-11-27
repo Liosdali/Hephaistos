@@ -75,7 +75,7 @@ Kurallar:
 - [ ] 9.4 Plaka Tanımlarının uygulanması
 
 ## Faz 10 — Paketleme
-- [ ] 10.1 Windows .exe (PyInstaller), başlatma kısayolu
+- [x] 10.1 (2026-11-27) Windows .exe (PyInstaller), başlatma kısayolu
 
 ## Faz 11 — İyileştirmeler (plan bitince araştırmayla doldurulur)
 - [x] 11.1 (2026-11-27, 6.1 içinde) Destek doğrulama turu: destekli modelde kalan adaları (dva-head: 34→11) yeniden ankrajla ve kurulamayan ankrajları (7) yandan/ağaç destekle çöz — döngü ada=0 olana dek
@@ -83,4 +83,5 @@ Kurallar:
 - [ ] 11.3 Destek yoğunluğu: doğrulama sonrası çubuk sayısı Tango'nun 1.25–1.6×'i → küçük adalar için kümelenmiş/paylaşılan destek, ankraj aralığını uyarlamalı yap
 - [ ] 11.4 Ağaç destek görünümü: köşeli kalın sütunlar yerine organik konik dallar, gövdede daha çok kesit; hacim ölçümünü pikselden yap
 - [ ] 11.5 Dolgu drenajı: gyroid iki ayrı labirent oluşturur, bal peteği kapalı hücreler — her boşluk ağına otomatik drenaj deliği; bal peteğinde 45° elmas pencereler (Tango "petek delik")
+- [ ] 11.6 Paket boyutu 875 MB: kullanılmayan VTK/Qt modüllerini ve scipy/skimage alt paketlerini dışla, UPX; hedef < 400 MB
 - [ ] 11.0 Onarım hızı: 200k köşeli parçada 11–13 s (check()/split tekrarları, MeshFix tüm gövdede) — hedef < 3 s

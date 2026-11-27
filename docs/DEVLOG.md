@@ -181,3 +181,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   `convert <girdi> <uzantı> <çıktı>`; yoksa açık kurulum mesajı). CLI çıktı uzantısına göre: .goo, .zip,
   .stl/.3mf/.obj/.ply (desteklerle model), diğerleri .goo + UVtools. Not: bu makinede UVtools kurulu değil →
   gerçek dönüştürme doğrulanmadı (komut yapısı ve hata yolu test edildi). Test: tüm paket geçti.
+- **10.1 Windows paketi** — `tools/build_exe.py` (PyInstaller 6.22, onedir, --windowed; VTK/pyvista/trimesh/
+  manifold3d/pymeshfix toplu dahil, profiller veri olarak) → `dist/Hephaistos/Hephaistos.exe` (~1 dk 43 s
+  derleme, **875 MB**). `--selftest` bayrağı: arayüz + dilimleyici duman testi → paketlenmiş exe "selftest OK".
+  Gerçek 3B arayüzle model açılarak 15 s çökmeden çalıştı. `Hephaistos.bat`: paketsiz başlatıcı (pythonw).
+  Boyut iyileştirmesi Faz 11.6'ya. `dist/`, `build/` git dışında.
