@@ -22,6 +22,23 @@ def selftest() -> int:
     sr = slice_mesh(box, 0.05)
     bm = rasterize(sr.layer_segments(5), (11520, 5120), (0.019, 0.024))
     ok = sr.n_layers == 20 and bm.any() and "Saturn" in w.info.text()
+    # gecikmeli içe aktarılan pencereler + ağır algoritmalar (paket eksiklerini yakalar)
+    from .plate_settings import PlateSettingsDialog
+    from .settings_dialog import SettingsDialog
+    from ..core import settings as S
+    from ..core.calibration import calibration_part
+    from ..core.holes import find_traps
+    from ..core.hollow import HollowSettings, hollow
+    PlateSettingsDialog(w, w.printer, w.resin).close()
+    SettingsDialog(w, S.Settings()).close()
+    cal, _ = calibration_part()
+    w.scene.objects.clear()
+    o = w.add_calibration_part()
+    w.support_panel.run()
+    h = hollow(trimesh.creation.icosphere(subdivisions=2, radius=8), HollowSettings(wall=2, voxel=0.5))
+    ok = ok and cal.is_watertight and o.supports is not None and h.cavity_volume > 0 and bool(find_traps(h.mesh))
+    w.slice_view.load()
+    ok = ok and w.slice_view.sr.n_layers > 100
     print("selftest", "OK" if ok else "HATA")
     w.close()
     return 0 if ok else 1
