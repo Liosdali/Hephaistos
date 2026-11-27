@@ -26,3 +26,32 @@ def test_resin_matches_reference_goo(small_goo):
     assert (gp["lift_distance"], gp["lift_speed"], gp["second_lift_distance"], gp["second_lift_speed"]) == pytest.approx((d1, v1, d2, v2))
     (d1, v1), (d2, v2) = r["normal"]["retract"]
     assert (gp["retract_distance"], gp["retract_speed"], gp["second_retract_distance"], gp["second_retract_speed"]) == pytest.approx((d1, v1, d2, v2))
+
+
+def test_printer_catalog_consistent():
+    ps = profiles.printers()
+    ids = [p["id"] for p in ps]
+    assert ids[0] == "saturn3ultra" and {"mars5", "mars5ultra", "saturn4ultra16k"} <= set(ids)
+    for p in ps:
+        (rx, ry), (px, py) = p.resolution, p.pixel_mm
+        x, y, _ = p.build_volume
+        assert abs(rx * px - x) < 0.5 and abs(ry * py - y) < 0.5, p["id"]   # ekran = piksel × çözünürlük
+
+
+def test_unknown_printer_lists_ids():
+    import pytest
+    with pytest.raises(ValueError, match="saturn3ultra"):
+        profiles.printer("yok")
+
+
+def test_slice_for_other_printer(tmp_path):
+    import trimesh
+    from hephaistos.core.formats import goo
+    from hephaistos.core.slicing.export_goo import export_goo
+    p = profiles.printer("saturn4ultra16k")
+    box = trimesh.creation.box((10, 10, 0.5))
+    box.apply_translation((100, 50, 0.25))
+    export_goo(box, tmp_path / "a.goo", printer=p)
+    g = goo.GooFile.read(tmp_path / "a.goo")
+    assert g.layer_bitmap(0).shape == (6230, 15120)
+    assert abs((g.layer_bitmap(0) > 0).sum() * 0.014 * 0.019 - 100) < 2

@@ -43,8 +43,19 @@ class Resin:
         return self.data.get(k, default)
 
 
+def printers() -> list[Printer]:
+    """Yerleşik yazıcı profilleri (doğrulanmış olan önce)."""
+    root = resources.files("hephaistos.profiles")
+    out = [Printer(json.loads(f.read_text("utf-8"))) for f in root.iterdir() if f.name.endswith(".json")]
+    return sorted(out, key=lambda p: (not p.data.get("verified", False), p.data["name"]))
+
+
 def printer(pid: str = "saturn3ultra") -> Printer:
-    return Printer(_load(f"{pid}.json"))
+    try:
+        return Printer(_load(f"{pid}.json"))
+    except FileNotFoundError:
+        ids = ", ".join(p["id"] for p in printers())
+        raise ValueError(f"bilinmeyen yazıcı '{pid}' (mevcut: {ids})") from None
 
 
 def resin(rid: str = "normal", path: str | Path | None = None) -> Resin:

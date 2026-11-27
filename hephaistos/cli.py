@@ -42,7 +42,7 @@ def cmd_slice(a) -> int:
     from .core.slicing.export_goo import export_goo, format_duration
 
     resin = profiles.resin(path=a.resin) if a.resin.endswith(".json") else profiles.resin(a.resin)
-    printer = profiles.printer()
+    printer = profiles.printer(a.printer)
     mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate)
     if a.repair:
         from .core.repair import repair
@@ -145,6 +145,16 @@ def cmd_send(a) -> int:
     return 0
 
 
+def cmd_printers(a) -> int:
+    from .core import profiles
+    for p in profiles.printers():
+        x, y, z = p.build_volume
+        rx, ry = p.resolution
+        flag = "" if p.data.get("verified") else "  (doğrulanmadı)"
+        print(f"{p['id']:16} {p['name']:28} {rx}x{ry}  {x:g}x{y:g}x{z:g} mm{flag}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hephaistos", description="Saturn 3 Ultra için baskı hazırlama")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -152,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("inputs", nargs="+")
     s.add_argument("-o", "--output", required=True)
     s.add_argument("--resin", default="normal", help="reçine profili adı veya .json yolu")
+    s.add_argument("--printer", default="saturn3ultra", help="yazıcı profili (liste: hephaistos printers)")
     s.add_argument("--keep-position", action="store_true", help="modeli plakaya ortalamadan konumunu koru")
     s.add_argument("--plate", type=int, default=1, help=".vxp projelerinde plaka numarası (1'den)")
     s.add_argument("--repair", action="store_true", help="dilimlemeden önce otomatik onar")
@@ -163,6 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("info", help=".goo dosyası özeti")
     i.add_argument("file")
     i.set_defaults(fn=cmd_info)
+    pr = sub.add_parser("printers", help="yazıcı profillerini listele")
+    pr.set_defaults(fn=cmd_printers)
     d = sub.add_parser("discover", help="ağdaki ELEGOO yazıcılarını bul (Wi-Fi)")
     d.add_argument("--timeout", type=float, default=2.0)
     d.set_defaults(fn=cmd_discover)

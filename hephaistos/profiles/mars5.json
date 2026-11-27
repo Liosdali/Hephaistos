@@ -1,0 +1,27 @@
+{
+  "id": "mars5",
+  "name": "ELEGOO Mars 5",
+  "printer_type": "ELEGOO Mars 5",
+  "resolution": [
+    4098,
+    2560
+  ],
+  "pixel_size_um": [
+    35.0,
+    35.0
+  ],
+  "build_volume_mm": [
+    143.43,
+    89.6,
+    150.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
+  "format": "goo",
+  "grey_scale_level": 1,
+  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı.",
+  "layer_overhead_s": 2.5,
+  "verified": false
+}

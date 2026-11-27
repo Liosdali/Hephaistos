@@ -94,7 +94,7 @@ Kurallar:
 - [x] 11.13 (2026-11-27; canlı test kullanıcı isteğiyle yapılmadı) Wi-Fi ile yazıcıya gönder: SDCP (Cassini, Saturn 3 Ultra'da test edilmiş) — keşif, yükleme, baskı başlatma; yazıcı ağda olmadan doğrulanamaz → kullanıcı onayıyla canlı test
 
 ## Faz 12 — Profil kataloğu ve arayüz panelleri (kullanıcı: "ben durdurana kadar devam et")
-- [ ] 12.1 Yazıcı kataloğu: ELEGOO .goo ailesi (Mars 5, Mars 5 Ultra, Saturn 4, Saturn 4 Ultra, Saturn 4 Ultra 16K) + `profiles.printers()` + CLI `--printer`, `hephaistos printers`
+- [x] 12.1 (2026-11-27) Yazıcı kataloğu: ELEGOO .goo ailesi (Mars 5, Mars 5 Ultra, Saturn 4, Saturn 4 Ultra, Saturn 4 Ultra 16K) + `profiles.printers()` + CLI `--printer`, `hephaistos printers`
 - [ ] 12.2 Reçine kataloğu: Standart, ABS-like, Su ile yıkanabilir, 8K, Bitki bazlı, Tough/Dayanıklı; yazıcıya göre pozlama geçersiz kılma (`per_printer`) + `profiles.resins()` + CLI `hephaistos resins`
 - [ ] 12.3 Kullanıcı profilleri: %LOCALAPPDATA%\Hephaistos\profiles (yazıcı/reçine) yükle-kaydet-doğrula, yerleşiklerle aynı ad önceliği
 - [ ] 12.4 Reçine maliyeti: yoğunluk + litre fiyatı → baskı gramı ve maliyeti (CLI raporu + GooFile özetine)

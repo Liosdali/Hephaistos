@@ -22,5 +22,6 @@
   "format": "goo",
   "grey_scale_level": 1,
   "notes": "Değerler Tango 4.0.24 çıktısı Meka-D.va_3.goo başlığından ve ELEGOO spesifikasyonundan. layer_overhead_s: Tango süre tahmininde katman başına sabit ek (18 referans .goo ile doğrulandı).",
-  "layer_overhead_s": 2.5
+  "layer_overhead_s": 2.5,
+  "verified": true
 }

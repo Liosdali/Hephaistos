@@ -261,3 +261,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   kapatıldı; uygulamaları Faz 12'ye taşındı. Wi-Fi canlı testi istenmedi (11.13 kapatıldı). Gerçek deneme
   baskısı kullanıcı tarafından sonra yapılacak. "Ben durdurana kadar devam et; ör. diğer yazıcı ayarları ve
   reçine türleri" → Faz 12: yazıcı/reçine kataloğu, kullanıcı profilleri, maliyet, ardından paneller.
+- **12.1 Yazıcı kataloğu** — ELEGOO .goo ailesi eklendi: Mars 5 (4098×2560, 35 µm), Mars 5 Ultra (8520×4320,
+  18 µm), Saturn 4 / 4 Ultra (11520×5120, 19×24 µm; Z 210/220), Saturn 4 Ultra 16K (15120×6230, 14×19 µm,
+  211.68×118.37×220). Kaynak: ELEGOO ürün sayfaları. `verified: false` — ayna yönü ve katman ek süresi Saturn 3
+  Ultra'dan varsayıldı; yalnız Saturn 3 Ultra gerçek baskılarla doğrulandı. `profiles.printers()`, CLI
+  `hephaistos printers`, `slice --printer`. Test: tüm profillerde çözünürlük×piksel = ekran boyutu; 16K'da
+  dilimleme doğru bitmap boyutu ve alanı veriyor.

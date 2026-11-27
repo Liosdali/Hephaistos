@@ -1,0 +1,27 @@
+{
+  "id": "saturn4ultra",
+  "name": "ELEGOO Saturn 4 Ultra",
+  "printer_type": "ELEGOO Saturn 4 Ultra",
+  "resolution": [
+    11520,
+    5120
+  ],
+  "pixel_size_um": [
+    19.0,
+    24.0
+  ],
+  "build_volume_mm": [
+    218.88,
+    122.88,
+    220.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
+  "format": "goo",
+  "grey_scale_level": 1,
+  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı.",
+  "layer_overhead_s": 2.5,
+  "verified": false
+}
