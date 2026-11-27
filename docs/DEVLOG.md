@@ -255,3 +255,9 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   x.goo [--printer IP] [--start]`. Test: sahte SDCP yazıcısıyla uçtan uca (keşif → yükleme bayt bayt aynı →
   komut sırası). **Gerçek yazıcıyla doğrulanmadı** — dış cihaza komut gönderdiği için canlı deneme kullanıcı
   onayıyla yapılacak.
+
+## 2026-11-27 — Kullanıcı kararları ve Faz 12
+- Kullanıcı: "tasarımı Tango düzenine göre sen karar ver" → 6 bekleyen tasarım maddesi Tango düzeni (A) ile
+  kapatıldı; uygulamaları Faz 12'ye taşındı. Wi-Fi canlı testi istenmedi (11.13 kapatıldı). Gerçek deneme
+  baskısı kullanıcı tarafından sonra yapılacak. "Ben durdurana kadar devam et; ör. diğer yazıcı ayarları ve
+  reçine türleri" → Faz 12: yazıcı/reçine kataloğu, kullanıcı profilleri, maliyet, ardından paneller.

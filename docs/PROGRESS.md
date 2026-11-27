@@ -19,8 +19,8 @@ Kurallar:
 ## Faz 1 — Dönüşüm (çekirdek)
 - [x] 1.1 (2026-11-27) `core/transform.py`: taşı/döndür/ölçek, plakaya indir, ortala, yüzeye yatır, ayna + testler
 - [x] 1.2 (2026-11-27) Komut deseni + geri al/yinele (`core/commands.py`)
-- [~] 1.3 [TASARIM] onay bekliyor (https://claude.ai/artifact/Cqtwjr3fmRz1iP3jr64CbM — A yayında; B/C yerelde, yayın izni bekleniyor) Taşı/Döndür/Ölçekle yüzen panelleri + gizmo
-- [ ] 1.4 Panellerin uygulanması (onaydan sonra)
+- [x] 1.3 [TASARIM] (2026-11-27, kullanıcı kararı devretti: "tasarımı Tango düzenine göre sen karar ver" → Tango düzeni A) — A yayında; B/C yerelde, yayın izni bekleniyor) Taşı/Döndür/Ölçekle yüzen panelleri + gizmo
+- [→] 1.4 (Faz 12 → 12.6) Panellerin uygulanması (onaydan sonra)
 
 ## Faz 2 — Dilimleme → .goo
 - [x] 2.1 (2026-11-27) `slicing/slicer.py`: mesh → katman poligonları (section_multiplane)
@@ -29,24 +29,24 @@ Kurallar:
 - [x] 2.4 (2026-11-27) Doğrulama: D.va.vxp → kendi .goo'muz ↔ Meka-D.va_*.goo katman karşılaştırması (piksel farkı raporu)
 - [x] 2.5 (2026-11-27) Süre / hacim / ağırlık tahmini (Tango değerleriyle karşılaştır)
 - [x] 2.6 (2026-11-27) CLI: `hephaistos slice model.stl -o out.goo`
-- [~] 2.7 [TASARIM] taslak yayın izni bekliyor (bkz. 1.3) — DİLİMLEME sekmesi (katman önizleme + parametreler)
-- [ ] 2.8 DİLİMLEME sekmesinin uygulanması
+- [x] 2.7 [TASARIM] (2026-11-27, kullanıcı kararı devretti: "tasarımı Tango düzenine göre sen karar ver" → Tango düzeni A) — DİLİMLEME sekmesi (katman önizleme + parametreler)
+- [→] 2.8 (Faz 12 → 12.10) DİLİMLEME sekmesinin uygulanması
 
 ## Faz 3 — Analiz & Onarım
 - [x] 3.1 (2026-11-27) Sağlık raporu (manifold, delik, ters normal, dejenere, kabuklar)
 - [x] 3.2 (2026-11-27) Otomatik onarım hattı + bozuk fixture testleri
 - [x] 3.3 (2026-11-27) Overhang haritası, ada tespiti (katman bazlı)
 - [x] 3.4 (2026-11-27) Mesh azaltma, küçük kabuk filtresi
-- [~] 3.5 [TASARIM] taslak yayın izni bekliyor (bkz. 1.3) — Otomatik Onar paneli / sağlık raporu
-- [ ] 3.6 Onar panelinin uygulanması
+- [x] 3.5 [TASARIM] (2026-11-27, kullanıcı kararı devretti: "tasarımı Tango düzenine göre sen karar ver" → Tango düzeni A) — Otomatik Onar paneli / sağlık raporu
+- [→] 3.6 (Faz 12 → 12.7) Onar panelinin uygulanması
 
 ## Faz 4 — Destek v1
 - [x] 4.1 (2026-11-27) Ankraj noktası üretimi (overhang + yerel min + ada), Poisson-disk
 - [x] 4.2 (2026-11-27) Çubuk destek geometrisi (uç, gövde, top bağlantı), çarpışma ray-cast
 - [x] 4.3 (2026-11-27) Taban plakası (standart + izdüşüm alanı), tabanda delik, Z kaldırma
 - [x] 4.4 (2026-11-27) `.vxp` desteklerinden referans istatistikleri (yoğunluk/çap/açı) → varsayılan profiller
-- [~] 4.5 [TASARIM] taslak yayın izni bekliyor (bkz. 1.3) — Destek Modülü paneli + düzenleme modu
-- [ ] 4.6 Destek Modülünün uygulanması → **MVP: model → desteklenmiş .goo**
+- [x] 4.5 [TASARIM] (2026-11-27, kullanıcı kararı devretti: "tasarımı Tango düzenine göre sen karar ver" → Tango düzeni A) — Destek Modülü paneli + düzenleme modu
+- [→] 4.6 (Faz 12 → 12.8) Destek Modülünün uygulanması → **MVP: model → desteklenmiş .goo**
 
 ## Faz 5 — Otomatik yönlendirme & yerleşim
 - [x] 5.1 (2026-11-27) Aday üretimi + puanlama (overhang, destek hacmi, kesit/peel, yükseklik)
@@ -61,8 +61,8 @@ Kurallar:
 - [x] 7.1 (2026-11-27) SDF boşaltma, kendini destekleyen boşaltma
 - [x] 7.2 (2026-11-27; petek delik 7.3 ile) Delik (yuvarlak/yarık/petek), suction cup + reçine tuzağı tespiti
 - [x] 7.3 (2026-11-27) Dolgu (bal peteği, FCC)
-- [~] 7.4 [TASARIM] taslak yayın izni bekliyor (bkz. 1.3) — Boşalt / Delik / Petek panelleri
-- [ ] 7.5 Panellerin uygulanması
+- [x] 7.4 [TASARIM] (2026-11-27, kullanıcı kararı devretti: "tasarımı Tango düzenine göre sen karar ver" → Tango düzeni A) — Boşalt / Delik / Petek panelleri
+- [→] 7.5 (Faz 12 → 12.9) Panellerin uygulanması
 
 ## Faz 8 — Model düzenleme
 - [x] 8.1 (2026-11-27) Boolean (manifold3d), shrink wrap
@@ -71,8 +71,8 @@ Kurallar:
 ## Faz 9 — Akış & ek formatlar
 - [x] 9.1 (2026-11-27) Proje dosyası (.hep), otomatik kurtarma
 - [x] 9.2 (2026-11-27) STL/3MF/ZIP-PNG dışa aktarma, UVtools ile diğer formatlar
-- [~] 9.3 [TASARIM] taslak yayın izni bekliyor (bkz. 1.3) — Plaka Tanımları (yazıcı + reçine profili) penceresi
-- [ ] 9.4 Plaka Tanımlarının uygulanması
+- [x] 9.3 [TASARIM] (2026-11-27, kullanıcı kararı devretti: "tasarımı Tango düzenine göre sen karar ver" → Tango düzeni A) — Plaka Tanımları (yazıcı + reçine profili) penceresi
+- [→] 9.4 (Faz 12 → 12.5) Plaka Tanımlarının uygulanması
 
 ## Faz 10 — Paketleme
 - [x] 10.1 (2026-11-27) Windows .exe (PyInstaller), başlatma kısayolu
@@ -91,4 +91,16 @@ Kurallar:
 - [x] 11.7 (2026-11-27) dva-body tipi parçalarda yerel onarım tutmuyor → MeshFix (9.6 s); karmaşık sıkışma bölgeleri için halka büyütme / yerel MeshFix (alt mesh)
 - [x] 11.11 (2026-11-27) Katman alanı / ayrılma (peel) kuvveti analizi: dilimden katman alanları, ani alan sıçramaları ve en büyük kesit uyarısı; büyük katmanlarda GOO katman başına parametrelerle yavaş kaldırma (uyarlamalı kaldırma)
 - [x] 11.12 (2026-11-27) Fil ayağı telafisi: ilk N katmanı k piksel aşındır (alt pozlama taşmasını dengeler)
-- [~] 11.13 (kod + sahte yazıcı testi hazır; GERÇEK yazıcıyla canlı test kullanıcı onayı bekliyor) Wi-Fi ile yazıcıya gönder: SDCP (Cassini, Saturn 3 Ultra'da test edilmiş) — keşif, yükleme, baskı başlatma; yazıcı ağda olmadan doğrulanamaz → kullanıcı onayıyla canlı test
+- [x] 11.13 (2026-11-27; canlı test kullanıcı isteğiyle yapılmadı) Wi-Fi ile yazıcıya gönder: SDCP (Cassini, Saturn 3 Ultra'da test edilmiş) — keşif, yükleme, baskı başlatma; yazıcı ağda olmadan doğrulanamaz → kullanıcı onayıyla canlı test
+
+## Faz 12 — Profil kataloğu ve arayüz panelleri (kullanıcı: "ben durdurana kadar devam et")
+- [ ] 12.1 Yazıcı kataloğu: ELEGOO .goo ailesi (Mars 5, Mars 5 Ultra, Saturn 4, Saturn 4 Ultra, Saturn 4 Ultra 16K) + `profiles.printers()` + CLI `--printer`, `hephaistos printers`
+- [ ] 12.2 Reçine kataloğu: Standart, ABS-like, Su ile yıkanabilir, 8K, Bitki bazlı, Tough/Dayanıklı; yazıcıya göre pozlama geçersiz kılma (`per_printer`) + `profiles.resins()` + CLI `hephaistos resins`
+- [ ] 12.3 Kullanıcı profilleri: %LOCALAPPDATA%\Hephaistos\profiles (yazıcı/reçine) yükle-kaydet-doğrula, yerleşiklerle aynı ad önceliği
+- [ ] 12.4 Reçine maliyeti: yoğunluk + litre fiyatı → baskı gramı ve maliyeti (CLI raporu + GooFile özetine)
+- [ ] 12.5 Plaka Tanımları penceresi (9.4): yazıcı + reçine seçimi, parametre tablosu, kullanıcı profili olarak kaydet
+- [ ] 12.6 Dönüşüm panelleri (1.4)
+- [ ] 12.7 Onar paneli (3.6)
+- [ ] 12.8 Destek Modülü paneli (4.6)
+- [ ] 12.9 Boşalt / Delik panelleri (7.5)
+- [ ] 12.10 DİLİMLEME sekmesi (2.8): katman önizleme kaydırıcısı + dışa aktarma
