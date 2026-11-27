@@ -58,3 +58,31 @@ def test_slice_formats_by_extension(tmp_path, monkeypatch):
     monkeypatch.setattr(uvtools, "find", lambda: None)
     assert main(["slice", str(p), "-o", str(tmp_path / "k.ctb")]) == 2  # UVtools yok → açık hata
     assert (tmp_path / "k.goo").exists()  # ara .goo yine de üretildi
+
+
+def test_slice_hep_project_all_plates_uses_project_profiles(tmp_path):
+    import trimesh
+    from hephaistos.cli import main
+    from hephaistos.core import profiles
+    from hephaistos.core import project as P
+    from hephaistos.core.formats import goo
+    from hephaistos.core.scene import Scene
+    sc = Scene(profiles.printer("mars5ultra"))
+    a = trimesh.creation.box((10, 10, 1)); a.apply_translation((40, 30, 0.5))
+    b = trimesh.creation.box((10, 10, 2)); b.apply_translation((40, 30, 1.0))
+    sc.add("a", a, center=False)
+    sc.add("b", b, center=False)
+    sc.objects[1].plate = 2                      # plaka 2 boş, plaka 3 dolu
+    sc.plate_count = 3
+    r = dict(profiles.resin().data, exposure_s=3.3)
+    hep = tmp_path / "p.hep"
+    P.save(sc, hep, resin_id="normal", extra={"resin_data": r})
+    out = tmp_path / "o.goo"
+    assert main(["slice", str(hep), "-o", str(out), "--all"]) == 0
+    g1, g3 = goo.GooFile.read(tmp_path / "o_plaka1.goo"), goo.GooFile.read(tmp_path / "o_plaka3.goo")
+    assert not (tmp_path / "o_plaka2.goo").exists()
+    assert g1.params["total_layers"] == 20 and g3.params["total_layers"] == 40
+    assert g1.width == 8520                                 # projenin yazıcısı (Mars 5 Ultra)
+    assert abs(g1.params["exposure_time"] - 3.3) < 1e-6     # projenin reçine verisi
+    assert main(["slice", str(hep), "-o", str(tmp_path / "x.goo"), "--plate", "1", "--printer", "saturn3ultra"]) == 0
+    assert goo.GooFile.read(tmp_path / "x.goo").width == 11520   # açık bayrak önceliklidir

@@ -446,3 +446,8 @@ aracı hâlâ eksik. CLI .hep/.vxp projelerinden dilimleme yapamıyor. Faz 16'ya
   tıkla → mesafe (büyük punto) ve ΔX/ΔY/ΔZ; noktalar vurgu renginde küre + çizgi; üçüncü tık yeni ölçüm;
   başka araca geçince/kapatınca seçim modu kapanır ve işaretler silinir. Kılavuza eklendi. Test: 3-4-12 → 13 mm,
   sıfırlama, araç değişiminde temizleme; 3B duman testi.
+- **16.4 CLI proje dilimleme** — `hephaistos slice proje.hep|tango.vxp [--plate N | --all]`: .hep projesinden
+  plakayı konum ve desteklerle dilimler; `--all` her dolu plakayı `ad_plakaN.goo` olarak yazar (boş plakalar
+  atlanır). `--printer/--resin` verilmezse .hep projesinin yazıcısı ve kayıtlı reçine verisi kullanılır; açık
+  bayrak önceliklidir. Test: 3 plakalı (biri boş) Mars 5 Ultra projesi → 2 dosya, doğru katman sayısı,
+  çözünürlük 8520 ve projedeki 3.3 s pozlama; `--printer` geçersiz kılması.

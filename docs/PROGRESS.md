@@ -136,5 +136,5 @@ Kurallar:
 - [x] 16.1 (2026-11-27) Türkçe kullanım kılavuzu docs/KULLANIM.md: kurulum/başlatma, tipik akış (aç → yönlendir → destek → dilimle → .goo), araçlar ve kısayollar, kalibrasyon, sık sorunlar
 - [x] 16.2 (2026-11-27) 3B'de çıkıntı (overhang) görselleştirmesi: kritik açının altındaki yüzler vurgu renginde (aç/kapa, Destek panelinde)
 - [x] 16.3 (2026-11-27) Ölçüm aracı: 3B'de iki nokta seç → mesafe ve ΔX/ΔY/ΔZ
-- [ ] 16.4 CLI: `hephaistos slice proje.hep|proje.vxp --plate N|--all` (projeden doğrudan dilimleme)
+- [x] 16.4 (2026-11-27) CLI: `hephaistos slice proje.hep|proje.vxp --plate N|--all` (projeden doğrudan dilimleme)
 - [ ] 16.5 Faz sonunda paketi yeniden üret + selftest

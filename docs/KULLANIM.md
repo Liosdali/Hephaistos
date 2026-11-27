@@ -117,6 +117,8 @@ Pozlamayı 0.2–0.3 s adımlarla değiştirip tekrar basın; iyi değeri *Profi
 
 ```
 hephaistos slice model.stl -o cikti.goo [--supports] [--tree] [--repair] [--printer saturn3ultra] [--resin normal]
+hephaistos slice proje.hep -o cikti.goo --all     # her dolu plaka ayrı dosya (projenin yazıcı/reçinesiyle)
+hephaistos slice tango.vxp -o cikti.goo --plate 2
 hephaistos info cikti.goo
 hephaistos printers | resins
 hephaistos calibration -o kalibrasyon.stl

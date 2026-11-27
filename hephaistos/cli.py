@@ -19,6 +19,15 @@ def _load_meshes(paths: list[Path], keep_position: bool, plate: int) -> trimesh.
     from .core.formats.vxp import VxpProject
     from .core.scene import Scene
 
+    if len(paths) == 1 and paths[0].suffix.lower() == ".hep":
+        from .core import project as P
+        scene, _ = P.load(paths[0])
+        if not 1 <= plate <= scene.plate_count:
+            raise SystemExit(f"Plaka {plate} yok; projede {scene.plate_count} plaka var.")
+        mesh = scene.plate_mesh(plate - 1)  # konumlar ve destekler projedeki gibi
+        if mesh is None:
+            raise SystemExit(f"Plaka {plate} boş.")
+        return mesh
     if len(paths) == 1 and paths[0].suffix.lower() == ".vxp":
         with VxpProject(paths[0]) as p:
             cells = list(p.plates())
@@ -37,13 +46,54 @@ def _load_meshes(paths: list[Path], keep_position: bool, plate: int) -> trimesh.
     return mesh
 
 
+def project_plates(path: Path) -> list[int]:
+    """Projedeki dolu plakaların 1 tabanlı numaraları (.hep / .vxp)."""
+    if path.suffix.lower() == ".vxp":
+        from .core.formats.vxp import VxpProject
+        with VxpProject(path) as p:
+            return list(range(1, len(p.plates()) + 1))
+    from .core import project as P
+    scene, _ = P.load(path)
+    return [i + 1 for i in range(scene.plate_count) if scene.on_plate(i)]
+
+
+def _project_profiles(a) -> None:
+    """--printer/--resin verilmediyse .hep projesinin yazıcı ve reçinesini kullan."""
+    src = Path(a.inputs[0]) if len(a.inputs) == 1 else None
+    if src is not None and src.suffix.lower() == ".hep" and (a.printer is None or a.resin is None):
+        import json
+        import zipfile
+        doc = json.loads(zipfile.ZipFile(src).read("project.json").decode("utf-8"))
+        a.printer = a.printer or doc.get("printer", "saturn3ultra")
+        if a.resin is None and (doc.get("extra") or {}).get("resin_data"):
+            a._resin_data = doc["extra"]["resin_data"]
+        a.resin = a.resin or doc.get("resin", "normal")
+    a.printer = a.printer or "saturn3ultra"
+    a.resin = a.resin or "normal"
+
+
 def cmd_slice(a) -> int:
     from .core import profiles
     from .core.slicing.export_goo import export_goo, format_duration
 
+    if getattr(a, "all_plates", False):
+        import copy
+        if len(a.inputs) != 1 or Path(a.inputs[0]).suffix.lower() not in (".hep", ".vxp"):
+            raise SystemExit("--all yalnız tek bir .hep veya .vxp projesiyle kullanılır")
+        out = Path(a.output)
+        rc = 0
+        for n in project_plates(Path(a.inputs[0])):
+            b = copy.copy(a)
+            b.all_plates, b.plate = False, n
+            b.output = str(out.with_name(f"{out.stem}_plaka{n}{out.suffix}"))
+            rc |= cmd_slice(b)
+        return rc
+    _project_profiles(a)
     printer = profiles.printer(a.printer)
     resin = (profiles.resin(path=a.resin, printer=a.printer) if a.resin.endswith(".json")
              else profiles.resin(a.resin, printer=a.printer))
+    if getattr(a, "_resin_data", None):
+        resin = profiles.Resin(a._resin_data)
     if a.price_per_liter is not None:
         resin = profiles.Resin(dict(resin.data, price_per_liter=a.price_per_liter))
     mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate)
@@ -181,11 +231,13 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("slice", help="model(ler)i dilimle; çıktı uzantısı biçimi seçer: .goo | .zip (PNG) | .stl/.3mf | .ctb vb. (UVtools)")
     s.add_argument("inputs", nargs="+")
     s.add_argument("-o", "--output", required=True)
-    s.add_argument("--resin", default="normal", help="reçine profili adı veya .json yolu")
+    s.add_argument("--resin", default=None, help="reçine profili adı veya .json yolu")
     s.add_argument("--price-per-liter", type=float, help="reçine litre fiyatı (maliyet hesabı için)")
-    s.add_argument("--printer", default="saturn3ultra", help="yazıcı profili (liste: hephaistos printers)")
+    s.add_argument("--printer", default=None, help="yazıcı profili (liste: hephaistos printers)")
     s.add_argument("--keep-position", action="store_true", help="modeli plakaya ortalamadan konumunu koru")
-    s.add_argument("--plate", type=int, default=1, help=".vxp projelerinde plaka numarası (1'den)")
+    s.add_argument("--plate", type=int, default=1, help=".hep/.vxp projelerinde plaka numarası (1'den)")
+    s.add_argument("--all", dest="all_plates", action="store_true",
+                   help=".hep/.vxp: her dolu plakayı ayrı dosyaya dilimle (ad_plakaN.goo)")
     s.add_argument("--repair", action="store_true", help="dilimlemeden önce otomatik onar")
     s.add_argument("--supports", action="store_true", help="otomatik destek + taban ekle (Z kaldırma ile)")
     s.add_argument("--z-lift", type=float, default=5.0, help="destekli modelde Z kaldırma (mm)")
