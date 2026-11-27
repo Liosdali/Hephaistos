@@ -541,3 +541,32 @@ def test_export_all_plates(app, tmp_path):
     assert [goo.GooFile.read(f).params["total_layers"] for f in sv.last_exported] == [40, 40]
     assert not (tmp_path / "proje_plaka3.goo").exists()
     w.close()
+
+
+def test_antialiasing_option_exports_grey_goo(app, tmp_path):
+    import numpy as np
+    from hephaistos.app.plate_settings import PlateSettingsDialog
+    from hephaistos.core.formats import goo
+    w = MainWindow(use_3d=False)
+    d = PlateSettingsDialog(w, w.printer, w.resin)
+    assert d.aa.currentData() == 1                                     # varsayılan kapalı
+    d.aa.setCurrentIndex(d.aa.findData(2))
+    p, r = d.result_profiles()
+    assert r["anti_aliasing"] and r["anti_aliasing_level"] == 2
+    w.apply_profiles(p, r)
+    cyl = trimesh.creation.cylinder(radius=5, height=1, sections=64)
+    cyl.apply_translation((60, 40, 0.5))
+    f = tmp_path / "aa.goo"
+    st = tmp_path / "aa.stl"
+    cyl.export(st)
+    w.load_paths([st])
+    w._module_changed(1)
+    w.slice_view.export(f)
+    g = goo.GooFile.read(f)
+    bm = g.layer_bitmap(5)
+    grey = ((bm > 0) & (bm < 255)).sum()
+    assert grey > 100 and g.header["anti_aliasing_level"] == 2          # kenarlarda ara tonlar
+    assert abs((bm.astype(float) / 255).sum() * 0.019 * 0.024 - np.pi * 25) < 1.0   # alan korunur
+    d2 = PlateSettingsDialog(w, w.printer, w.resin)
+    assert d2.aa.currentData() == 2                                    # geri okunur
+    w.close()

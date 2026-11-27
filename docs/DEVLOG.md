@@ -393,3 +393,8 @@ aktarılıyor; dilimleme tek iş parçacığında 6 s (D.va); AA çekirdekte var
   numba kararlı sayma sıralaması (`_bucket`). D.va plakası (3.8 M üçgen, 46 M kesit parçası): 5.1 s → 1.46 s,
   sonuç tek iş parçacıklı sürümle bit düzeyinde aynı (test). DİLİMLEME sekmesi toplamı 13 s → 8.8 s; kalan
   süre önizleme rasterleştirme + ada doğrulama (sonraki iyileştirme adayı). Tango karşılaştırma testleri geçiyor.
+- **14.5 Kenar yumuşatma (AA)** — Plaka Tanımları'na "Kenar yumuşatma" seçimi (Kapalı / 2× / 4× alt
+  örnekleme) eklendi; reçine verisine `anti_aliasing` + `anti_aliasing_level` olarak yazılır, projeyle saklanır
+  ve pencere yeniden açıldığında geri okunur. GOO doğrulaması: 2× ile dışa aktarılan Ø10 mm silindir katmanında
+  kenarlarda >100 gri ton pikseli, başlıkta anti_aliasing_level=2, gri değerlerle ağırlıklı alan πr²'ye 1 mm²
+  içinde eşit (RLE gri kodlaması gidiş-dönüş doğru). Yazıcıda gerçek baskı denemesi yapılmadı.

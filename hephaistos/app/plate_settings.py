@@ -10,7 +10,7 @@ import re
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -18,6 +18,8 @@ from ..core import profiles
 from . import theme
 
 # (anahtar yolu, etiket, birim, min, max, ondalık; ondalık None = tamsayı)
+AA_LEVELS = [(1, "Kapalı"), (2, "2× (4 alt örnek)"), (4, "4× (16 alt örnek)")]
+
 RESIN_FIELDS = [
     (("layer_thickness_mm",), "Katman kalınlığı", "mm", 0.01, 0.3, 3),
     (("bottom_layers",), "Alt katman sayısı", "", 0, 20, None),
@@ -93,6 +95,12 @@ class PlateSettingsDialog(QDialog):
             w.setMinimumWidth(130)
             self.fields[path] = w
             form.addRow(label, w)
+        self.aa = QComboBox()
+        for lvl, text in AA_LEVELS:
+            self.aa.addItem(text, lvl)
+        self.aa.setToolTip("Kenar yumuşatma: katman kenarları gri tonlu pozlanır (alt örnekleme). Basamaklanmayı "
+                           "azaltır; dilimleme ve dosya boyutu artar.")
+        form.addRow("Kenar yumuşatma", self.aa)
         right = QVBoxLayout()
         right.addWidget(_section("Yazıcı bilgisi"))
         right.addWidget(self.printer_info)
@@ -178,6 +186,8 @@ class PlateSettingsDialog(QDialog):
             except (KeyError, IndexError, TypeError):
                 continue
             w.setValue(int(v) if isinstance(w, QSpinBox) else float(v))
+        lvl = int(data.get("anti_aliasing_level", 1) or 1) if data.get("anti_aliasing") else 1
+        self.aa.setCurrentIndex(max(0, self.aa.findData(lvl)))
 
     def result_profiles(self) -> tuple[profiles.Printer, profiles.Resin]:
         p = profiles.printer(self._pid())
@@ -188,6 +198,8 @@ class PlateSettingsDialog(QDialog):
             except (KeyError, IndexError, TypeError):
                 continue
             _set(data, path, w.value())
+        lvl = int(self.aa.currentData())
+        data["anti_aliasing"], data["anti_aliasing_level"] = lvl > 1, lvl
         return p, profiles.Resin(data)
 
     def save_profile(self) -> bool:
