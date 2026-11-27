@@ -428,3 +428,9 @@ DİLİMLEME açılışında kalan 7 s önizleme rasterleştirmesi tek iş parça
   katmanı" kendi başlangıcından bir önce kurar → sıralı sürümle aynı sonuç; test ile doğrulandı), ada adaylarının
   tam çözünürlük doğrulaması da paralel. D.va plakası DİLİMLEME açılışı: 13 s (13.3) → 8.8 s (14.4) → 4.0 s.
   Sonuçlar (alanlar, gerçek adalar 134/367/375) değişmedi.
+- **15.7 Paket** — Yeniden üretildi; selftest OK, 3B açılış hatasız.
+
+## 2026-11-27 — Faz 16 (tarama)
+Araçların tümü uygulandı. Kullanıcı deneme baskısını kendisi yapacak: uygulamanın nasıl kullanılacağını
+anlatan Türkçe bir kılavuz yok (en önemli eksik). Tango'da olup bizde olmayan görsel çıkıntı analizi ve ölçüm
+aracı hâlâ eksik. CLI .hep/.vxp projelerinden dilimleme yapamıyor. Faz 16'ya eklendi.
