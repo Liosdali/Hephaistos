@@ -88,4 +88,4 @@ Kurallar:
 - [x] 11.6 (2026-11-27, kısmi) Paket boyutu 875 → 815 MB (güvenli budama)
 - [ ] 11.10 Paket < 400 MB: VTK yalnız kullanılan modüller (viskores filtreleri, hacim render vb. hariç) + llvmlite yerine numba AOT ya da kritik çekirdekleri Cython; her adımda selftest
 - [x] 11.0 (2026-11-27, kısmi) Onarım hızı: dva-head 13.5→3.4 s, leg 6.8→3.0 s
-- [ ] 11.7 dva-body tipi parçalarda yerel onarım tutmuyor → MeshFix (9.6 s); karmaşık sıkışma bölgeleri için halka büyütme / yerel MeshFix (alt mesh)
+- [x] 11.7 (2026-11-27) dva-body tipi parçalarda yerel onarım tutmuyor → MeshFix (9.6 s); karmaşık sıkışma bölgeleri için halka büyütme / yerel MeshFix (alt mesh)

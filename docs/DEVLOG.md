@@ -216,3 +216,8 @@ Her kayıt: tarih-saat · madde · ne yapıldı · test sonucu · commit · notl
   duyuyor); 15 s "açık kaldı mı" kontrolü bunu yakalamadı çünkü pencereli exe hata kutusuyla açık kalıyor.
   `--selftest` artık 3B görünüm içe aktarma zincirini de doğruluyor; paket hatasız açılıyor (Traceback 0).
   400 MB hedefi daha derin iş gerektiriyor → 11.10.
+- **11.7 Yerel onarım tamamlandı** — dva-body'de kök neden: sıkışma köşesinden iki kez geçen döngü merkezden
+  yelpazelenince "köşe–merkez" kenarı 4 üçgende paylaşılıyor → yeni manifold olmayan kenar. Döngü takibi
+  tekrar eden köşede alt döngüyü ayırıp ayrı kapatacak şekilde düzeltildi. **D.va'nın 19 parçasının tamamı**
+  yerel onarımla temiz: MeshFix'e düşen 0, en uzun 3.2 s (önce 13.5 s), toplam 23.7 s, hacim farkı ≤ %0.32.
+  Test: tüm paket geçti.

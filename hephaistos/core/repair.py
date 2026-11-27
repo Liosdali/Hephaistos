@@ -62,26 +62,39 @@ def fill_loops(mesh: trimesh.Trimesh, max_loop: int = 400) -> int:
     faces = [mesh.faces]
     n = len(mesh.vertices)
     filled = 0
+    loops: list[list[int]] = []
     for start in list(out_edges):
         while out_edges.get(start):
             loop = [start]
+            pos = {start: 0}
             cur = out_edges[start].pop()
             ok = True
             while cur != start:
+                if cur in pos:  # sıkışma köşesi: aradaki alt döngüyü ayır, ayrı kapat
+                    i = pos[cur]
+                    sub = loop[i:]
+                    if len(sub) >= 3:
+                        loops.append(sub)
+                    for v in loop[i + 1:]:
+                        pos.pop(v, None)
+                    loop = loop[:i + 1]
+                else:
+                    pos[cur] = len(loop)
+                    loop.append(cur)
                 if not out_edges.get(cur) or len(loop) > max_loop:
                     ok = False
                     break
-                loop.append(cur)
-                cur = out_edges[cur].pop()  # sıkışma köşesinde kenarlar teker teker tüketilir
-            if not ok or len(loop) < 3:
-                continue
-            c = mesh.vertices[loop].mean(axis=0)
-            verts.append(c[None])
-            ci = n
-            n += 1
-            L = len(loop)
-            faces.append(np.array([[loop[i], loop[(i + 1) % L], ci] for i in range(L)]))
-            filled += 1
+                cur = out_edges[cur].pop()
+            if ok and len(loop) >= 3:
+                loops.append(loop)
+    for loop in loops:
+        c = mesh.vertices[loop].mean(axis=0)
+        verts.append(c[None])
+        ci = n
+        n += 1
+        L = len(loop)
+        faces.append(np.array([[loop[i], loop[(i + 1) % L], ci] for i in range(L)]))
+        filled += 1
     if filled:
         new = trimesh.Trimesh(np.vstack(verts), np.vstack(faces), process=False)
         mesh.vertices, mesh.faces = new.vertices, new.faces
