@@ -119,5 +119,5 @@ def test_elephant_foot_compensation(tmp_path):
     comp = export_goo(box, tmp_path / "b.goo", resin=r)
     a, b = goo.GooFile.read(tmp_path / "a.goo"), goo.GooFile.read(tmp_path / "b.goo")
     n0a, n0b = (a.layer_bitmap(0) > 0).sum(), (b.layer_bitmap(0) > 0).sum()
-    assert n0b < n0a * 0.97                     # alt katman küçüldü
+    assert n0b < n0a * 0.98                     # 3 px aşındırma: (526-6)(416-6)/(526·416) ≈ 0.974
     assert (a.layer_bitmap(10) > 0).sum() == (b.layer_bitmap(10) > 0).sum()  # üst katmanlar aynı
