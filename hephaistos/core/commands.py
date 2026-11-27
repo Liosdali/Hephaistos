@@ -187,3 +187,22 @@ class SetSupports(Command):
     def undo(self) -> None:
         for o, (m, s, a) in zip(self.objects, self.old):
             o.matrix, o.supports, o.anchors = m, s, a
+
+
+@dataclass
+class SetAttribute(Command):
+    """Nesnelerin basit bir özniteliğini değiştirir (ad, görünürlük…)."""
+    objects: list[SceneObject]
+    name: str
+    values: list
+    text: str = "özellik"
+    old: list = field(default_factory=list)
+
+    def do(self) -> None:
+        self.old = [getattr(o, self.name) for o in self.objects]
+        for o, v in zip(self.objects, self.values):
+            setattr(o, self.name, v)
+
+    def undo(self) -> None:
+        for o, v in zip(self.objects, self.old):
+            setattr(o, self.name, v)

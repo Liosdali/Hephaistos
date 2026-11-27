@@ -321,3 +321,30 @@ def test_slicing_tab_preview_and_export(app, tmp_path):
     w._module_changed(0)
     assert sv.isHidden() and not w.toolbar.isHidden()
     w.close()
+
+
+def test_object_list_operations(app, tmp_path):
+    p = tmp_path / "k.stl"
+    trimesh.creation.box((10, 10, 10)).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p, p])
+    assert w.delete_selected() == 0 and len(w.scene.objects) == 2       # seçim yoksa hiçbir şey silinmez
+    w.obj_list.item(0).setSelected(True)
+    o = w.explicit_selection()[0]
+    w.rename_object(o, "  Kafa  ")
+    assert o.name == "Kafa" and w.obj_list.item(0).text() == "Kafa"
+    w.toggle_visible()
+    assert not o.visible and "(gizli)" in w.obj_list.item(0).text()
+    w.toggle_visible()
+    assert o.visible
+    w.duplicate_selected()
+    assert len(w.scene.objects) == 3
+    w.obj_list.clearSelection()
+    w.obj_list.item(0).setSelected(True)
+    assert w.delete_selected() == 1 and len(w.scene.objects) == 2
+    w.undo()
+    assert len(w.scene.objects) == 3
+    while w.history.can_undo:
+        w.undo()
+    assert o.name != "Kafa" and o not in w.scene.objects or o.name != "Kafa"   # adlandırma da geri alındı
+    w.close()

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import (
     QButtonGroup, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QMainWindow, QMessageBox, QPushButton, QSlider, QToolButton, QVBoxLayout, QWidget,
@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from ..core import mesh_io, profiles
 from ..core import transform as T
-from ..core.commands import AddObjects, SetMatrices, SetPlacements, UndoStack
+from ..core.commands import AddObjects, RemoveObjects, SetAttribute, SetMatrices, SetPlacements, UndoStack
 from ..core import arrange as A
 from ..core import project as P
 from ..core.scene import Scene
@@ -226,6 +226,16 @@ class MainWindow(QMainWindow):
         self.obj_panel.hide()
         self.obj_list.setSelectionMode(QListWidget.ExtendedSelection)
         self.obj_list.itemSelectionChanged.connect(self._selection_changed)
+        self.obj_list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.obj_list.customContextMenuRequested.connect(self._object_menu)
+        self.obj_list.itemDoubleClicked.connect(lambda it: self.rename_dialog())
+        for seq, fn in [(QKeySequence.Delete, self.delete_selected), (QKeySequence("F2"), self.rename_dialog),
+                        (QKeySequence("Ctrl+D"), self.duplicate_selected)]:
+            a = QAction(self.obj_list)
+            a.setShortcut(seq)
+            a.setShortcutContext(Qt.WidgetWithChildrenShortcut)
+            a.triggered.connect(fn)
+            self.obj_list.addAction(a)
 
         from .transform_panel import TITLES, TransformPanel
         self._tf_titles = TITLES
@@ -398,6 +408,60 @@ class MainWindow(QMainWindow):
         self.active_tool = None
         for b in self.tool_buttons.values():
             b.setChecked(False)
+
+    # ------------------------------------------------------------ nesne listesi işlemleri
+    def explicit_selection(self) -> list:
+        """Yalnız listede gerçekten seçili nesneler (silme gibi yıkıcı işlemler için; boşsa boş)."""
+        ids = self._selected_ids()
+        return [o for o in self.scene.on_plate(self.current_plate) if o.id in ids]
+
+    def delete_selected(self) -> int:
+        objs = self.explicit_selection()
+        if objs:
+            self.history.push(RemoveObjects(self.scene, objs, "sil"))
+            self.hint.setText(f"{len(objs)} nesne silindi (Ctrl+Z ile geri alınır)")
+        return len(objs)
+
+    def rename_object(self, o, name: str) -> None:
+        name = name.strip()
+        if name and name != o.name:
+            self.history.push(SetAttribute([o], "name", [name], "yeniden adlandır"))
+
+    def rename_dialog(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+        objs = self.explicit_selection()
+        if len(objs) != 1:
+            return
+        name, ok = QInputDialog.getText(self, "Yeniden adlandır", "Ad:", text=objs[0].name)
+        if ok:
+            self.rename_object(objs[0], name)
+
+    def toggle_visible(self) -> None:
+        objs = self.explicit_selection()
+        if objs:
+            show = not all(o.visible for o in objs)
+            self.history.push(SetAttribute(objs, "visible", [show] * len(objs), "göster" if show else "gizle"))
+
+    def duplicate_selected(self) -> None:
+        objs = self.explicit_selection()
+        if not objs:
+            return
+        copies = [c for o in objs for c in A.duplicate(o, 1)]
+        self.history.push(AddObjects(self.scene, copies, "çoğalt"))
+        self.arrange_plate()
+
+    def _object_menu(self, pos) -> None:
+        from PySide6.QtWidgets import QMenu
+        objs = self.explicit_selection()
+        if not objs:
+            return
+        m = QMenu(self)
+        m.addAction("Yeniden adlandır\tF2", self.rename_dialog).setEnabled(len(objs) == 1)
+        m.addAction("Çoğalt\tCtrl+D", self.duplicate_selected)
+        m.addAction("Göster" if not all(o.visible for o in objs) else "Gizle", self.toggle_visible)
+        m.addSeparator()
+        m.addAction("Sil\tDel", self.delete_selected)
+        m.exec(self.obj_list.mapToGlobal(pos))
 
     def toggle_objects(self) -> None:
         self.obj_panel.setVisible(not self.obj_panel.isVisible())
@@ -651,8 +715,10 @@ class MainWindow(QMainWindow):
         self.obj_list.blockSignals(True)
         self.obj_list.clear()
         for o in self.scene.on_plate(getattr(self, "current_plate", 0)):
-            it = QListWidgetItem(o.name, self.obj_list)
+            it = QListWidgetItem(o.name if o.visible else f"{o.name}  (gizli)", self.obj_list)
             it.setData(Qt.UserRole, o.id)
+            if not o.visible:
+                it.setForeground(QColor(theme.MUTED))
             it.setSelected(o.id in keep)
         self.obj_list.blockSignals(False)
         if getattr(self, "tool_panel", None) is not None and not self.tool_panel.isHidden():

@@ -335,3 +335,7 @@ silme/yeniden adlandırma yok (listeden yalnız seçim), araçlar yalnız fareyl
 desteksiz adaları göstermiyor (Tango'da kırmızı vurgu var), yeni reçine profilleri "başlangıç değeri" olduğu
 için kalibrasyon parçası gerekli, ayarlar dişlisi işlevsiz, ve .exe paketi yeni panelleri içermiyor.
 Bu maddeler Faz 13'e eklendi.
+- **13.1 Nesne listesi işlemleri** — Sağ tık menüsü (Yeniden adlandır F2 / çift tık, Çoğalt Ctrl+D,
+  Gizle/Göster, Sil Del); kısayollar yalnız liste odaktayken çalışır (sayı kutularında Del'i çalmaz). Yıkıcı
+  işlemler yalnız gerçekten seçili nesnelere uygulanır (seçim yoksa "plakadaki tümü" varsayılanı burada YOK).
+  Gizli nesneler listede soluk "(gizli)" etiketiyle. Yeni `SetAttribute` komutu; hepsi geri alınabilir.
