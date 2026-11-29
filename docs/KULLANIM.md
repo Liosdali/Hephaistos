@@ -50,6 +50,7 @@ tık kaydır · tekerlek yakınlaştır. Sağ üstteki **görünüm küpünün**
 6. **Destek** (`U`) — *Otomatik Destek*. Hesaplama arka planda çalışır (pencere donmaz; düğmede
    *Hesaplanıyor…* ve altta kaçıncı nesnede olduğu yazar; D.va'nın 350 bin üçgenli bir parçası ~2 s).
    Bittiğinde panel kalan desteksiz adaları **listeler**: birine tıklayınca kamera adaya alttan bakar, ada her zaman önde görünen turuncu **ada** etiketiyle işaretlenir; *Buraya destek ekle* oraya temas noktası koyar. Tek tık hazırla'nın bulduğu adalar da bu listeye gelir. Gerekirse *Elle düzenle* (açıkken temas noktaları 3B'de turuncu noktalar olarak görünür; panel kapanınca kip de kapanır). İki kipi var:
+   - Düzenlenen nesne panelde yazar; başka bir nesnenin desteğine 3B'de tıklamak hedefi o nesneye çevirir.
    - **Seç** (varsayılan): desteğe tık → seçilir ve sarı vurgulanır; Ctrl+tık → seçime ekle/çıkar; Shift+sürükle → kutunun içindeki destekler; Ctrl+A → tümü. **Delete** (ya da paneldeki *Seçileni sil*) seçilenleri siler — hepsi tek geri-al adımı; Esc seçimi bırakır (ikinci Esc paneli kapatır). Panelde kaç destek seçili olduğu ve yükseklikleri yazar.
    - **Nokta ekle**: modele tık → nokta ekle, Shift+tık → sil; hesaplama sürerken yapılan tıklamalar birikir ve tek hesaplamada, tek geri-al adımıyla uygulanır. **Fırça** (*Nokta ekle* kipinde): Ctrl+sürükle geniş bölgeye aralıklı nokta ekler, Ctrl+Shift+sürükle siler (tüm darbe tek geri-al). Birden çok plakadaki tüm modellere tek seferde destek için panelde *Tüm plakalardaki nesneler*'i işaretleyin.
 7. **Dilimle** (`Ctrl+E`) — katmanları kaydırıcıyla inceleyin. **Kırmızı** bölgeler desteksiz başlayan
@@ -89,6 +90,8 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | ◫ Dik izdüşüm | `V` | perspektifsiz görünüm (ölçüler ve hizalar bozulmaz); tekrar basınca perspektif |
 | Dilimle | `Ctrl+E` | DİLİMLEME sekmesi |
 | Paneli kapat | `Esc` | DİLİMLEME'den HAZIRLIK'a döner |
+
+Uzun işlerde (Otomatik destek, Tek tık hazırla, Diz, pozlama merdiveni) 3B görünümün tepesinde ince bir ilerleme çizgisi ve üst ortada iş adı, n / N ve geçen süreyi gösteren bir şerit çıkar; *Durdur* işi keser (sahne değişmez). Görünüm bu sırada kullanılabilir.
 
 Nesne listesi (sağ tık): yeniden adlandır (`F2`), çoğalt, gizle/göster, sil (`Del`).
 Araçlar listede seçili nesnelere uygulanır; seçim yoksa plakadaki tüm nesnelere (silme hariç).

@@ -36,6 +36,10 @@ from ..core.supports.points import transform_anchors  # noqa: E402,F401 — çek
 BASES = [("projected", "İzdüşüm"), ("convex", "Dışbükey"), ("none", "Yok")]
 
 
+class _Stopped(Exception):
+    """Otomatik destek kullanıcı tarafından durduruldu."""
+
+
 def _spin(lo, hi, val, dec, suffix):
     s = QDoubleSpinBox()
     s.setRange(lo, hi)
@@ -65,6 +69,9 @@ class SupportPanel(QWidget):
         # destek yolları (tıklanan desteği bulmak / vurgulamak için): id(nesne) → (zayıf başvuru temas noktaları,
         # [(yerel temas noktası, yerel çoklu çizgi)]); yol bilinmeyen destek için temas noktasından dikey çizgi
         self._paths: dict[int, tuple] = {}
+        self._edit_obj = None                    # 3B'de tıklanarak seçilen düzenleme hedefi (yoksa ilk uygun)
+        self._cancel_ev: threading.Event | None = None
+        self._job = None                         # yükleniyor şeridindeki iş
         self._progress.connect(self._on_progress)
         self._done.connect(self._on_done)
         self._edit_done.connect(self._on_edit_done)
@@ -237,6 +244,11 @@ class SupportPanel(QWidget):
             self.edit_btn.setChecked(False)
         state = f"{len(objs)} nesne seçili, {n} tanesi destekli" if objs else "Nesne yok"
         self.info.setText(state + (f"<br>{self._last}" if self._last else ""))
+        if hasattr(self, "target_label"):     # seçim kartı, hedef etiketi, temas noktaları hep güncel (#7, #9)
+            self._update_target_label()
+            if self.edit_btn.isChecked():
+                self._show_anchor_points()
+            self._refresh_selection()
 
     # ------------------------------------------------------------ otomatik destek
     def _snapshot(self, objs) -> list[tuple]:
@@ -252,11 +264,14 @@ class SupportPanel(QWidget):
         return jobs
 
     @staticmethod
-    def _compute(jobs: list[tuple], s: SupportSettings, progress=None) -> list[dict]:
-        """Ağır kısım (arayüze dokunmaz): destek üretimi + kalan ada doğrulaması."""
+    def _compute(jobs: list[tuple], s: SupportSettings, progress=None, cancel=None) -> list[dict]:
+        """Ağır kısım (arayüze dokunmaz): destek üretimi + kalan ada doğrulaması. `cancel` ayarlanırsa nesneler
+        arasında durur (_Stopped) — sonuç uygulanmaz, sahne değişmez."""
         from ..core.supports.base import verify_support
         out = []
         for k, (_, _, base_m, world) in enumerate(jobs):
+            if cancel is not None and cancel.is_set():
+                raise _Stopped()
             if progress is not None:
                 progress(k, len(jobs))
             lifted, res = auto_support(world, s)
@@ -320,11 +335,17 @@ class SupportPanel(QWidget):
         jobs = self._snapshot(objs)
         s = self.settings()
         self._set_busy_ui(True, f"Destek hesaplanıyor… (1/{len(jobs)} nesne)")
+        self._cancel_ev = cancel = threading.Event()
+        strip = getattr(self.win, "jobs", None)
+        self._job = strip.start("Otomatik destek", total=len(jobs), cancel=self.cancel_run) if strip else None
+        self._job_names = [j[0].name for j in jobs]
 
         def work():
             try:
-                res = self._compute(jobs, s, progress=lambda k, n: self._progress.emit(gen, k, n))
+                res = self._compute(jobs, s, progress=lambda k, n: self._progress.emit(gen, k, n), cancel=cancel)
                 self._done.emit(gen, jobs, res, time.time() - t0, "")
+            except _Stopped:
+                self._done.emit(gen, jobs, None, time.time() - t0, "iptal")
             except Exception as e:  # noqa: BLE001 — arayüzde göster, uygulamayı düşürme
                 import traceback
                 traceback.print_exc()
@@ -342,23 +363,45 @@ class SupportPanel(QWidget):
             self.info.setText(text)
             self.win.hint.setText(text)
 
+    def cancel_run(self) -> None:
+        """Otomatik desteği durdur (sıradaki nesneden önce; sahne değişmez)."""
+        if self._cancel_ev is not None:
+            self._cancel_ev.set()
+
     def _on_progress(self, gen: int, k: int, n: int) -> None:
         if gen == self._gen and self._busy:
             txt = f"Destek hesaplanıyor… ({k + 1}/{n} nesne)"
             self.info.setText(txt)
             self.win.hint.setText(txt)
+            strip = getattr(self.win, "jobs", None)
+            if strip is not None and self._job is not None:
+                names = getattr(self, "_job_names", [])
+                strip.progress(self._job, k, n, names[k] if k < len(names) else "")
 
     def _on_done(self, gen: int, jobs, results, seconds: float, error: str) -> None:
         if gen != self._gen:
             return
         self._busy = False
         self._set_busy_ui(False)
+        self._cancel_ev = None
+        strip, job, self._job = getattr(self.win, "jobs", None), self._job, None
+        if error == "iptal":
+            self._last = f"<span style='color:{theme.ACCENT}'>Durduruldu — sahne değişmedi</span>"
+            self.win.hint.setText("Otomatik destek durduruldu — sahne değişmedi")
+            if strip is not None and job is not None:
+                strip.finish(job, "Durduruldu — sahne değişmedi")
+            self.sync()
+            return
         if error:
             self._last = f"<span style='color:{theme.ACCENT}'>Destek üretilemedi: {error}</span>"
             self.win.hint.setText(f"Destek üretilemedi: {error}")
+            if strip is not None and job is not None:
+                strip.finish(job, "Destek üretilemedi")
             self.sync()
             return
         self.done_stats = self._apply_results(jobs, results, seconds)
+        if strip is not None and job is not None:
+            strip.finish(job, f"Destek hazır · {self.done_stats['anchors']} temas noktası · {seconds:.1f} s")
         self.win.hint.setText(f"Destek hazır: {self.done_stats['anchors']} temas noktası · {seconds:.1f} s")
         self._pump()  # hesaplama sürerken yapılan tıklamalar
 
@@ -401,6 +444,11 @@ class SupportPanel(QWidget):
 
     # ------------------------------------------------------------ elle düzenleme
     def edit_target(self):
+        """Elle düzenlenen nesne: 3B'de tıklananı (plakada ve temas noktalı ise), yoksa seçimdeki ilk uygun."""
+        t = self._edit_obj
+        if (t is not None and t.anchors is not None and any(t is o for o in self.win.scene.objects)
+                and t.plate == self.win.current_plate):
+            return t
         objs = [o for o in self.objects() if o.anchors is not None]
         return objs[0] if objs else None
 
@@ -590,6 +638,8 @@ class SupportPanel(QWidget):
         gen = self._gen
         self.run_btn.setEnabled(False)
         self.win.hint.setText("Destek güncelleniyor…" + (f" ({len(self._edits)} bekliyor)" if self._edits else ""))
+        strip = getattr(self.win, "jobs", None)
+        self._job = strip.start("Destek güncelleniyor") if strip is not None else None
 
         def work():
             try:
@@ -605,6 +655,9 @@ class SupportPanel(QWidget):
         if gen != self._gen:
             return
         self._busy = False
+        strip, tok, self._job = getattr(self.win, "jobs", None), self._job, None
+        if strip is not None and tok is not None:
+            strip.finish(tok, quiet=True)
         self.run_btn.setEnabled(True)
         if error:
             self._edits.clear()
@@ -617,6 +670,8 @@ class SupportPanel(QWidget):
         self._pump()
 
     def _edit_toggled(self, on: bool) -> None:
+        self.target_label.setVisible(on)
+        self._update_target_label()
         self.mode_row.setVisible(on)
         self.select_box_widget.setVisible(on and self.edit_mode == "select")
         if not on:
@@ -657,6 +712,9 @@ class SupportPanel(QWidget):
             mr.addWidget(b, 1)
         self.mode_select.setChecked(True)
         self.mode_select.toggled.connect(lambda _on: self._mode_changed())
+        self.target_label = QLabel("")
+        self.target_label.setWordWrap(True)
+        self.target_label.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
 
         self.select_box_widget = QWidget()
         col = QVBoxLayout(self.select_box_widget)
@@ -689,11 +747,52 @@ class SupportPanel(QWidget):
         help_ = QLabel("Tık: destek seç · Ctrl+tık: seçime ekle/çıkar\nShift+sürükle: kutuyla seç · Ctrl+A: tümü")
         help_.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
         col.addWidget(help_)
+        lay.addWidget(self.target_label)
         lay.addWidget(self.mode_row)
         lay.addWidget(self.select_box_widget)
+        self.target_label.hide()
         self.mode_row.hide()
         self.select_box_widget.hide()
         self._refresh_selection()
+
+    def _update_target_label(self) -> None:
+        o = self.edit_target() if self.edit_btn.isChecked() else None
+        cands = [x for x in self.objects() if x.anchors is not None]
+        if o is None:
+            self.target_label.setText("Düzenlenecek destekli nesne yok")
+        else:
+            self.target_label.setText(f"Düzenlenen: <b style='color:{theme.TEXT}'>{o.name}</b>"
+                                      + (" · başka nesne için 3B'de onun desteğine tıkla" if len(cands) > 1 else ""))
+
+    def view_picked(self, point, oid=None) -> None:
+        """3B'de tık (görünüm nokta + nesne kimliği verir). Tıklanan destekli nesne düzenleme hedefi olur (#9)."""
+        from PySide6.QtCore import Qt as _Qt
+        from PySide6.QtWidgets import QApplication
+        if oid is not None:
+            o = next((x for x in self.win.scene.objects if x.id == oid), None)
+            if o is not None and o.anchors is not None and o is not self.edit_target():
+                self._edit_obj = o
+                self.clear_selection()
+                self._update_target_label()
+                self._show_anchor_points()
+        if point is None:
+            if self.edit_mode == "select":
+                self.click_select(np.array([np.inf, np.inf, np.inf]))
+            return
+        mods = QApplication.keyboardModifiers()
+        if self.edit_mode == "select":
+            self.click_select(point, toggle=bool(mods & _Qt.ControlModifier))
+        elif mods & _Qt.ShiftModifier:
+            self.queue_edit("remove", point, radius=1.5)
+        else:
+            self.queue_edit("add", point)
+
+    def _mode_hint(self) -> str:
+        if self.edit_mode == "select":
+            return ("Seç: tık → destek seç · Ctrl+tık → seçime ekle/çıkar · Shift+sürükle → kutuyla seç "
+                    "· Ctrl+A → tümü · Delete → sil · Esc → bırak")
+        return ("Nokta ekle: tık → nokta ekle · Shift+tık → sil · Ctrl+sürükle → fırçayla ekle "
+                "· Ctrl+Shift+sürükle → fırçayla sil")
 
     @property
     def edit_mode(self) -> str:
@@ -715,13 +814,10 @@ class SupportPanel(QWidget):
             vp.brush_cb = None                 # Ctrl+tık seçime ekler (fırça Nokta ekle kipinde)
             vp.box_cb = lambda rect, add: self.select_box(rect, add)
             vp.key_cb = self._key
-            self.win.hint.setText("Seç: tık → destek seç · Ctrl+tık → seçime ekle/çıkar · Shift+sürükle → kutuyla seç "
-                                  "· Ctrl+A → tümü · Delete → sil · Esc → bırak")
         else:
             vp.brush_cb = self.brush
             vp.box_cb = vp.key_cb = None
-            self.win.hint.setText("Nokta ekle: tık → nokta ekle · Shift+tık → sil · Ctrl+sürükle → fırçayla ekle "
-                                  "· Ctrl+Shift+sürükle → fırçayla sil")
+        self.win.hint.setText(self._mode_hint())
 
     def _key(self, key, mods) -> bool:
         if key in (Qt.Key_Delete, Qt.Key_Backspace):
@@ -734,10 +830,8 @@ class SupportPanel(QWidget):
     @staticmethod
     def _local_paths(res, new_m) -> list:
         """Üretim sonucundaki çubuk yolları → nesnenin yerel koordinatı (taşınınca da geçerli kalsın)."""
-        from ..core.supports.geometry import bar_paths
-        inv = np.linalg.inv(new_m)
-        return [(trimesh.transform_points(a[None], inv)[0], trimesh.transform_points(line, inv))
-                for a, line in bar_paths(res.structure)]
+        from ..core.supports.geometry import local_bar_paths
+        return local_bar_paths(res.structure, new_m)
 
     def _store_paths(self, o, anchors, paths) -> None:
         import weakref
@@ -759,10 +853,12 @@ class SupportPanel(QWidget):
                 k = int(np.argmin(np.linalg.norm(loc - a, axis=1)))
                 if np.linalg.norm(loc[k] - a) < 1e-4:
                     lines[k] = trimesh.transform_points(line, o.matrix)
+        normals = self.world_anchors(o).normals
         for k, line in enumerate(lines):
-            if line is None:              # yol bilinmiyor (ağaç, Tango, Hazırla): temas noktasından plakaya dikey
-                p = wa[k]
-                lines[k] = np.array([p, [p[0], p[1], 0.0]])
+            if line is None:              # yol bilinmiyor (ör. ağaç gövdeleri): uç normal yönünde, sonra dikey
+                p, n = wa[k], normals[k]
+                tip = p + n * 1.5 if n[2] < -0.3 else p - np.array([0.0, 0.0, 1.5])
+                lines[k] = np.array([p, tip, [tip[0], tip[1], 0.0]])
         return lines
 
     @staticmethod
@@ -802,7 +898,12 @@ class SupportPanel(QWidget):
         o = self.edit_target()
         if o is None:
             return
-        k = self.pick_support(o, point)
+        vp = self.win.viewport
+        ok = bool(np.all(np.isfinite(point)))
+        radius = 1.5
+        if vp is not None and ok:          # tolerans ekrana göre: ~10 piksel (uzaktan bakınca da tutsun)
+            radius = max(1.5, 10 * vp.pixel_size_at(np.asarray(point, float) + (vp.plate_offset(o.plate), 0, 0)))
+        k = self.pick_support(o, point, radius=radius) if ok else None
         cur = set(self.selected_indices())
         if k is None:
             if not toggle:
@@ -875,6 +976,8 @@ class SupportPanel(QWidget):
         if n:
             self.win.hint.setText(f"{n} destek seçili — Delete: sil (tek geri-al adımı) · Ctrl+tık: seçime ekle/çıkar "
                                   "· Esc: seçimi bırak · Ctrl+Z: geri al")
+        elif "destek seçili" in self.win.hint.text():   # seçim bitince eski sayı ipucunda kalmasın (#7)
+            self.win.hint.setText(self._mode_hint() if self.edit_btn.isChecked() else "")
 
     # ------------------------------------------------------------ fırça (Lychee support painting)
     _stroke: list | None = None
@@ -896,14 +999,5 @@ class SupportPanel(QWidget):
                                 radius=self.spacing.value() * 0.75)
 
     def _picked(self, point) -> None:
-        from PySide6.QtCore import Qt as _Qt
-        from PySide6.QtWidgets import QApplication
-        if point is None:
-            return
-        if self.edit_mode == "select":
-            self.click_select(point, toggle=bool(QApplication.keyboardModifiers() & _Qt.ControlModifier))
-            return
-        if QApplication.keyboardModifiers() & _Qt.ShiftModifier:
-            self.queue_edit("remove", point, radius=1.5)
-        else:
-            self.queue_edit("add", point)
+        vp = self.win.viewport
+        self.view_picked(point, vp.last_pick_oid if vp is not None else None)

@@ -70,6 +70,14 @@ def bar_paths(structure: "SupportStructure") -> list[tuple[np.ndarray, np.ndarra
     return out
 
 
+def local_bar_paths(structure: "SupportStructure", matrix) -> list[tuple[np.ndarray, np.ndarray]]:
+    """bar_paths → nesnenin YEREL koordinatı (`matrix`: nesnenin destekli dünya matrisi). Diz ile taşınınca da
+    geçerli kalsın diye arayüz yolları yerel tutar."""
+    inv = np.linalg.inv(np.asarray(matrix, float))
+    return [(trimesh.transform_points(a[None], inv)[0], trimesh.transform_points(line, inv))
+            for a, line in bar_paths(structure)]
+
+
 @dataclass
 class SupportStructure:
     bars: list[Bar] = field(default_factory=list)

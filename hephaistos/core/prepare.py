@@ -81,6 +81,8 @@ class PrepareResult:
     # nesne başına kalan desteksiz adalar (dünya koordinatı, son durumda); destek adımı o nesnede
     # çalışmadıysa None (bilinmiyor) — arayüz ada gezginine ve uygunluk rozetine aktarır
     islands: list = None
+    # nesne başına destek yolları (yerel; elle düzenlemede tıklanan desteği bulmak için) ya da None
+    paths: list = None
 
 
 Progress = Callable[[str, str, str], None]   # (adım, durum: run|done|skip, ayrıntı)
@@ -111,6 +113,7 @@ def run(objs: list[SceneObject], others: list[SceneObject], volume, plate_count:
 
     work = [_clone(o) for o in objs]
     islands: list = [None] * len(work)
+    paths: list = [None] * len(work)
     n_locked = sum(w.locked for w in work)
     locked_note = f" · {n_locked} kilitli atlandı" if n_locked else ""
     notes: dict[str, str] = {}
@@ -217,13 +220,15 @@ def run(objs: list[SceneObject], others: list[SceneObject], volume, plate_count:
                 bars_n += len(res.structure.bars)
                 islands_n += len(isl)
                 islands[i] = list(isl)
+                from .supports.geometry import local_bar_paths
+                paths[i] = local_bar_paths(res.structure, new_m)
                 say(step, "run", f"{i + 1} / {len(work)}")
             notes[step] = f"{anchors_n} temas, {bars_n} çubuk · kalan ada {islands_n}" + locked_note
         secs[step] = time.time() - t0
         say(step, "done", f"{secs[step]:.1f} s")
 
     states = [{k: getattr(w, k) for k in STATE_FIELDS} for w in work]
-    return PrepareResult(states, count, notes, secs, islands)
+    return PrepareResult(states, count, notes, secs, islands, paths)
 
 
 def within_volume(states: list[dict], volume) -> bool:

@@ -4,8 +4,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# uygulama ikonu (onaylı tasarım A): çok boyutlu .ico, hephaistos/app/brand.py'den üretilir
+sys.path.insert(0, str(ROOT))
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from hephaistos.app.brand import write_ico  # noqa: E402
+
+_qt = QApplication.instance() or QApplication([])
+(ROOT / "build").mkdir(exist_ok=True)
+ICON = write_ico(ROOT / "build" / "hephaistos.ico")
 args = [
     sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "Hephaistos",
+    "--icon", str(ICON),
     "--add-data", f"{ROOT / 'hephaistos' / 'profiles'};hephaistos/profiles",
     "--add-data", f"{ROOT / 'docs' / 'KULLANIM.md'};docs",
     "--collect-all", "pyvista", "--collect-all", "pyvistaqt", "--collect-all", "vtkmodules",

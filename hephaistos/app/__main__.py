@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-from .main_window import MainWindow
+# MainWindow (ve onunla gelen trimesh / VTK / numba) açılış ekranı göründükten sonra içe aktarılır
 
 
 def selftest() -> int:
@@ -13,6 +13,7 @@ def selftest() -> int:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     import trimesh
     from ..core.slicing.slicer import rasterize, slice_mesh
+    from .main_window import MainWindow
     app = QApplication(sys.argv[:1])
     # 3B görünüm zincirini içe aktar (pyvistaqt → pyvista.plotting → matplotlib …): paket eksiklerini yakalar
     from . import viewport  # noqa: F401
@@ -56,6 +57,11 @@ def selftest() -> int:
     pr = PR.run([o], [], w.printer.build_volume, 1, 0, PR.PrepareSettings(orient=False, support=False))
     ok19 = (len(profiles.printers()) >= 15 and len(profiles.resins()) >= 21 and len(cr.parts) == 2 and cr.pins
             and len(checks) >= 5 and len(bands) == 2 and len(pr.states) == 1)
+    # Faz 20: ikon, açılış ekranı, yükleniyor şeridi (paket eksiklerini yakalar)
+    from .brand import app_icon
+    from .splash import Splash
+    ok19 = ok19 and not app_icon().isNull() and hasattr(w, "jobs")
+    Splash(["a", "b"]).close()
     print("selftest faz19", "OK" if ok19 else "HATA")
     ok = ok and bool(ok19)
     print("selftest", "OK" if ok else "HATA")
@@ -108,26 +114,82 @@ def _warmup() -> None:
         pass
 
 
+def recovery_box(parent):
+    """Kurtarma sorusu; düğmeler Türkçe (QMessageBox.question Qt çevirisi olmadan "Yes / No" gösteriyordu, #13)."""
+    from PySide6.QtWidgets import QMessageBox
+    box = QMessageBox(QMessageBox.Question, "Kurtarma",
+                      "Önceki oturum düzgün kapanmamış. Otomatik kaydedilen proje geri yüklensin mi?", parent=parent)
+    box.yes_btn = box.addButton("Evet", QMessageBox.YesRole)
+    box.addButton("Hayır", QMessageBox.NoRole)
+    box.setDefaultButton(box.yes_btn)
+    return box
+
+
+def _startup_steps():
+    """Açılış ekranındaki adımlar: (etiket, iş, beklenen süre s). Ağır içe aktarmalar arka planda yapılır."""
+    def settings_step():
+        from ..core import profiles
+        from ..core import settings as S
+        S.load()
+        profiles.printers()
+
+    def mesh_step():
+        import manifold3d  # noqa: F401
+        import scipy.spatial  # noqa: F401
+        import shapely  # noqa: F401
+        import trimesh  # noqa: F401
+
+    def vtk_step():
+        import pyvista  # noqa: F401
+        import pyvistaqt  # noqa: F401
+
+    def numba_step():
+        import numba  # noqa: F401
+        from ..core import analysis  # noqa: F401
+        from ..core.supports import base, raycast  # noqa: F401
+
+    return [("Ayarlar ve profiller", settings_step, 0.3), ("Mesh çekirdeği (trimesh)", mesh_step, 1.5),
+            ("3B motoru (VTK)", vtk_step, 3.0), ("Hızlı hesap (numba)", numba_step, 2.0)]
+
+
 def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
     _install_crash_log()
     import threading
-    threading.Thread(target=_warmup, daemon=True, name="numba-warmup").start()
     app = QApplication(sys.argv)
     app.setApplicationName("Hephaistos")
-    w = MainWindow()
-    w.show()
-    from PySide6.QtWidgets import QMessageBox
-    from ..core import project as P
-    if P.has_recovery():
-        r = QMessageBox.question(w, "Kurtarma", "Önceki oturum düzgün kapanmamış. Otomatik kaydedilen proje geri yüklensin mi?")
-        if r == QMessageBox.Yes:
-            w.open_project(P.autosave_path(), recovered=True)
-        else:
-            P.clear_recovery()
-    if len(sys.argv) > 1:
-        w.load_paths([Path(p) for p in sys.argv[1:]])
+    from .. import __version__
+    from .brand import app_icon
+    from .splash import Splash, run_steps
+    app.setWindowIcon(app_icon())
+    steps = _startup_steps()
+    splash = Splash([label for label, _, _ in steps] + ["Pencere"], version=__version__)
+    splash.show()
+    app.processEvents()
+    keep = {}
+
+    def open_window():
+        from PySide6.QtCore import QTimer
+        from ..core import project as P
+        from .main_window import MainWindow
+        w = MainWindow()
+        keep["w"] = w
+        w.show()
+        splash.finish_step(len(steps))
+        QTimer.singleShot(300, splash.close)
+        threading.Thread(target=_warmup, daemon=True, name="numba-warmup").start()
+        if P.has_recovery():
+            box = recovery_box(w)
+            box.exec()
+            if box.clickedButton() is box.yes_btn:
+                w.open_project(P.autosave_path(), recovered=True)
+            else:
+                P.clear_recovery()
+        if len(sys.argv) > 1:
+            w.load_paths([Path(p) for p in sys.argv[1:]])
+
+    run_steps(splash, [fn for _, fn, _ in steps], on_done=open_window, expected=[t for _, _, t in steps])
     return app.exec()
 
 

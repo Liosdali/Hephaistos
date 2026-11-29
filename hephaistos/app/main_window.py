@@ -73,9 +73,31 @@ class FloatingPanel(QFrame):
         head.addStretch(1)
         head.addWidget(close)
         lay.addLayout(head)
-        self.body = QVBoxLayout()
+        self._head = head
+        # gövde kaydırılabilir: pencereden uzun panel (ör. Destek + Elle düzenle + ada listesi) kesilmesin (#11)
+        from PySide6.QtWidgets import QScrollArea
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll.setStyleSheet("QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }")
+        self._inner = QWidget()
+        self.body = QVBoxLayout(self._inner)
         self.body.setContentsMargins(10, 0, 10, 0)
-        lay.addLayout(self.body)
+        self.scroll.setWidget(self._inner)
+        lay.addWidget(self.scroll)
+
+    def fit_to(self, max_h: int) -> None:
+        """Yükseklik = içerik (kaydırmalı metinler dahil) ya da `max_h`; sığmayan kısım kaydırılır (#11, #12)."""
+        lay, inner = self.layout(), self._inner.layout()
+        lay.activate()
+        inner.activate()
+        w = self.width()
+        ih = inner.totalHeightForWidth(w) if inner.hasHeightForWidth() else inner.totalSizeHint().height()
+        ih = max(ih, inner.totalMinimumSize().height())
+        m = lay.contentsMargins()
+        head = self._head.sizeHint().height() + m.top() + m.bottom() + lay.spacing()
+        self.resize(w, max(60, min(head + ih + 4, max_h)))
 
 
 class MainWindow(QMainWindow):
@@ -150,9 +172,10 @@ class MainWindow(QMainWindow):
         g = QGridLayout(w)
         g.setContentsMargins(10, 0, 6, 0)
         left = QHBoxLayout()
+        from .brand import pixmap as brand_pixmap
         logo = QLabel()
         logo.setFixedSize(16, 16)
-        logo.setStyleSheet(f"background:{theme.LOGO}; border-radius:3px;")
+        logo.setPixmap(brand_pixmap(16))          # onaylı ikon A (örs ve katmanlar)
         self.title_label = QLabel(objectName="title")
         left.addWidget(logo)
         left.addWidget(self.title_label)
@@ -296,6 +319,8 @@ class MainWindow(QMainWindow):
         self.tool_panel.hide()
         self.active_tool: str | None = None
 
+        from .job_strip import JobStrip
+        self.jobs = JobStrip(host)                 # yükleniyor (onaylı tasarım C · üst şerit)
         self.info = QLabel(host, objectName="info")
         self.info.setTextFormat(Qt.RichText)
         # baskı uygunluk rozeti (onaylı tasarım U-A): bilgi kaplamasının üstünde, tıklayınca kontrol listesi
@@ -404,28 +429,31 @@ class MainWindow(QMainWindow):
     def _place_overlays(self) -> None:
         r = self.view_host.rect()
         self.list_btn.move(12, 10)
-        self.obj_panel.move(44, 18)
-        self.obj_panel.adjustSize()
-        if hasattr(self, "tool_panel"):
-            lay = self.tool_panel.layout()
-            lay.activate()
-            # kaydırmalı (word wrap) metinler sizeHint'te sığdırılmıyordu: özet kesiliyor, satırlar eziliyordu
-            h = self.tool_panel.sizeHint().height()
-            if lay.hasHeightForWidth():
-                h = max(h, lay.totalHeightForWidth(self.tool_panel.width()))
-            self.tool_panel.resize(self.tool_panel.width(), h)
-            self.tool_panel.move(44 + (self.obj_panel.width() + 8 if self.obj_panel.isVisible() else 0), 18)
         self.info.adjustSize()
         self.info.move(16, r.height() - self.info.height() - 14)
+        top_of_info = self.info.y()
         if hasattr(self, "fit_btn"):
             self.fit_btn.adjustSize()
             self.fit_btn.move(16, self.info.y() - self.fit_btn.height() - 6)
             self.fit_btn.raise_()
+            top_of_info = self.fit_btn.y()
+        # paneller sol alttaki bilgi kaplamasının üstünde biter (yer çok azsa pencere boyunca), taşan kısım kayar
+        avail = top_of_info - 18 - 8
+        if avail < 180:
+            avail = r.height() - 18 - 12
+        self.obj_panel.move(44, 18)
+        self.obj_panel.fit_to(avail)
+        if hasattr(self, "tool_panel"):
+            self.tool_panel.fit_to(avail)
+            self.tool_panel.move(44 + (self.obj_panel.width() + 8 if self.obj_panel.isVisible() else 0), 18)
+        if hasattr(self, "jobs"):
+            self.jobs.place(r.width())
         self.plate_bar.adjustSize()
         self.plate_bar.move((r.width() - self.plate_bar.width()) // 2, r.height() - self.plate_bar.height() - 10)
         self.layer_slider.setGeometry(r.width() - 30, 110, 20, max(100, r.height() - 200))
         for w in (self.list_btn, self.obj_panel, self.info, self.plate_bar, self.layer_slider,
-                  *([self.tool_panel] if hasattr(self, "tool_panel") else [])):
+                  *([self.tool_panel] if hasattr(self, "tool_panel") else []),
+                  *([self.jobs.line, self.jobs.pill] if hasattr(self, "jobs") else [])):
             w.raise_()
         if getattr(self, "viewport", None) is not None:
             self.viewport.place_overlays(r.width())   # görünüm küpü + ⌂ (sağ üst)
@@ -777,6 +805,7 @@ class MainWindow(QMainWindow):
         self._arrange_gen += 1
         gen = self._arrange_gen
         self.hint.setText(f"Diziliyor… ({len(objs)} model)")
+        self._arrange_job = self.jobs.start("Diz")
 
         def work():
             try:
@@ -793,9 +822,14 @@ class MainWindow(QMainWindow):
         if gen != self._arrange_gen:
             return
         self._arranging = False
+        job, self._arrange_job = getattr(self, "_arrange_job", None), None
         if isinstance(res, str):
             self.hint.setText(f"Dizilemedi: {res}")
+            if job is not None:
+                self.jobs.finish(job, "Dizilemedi")
             return
+        if job is not None:
+            self.jobs.finish(job, f"{len(res[1])} model dizildi")
         snap, out = res
         alive = {id(o) for o in self.scene.objects}
         if any(id(o) not in alive or o.mesh is not mesh or not np.allclose(o.matrix, m) for o, m, mesh in snap):
@@ -977,10 +1011,16 @@ class MainWindow(QMainWindow):
 
     def _on_ladder_done(self, msg: str) -> None:
         """Sonuç ipucu satırında kaybolmasın: bant tablosu ayrı (kipsiz) pencerede de gösterilir."""
+        from PySide6.QtWidgets import QApplication
         self.hint.setText(msg)
+        job, self._ladder_job = getattr(self, "_ladder_job", None), None
+        if job is not None:
+            self.jobs.finish(job, "Pozlama merdiveni yazıldı" if "bant 1" in msg else "Pozlama merdiveni yazılamadı")
         if msg.startswith("Pozlama merdiveni ") and "bant 1" in msg:
+            # Plaka Tanımları açıksa onun önünde açılsın (ana pencereye bağlı kutu modal pencerenin arkasında kalıyordu)
+            parent = QApplication.activeModalWidget() or self
             box = QMessageBox(QMessageBox.Information, "Pozlama merdiveni", msg.replace(" · ", "\n").replace(
-                ": bant 1", ":\n\nbant 1").replace(" — ", "\n\n"), QMessageBox.Ok, self)
+                ": bant 1", ":\n\nbant 1").replace(" — ", "\n\n"), QMessageBox.Ok, parent)
             box.setModal(False)
             box.show()
             self._ladder_box = box
@@ -1015,6 +1055,7 @@ class MainWindow(QMainWindow):
             self._ladder_done.emit(msg)
 
         self.hint.setText("Pozlama merdiveni hazırlanıyor…")
+        self._ladder_job = self.jobs.start("Pozlama merdiveni") if hasattr(self, "jobs") and not block else None
         if block:
             work()
         else:

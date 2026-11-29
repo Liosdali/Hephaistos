@@ -598,3 +598,17 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   dik izdüşümde de) ile ekrana izdüşürülür. Döner tablanın Shift 15° adımı Seç kipinde kutu seçimine bırakıldı.
 - Davranış değişikliği: Elle düzenle artık *Seç* kipinde açılır; tıkla-ekle *Nokta ekle* kipinde (fırça da orada).
   335 test geçiyor. Gerçek pencerede ve D.va'da elle denenmedi.
+
+## 2026-11-30 — Yeniden test düzeltmeleri; ikon, açılış ekranı, yükleniyor şeridi
+- **Tıklar neden düşüyordu** — Döner tabla için QtInteractor'ın etkileşim stili `vtkInteractorStyleUser` ile
+  değiştiriliyor. pyvista'nın `enable_surface_point_picking` / `enable_mesh_picking` gözlemcileri olayda
+  `GetInteractorStyle()._parent()` çağırıyor → AttributeError, geri çağrı hiç çalışmıyor (Ctrl+tık fırçası kendi
+  kodumuz olduğu için çalışıyordu). Testler işlevleri doğrudan çağırdığı için yakalanmadı. Çözüm: `Viewport._click`
+  (sürüklemesiz sol tık) → `pick(xy)` (numba ışın, nokta + nesne kimliği) → nokta seçimi ya da nesne seçimi; yeni test
+  gerçek fare tıklaması gönderir (QTest).
+- **Açılış** — `__main__` artık MainWindow'u açılış ekranından sonra içe aktarır; trimesh/VTK/numba içe aktarmaları
+  arka plan iş parçacığında, halka beklenen süreye göre dolar (en çok %95), adım bitince ✓. Pencere kurulumu ana iş
+  parçacığında olduğundan son adımın halkası o sırada durur.
+- **Şerit** — Aynı anda birden çok iş: en yenisi gösterilir, o bitince sürmekte olan öncekine döner. Otomatik destek
+  nesneler arasında durur (`_Stopped`), sonuç uygulanmaz.
+- 347 test geçiyor. Gerçek pencerede elle denenmedi.

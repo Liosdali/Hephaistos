@@ -190,17 +190,29 @@ class Viewport(QtInteractor):
         if render:
             self.render()
 
-    def pick_surface(self, xy) -> np.ndarray | None:
-        """Ekran noktasının altındaki en yakın model/destek yüzey noktası (plaka hariç)."""
+    def pick(self, xy) -> tuple[np.ndarray | None, int | None]:
+        """Ekran noktasının altındaki en yakın model/destek yüzey noktası (plaka hariç) ve nesnesinin kimliği."""
         from ..core.supports.raycast import caster
         o, d = self.screen_ray(xy)
-        best, hit = np.inf, None
-        for meshes in self._pick_meshes.values():
+        best, hit, oid = np.inf, None, None
+        for key, meshes in self._pick_meshes.items():
             for m, off in meshes:
                 t = caster(m).first_hit((o - (off, 0, 0))[None], d[None])[0]
                 if t < best:
-                    best, hit = t, o + d * t
-        return hit
+                    best, hit, oid = t, o + d * t, key
+        return hit, oid
+
+    def pick_surface(self, xy) -> np.ndarray | None:
+        return self.pick(xy)[0]
+
+    def pixel_size_at(self, point) -> float:
+        """Noktanın derinliğinde bir ekran pikselinin dünya boyu (mm): tıklama toleransı ekrana göre olsun."""
+        cam = self.renderer.GetActiveCamera()
+        h = max(1, self.height())
+        if cam.GetParallelProjection():
+            return 2 * cam.GetParallelScale() / h
+        d = float(np.linalg.norm(np.asarray(point, float) - np.array(cam.GetPosition())))
+        return 2 * d * np.tan(np.radians(cam.GetViewAngle()) / 2) / h
 
     def set_pivot_at(self, xy) -> bool:
         """Ekran noktasının altındaki model yüzeyi dönüş merkezi olur (yumuşak geçiş). Boşlukta False."""
@@ -216,6 +228,9 @@ class Viewport(QtInteractor):
     # fırça (destek boyama): brush_cb(nokta_plaka|None, sil: bool, bitti: bool) — Ctrl+sürükle, Ctrl+Shift = sil
     brush_cb = None
     _brush = None
+    # tık işleme (pyvista seçme gözlemcileri yerine): nokta seçimi açıksa _point_cb, değilse nesne seçimi
+    _point_cb = None
+    last_pick_oid = None
     # destek seçimi (tasarım A): Shift+sürükle kutu → box_cb((x0, y0, x1, y1), ekle: bool); tuşlar → key_cb
     box_cb = None
     key_cb = None
@@ -282,7 +297,19 @@ class Viewport(QtInteractor):
         if d is not None and d["btn"] == Qt.LeftButton:
             p, s = ev.position(), d["start"]
             if abs(p.x() - s.x()) + abs(p.y() - s.y()) < CLICK_PX:
-                self._floor_click((p.x(), p.y()))
+                self._click((p.x(), p.y()))
+
+    def _click(self, xy) -> None:
+        """Sürüklemesiz sol tık: nokta seçimi (elle düzenleme, ölçüm) ya da nesne seçimi ya da plaka zemini."""
+        point, oid = self.pick(xy)
+        self.last_pick_oid = oid
+        if self._point_cb is not None:
+            self._point_cb(point)
+            return
+        if oid is not None and self._select_cb is not None:
+            self._select_cb(oid)
+            return
+        self._floor_click(xy)
 
     def keyPressEvent(self, ev) -> None:
         """Destek seçiminde Delete / Ctrl+A (görünüm odaktayken); diğer tuşlar VTK'ya."""
@@ -407,6 +434,13 @@ class Viewport(QtInteractor):
         w = np.asarray(p, float) + (self.plate_offset(plate), 0.0, 0.0)
         cur = self.rig()
         self.clear_marker(render=False)
+        # kamera adaya alttan bakar: opak plaka modeli kapatıyordu → işaret durdukça plaka yarı saydam
+        self._plates_saved = {}
+        for name in self._plate_names(self.plate_count):
+            a = self.renderer.actors.get(name)
+            if a is not None and hasattr(a, "prop"):
+                self._plates_saved[name] = a.prop.opacity
+                a.prop.opacity = min(a.prop.opacity, 0.2)
         self.add_mesh(pv.Sphere(radius=0.6, center=w), color=theme.ACCENT, pickable=False, name="focus_marker",
                       reset_camera=False)
         # küre desteklerin/modelin arkasında kalabiliyordu: etiket her zaman önde çizilir
@@ -417,10 +451,17 @@ class Viewport(QtInteractor):
         # ada aşağı bakan yüzün ilk katmanıdır: alttan bakılınca görünür (üstten modelin arkasında kalıyordu)
         self._go(Turntable(w, cur.az, min(cur.el, -np.radians(25.0)), min(cur.dist, 60.0)), animate)
 
+    _plates_saved: dict = {}
+
     def clear_marker(self, render: bool = True) -> None:
         # pyvista nokta etiketi iki aktör üretir: "<ad>-labels" ve "<ad>-points"
         for name in ("focus_marker", "focus_label-labels", "focus_label-points"):
             self.remove_actor(name, render=False)
+        for name, op in self._plates_saved.items():          # plaka saydamlığı geri
+            a = self.renderer.actors.get(name)
+            if a is not None and hasattr(a, "prop"):
+                a.prop.opacity = op
+        self._plates_saved = {}
         if render:
             self.render()
 
@@ -480,16 +521,12 @@ class Viewport(QtInteractor):
 
     def enable_selection(self, callback) -> None:
         """Varsayılan etkileşim: sol tık nesneyi seçer → callback(nesne_id). Araç seçimleri bunu geçici kapatır."""
+        # pyvista'nın seçme gözlemcileri kendi etkileşim stilini (_parent) arıyor; döner tabla için stil
+        # değiştirildiğinden tıklamalar sessizce düşüyordu (Aşama 1 yeniden test #7). Tık artık burada,
+        # kendi ışın kesişimimizle işlenir (mouseReleaseEvent → _click).
         self._select_cb = callback
+        self._point_cb = None
         self.disable_picking()
-
-        def picked(actor):
-            name = actor.GetObjectName() if hasattr(actor, "GetObjectName") else ""
-            oid = next((k for k, acts in self._actors.items() if any(a is actor for a in acts)), None)
-            callback(oid)
-
-        self.enable_mesh_picking(callback=picked, use_actor=True, show=False, show_message=False,
-                                 left_clicking=True)
 
     def set_selected(self, ids) -> None:
         """Seçili nesneleri yeniden kurmadan renklendirir."""
@@ -532,10 +569,10 @@ class Viewport(QtInteractor):
     def start_picking(self, callback) -> None:
         """Sol tıkla yüzey noktası seçimi (destek elle düzenleme, ölçüm); nokta etkin plakanın koordinatında."""
         self.disable_picking()
-        self.enable_surface_point_picking(callback=self._wrap_pick(callback), show_point=False,
-                                          show_message=False, left_clicking=True)
+        self._point_cb = self._wrap_pick(callback)
 
     def stop_picking(self) -> None:
+        self._point_cb = None
         self.disable_picking()
         if self._select_cb is not None:
             self.enable_selection(self._select_cb)

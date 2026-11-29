@@ -202,6 +202,8 @@ class PreparePanel(QWidget):
             self._set_status(key, "sırada" if cb.isChecked() else "atla", theme.MUTED)
         self.info.setText("Çalışıyor… Durdur sahneyi değiştirmez.")       # önceki özet kalmasın
         self._update_run_text()
+        strip = getattr(w, "jobs", None)
+        self._job = strip.start("Tek tık hazırla", total=len(self._steps), cancel=self.stop) if strip else None
         volume, pc, active, cancel = w.printer.build_volume, w.scene.plate_count, w.current_plate, self._cancel
 
         def work():
@@ -246,6 +248,10 @@ class PreparePanel(QWidget):
             self._set_status(step, f"✓ {detail}", OK)
             self._done_n += 1
             self._update_run_text()
+            strip = getattr(self.win, "jobs", None)
+            if strip is not None and getattr(self, "_job", None) is not None:
+                label = dict(PR.STEPS).get(step, step)
+                strip.progress(self._job, self._done_n, detail=f"{label} bitti")
         else:
             self._set_status(step, "atla", theme.MUTED)
 
@@ -257,6 +263,11 @@ class PreparePanel(QWidget):
                 self.win._place_overlays()      # özet metni paneli büyütür
 
     def _finish(self, res, error: str) -> None:
+        strip, job = getattr(self.win, "jobs", None), getattr(self, "_job", None)
+        self._job = None
+        if strip is not None and job is not None:
+            strip.finish(job, "Hazırlık bitti" if res is not None else
+                         "Durduruldu — sahne değişmedi" if error == "iptal" else "Hazırlık yapılamadı")
         self._busy = False
         self._cancel = None
         self._set_enabled(True)
@@ -305,6 +316,10 @@ class PreparePanel(QWidget):
     def _publish_islands(self, objs, res: PR.PrepareResult) -> None:
         """Kalan desteksiz adalar → Destek paneli (ada gezgini + doğrulama metni) ve uygunluk rozeti."""
         sp = getattr(self.win, "support_panel", None)
+        if sp is not None:          # gerçek destek yolları: elle düzenlemede tıklanan destek doğru bulunsun
+            for o, paths in zip(objs, res.paths or []):
+                if paths is not None:
+                    sp._store_paths(o, o.anchors, paths)
         isl_all = [(o, isl) for o, isl in zip(objs, res.islands or []) if isl is not None]
         if sp is None or not isl_all:
             return
