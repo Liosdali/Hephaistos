@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 import trimesh
@@ -760,3 +761,132 @@ def test_support_verification_report(app, tmp_path):
 
 def T_min(o):
     return float(o.world_mesh().bounds[0][2]) - 1e-3
+
+
+def _t_model(tmp_path):
+    stem = trimesh.creation.box((4, 4, 10)); stem.apply_translation((0, 0, 5))
+    top = trimesh.creation.box((16, 4, 2)); top.apply_translation((0, 0, 11))
+    p = tmp_path / "t.stl"
+    trimesh.util.concatenate([stem, top]).export(p)
+    return p
+
+
+def test_support_button_runs_in_background(app, tmp_path):
+    """Otomatik Destek düğmesi arayüzü dondurmaz: iş parçacığında hesaplar, sonucu tek geri-al adımıyla uygular."""
+    w = MainWindow(use_3d=False)
+    w.load_paths([_t_model(tmp_path)])
+    o = w.scene.objects[0]
+    w.on_tool("support")
+    sp = w.support_panel
+    sp.run_btn.click()
+    assert sp._busy and not sp.run_btn.isEnabled() and "hesaplanıyor" in sp.info.text()
+    assert not sp.run_async()                         # meşgulken ikinci üretim başlamaz
+    assert sp.wait(120)
+    assert o.supports is not None and sp.run_btn.isEnabled() and sp.done_stats["anchors"] > 0
+    assert "ada kalmadı" in sp.info.text()
+    w.undo()
+    assert o.supports is None
+    w.close()
+
+
+def test_support_background_skips_moved_object_and_reports_errors(app, tmp_path, monkeypatch):
+    from hephaistos.core import transform as T
+    from hephaistos.core.commands import SetMatrices
+    w = MainWindow(use_3d=False)
+    w.load_paths([_t_model(tmp_path)])
+    o = w.scene.objects[0]
+    w.on_tool("support")
+    sp = w.support_panel
+    assert sp.run_async()
+    w.history.push(SetMatrices([o], [T.translate(o, (10, 0, 0))], "taşı"))  # hesaplama sürerken taşındı
+    assert sp.wait(120)
+    assert o.supports is None and sp.done_stats["stale"] == 1
+    # hesaplamadaki hata uygulamayı düşürmez, panelde gösterilir
+    import hephaistos.app.support_panel as SPM
+    monkeypatch.setattr(SPM, "auto_support", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("bozuk")))
+    assert sp.run_async() and sp.wait(30)
+    assert "Destek üretilemedi" in sp.info.text() and "bozuk" in sp.info.text() and sp.run_btn.isEnabled()
+    w.close()
+
+
+# ---------------------------------------------------------------- çoklu plaka Y2 (otomatik yerleştirme, dışa aktarma)
+
+def _boxes(tmp_path, sizes, prefix="b"):
+    out = []
+    for i, size in enumerate(sizes):
+        p = tmp_path / f"{prefix}{i}.stl"
+        trimesh.creation.box(size).export(p)
+        out.append(p)
+    return out
+
+
+def test_import_places_new_models_without_moving_existing(app, tmp_path):
+    import numpy as np
+    from hephaistos.core.arrange import overlaps
+    w = MainWindow(use_3d=False)
+    w.load_paths(_boxes(tmp_path, [(60, 50, 20), (50, 40, 20)], "a"))
+    first = {o.name: o.matrix.copy() for o in w.scene.objects}
+    w.load_paths(_boxes(tmp_path, [(40, 40, 10), (150, 100, 10), (120, 100, 10)], "n"))
+    for o in w.scene.objects:
+        if o.name in first:
+            assert np.array_equal(o.matrix, first[o.name]) and o.plate == 0     # yerinden oynamadı
+    assert w.scene.plate_count >= 2 and len(w.plate_group.buttons()) == w.scene.plate_count
+    assert not overlaps(w.scene.objects) and all(w.scene.fits(o) for o in w.scene.objects)
+    n = len(w.scene.objects)
+    w.undo()                                                   # tek geri-al adımı
+    assert len(w.scene.objects) == n - 3
+    w.close()
+
+
+def test_export_writes_every_plate_with_plate_names(app, tmp_path):
+    w = MainWindow(use_3d=False)
+    w.load_paths(_boxes(tmp_path, [(150, 100, 5), (150, 100, 5)]))   # iki plakaya taşar
+    assert w.scene.plate_count == 2
+    w.project_name = "D.va"
+    jobs = w.slice_view.export_jobs(str(tmp_path / "D.va.goo"))
+    assert [Path(j[0]).name for j in jobs] == ["D.va_plaka1.goo", "D.va_plaka2.goo"]
+    one = w.slice_view.export_jobs(str(tmp_path / "D.va.goo"), only_current=True)
+    assert [Path(j[0]).name for j in one] == ["D.va_plaka1.goo"]
+    w.close()
+
+
+def test_single_plate_export_keeps_plain_name(app, tmp_path):
+    w = MainWindow(use_3d=False)
+    w.load_paths(_boxes(tmp_path, [(20, 20, 5)]))
+    jobs = w.slice_view.export_jobs(str(tmp_path / "kup.goo"))
+    assert [Path(j[0]).name for j in jobs] == ["kup.goo"]
+    w.close()
+
+
+def test_picking_object_on_other_plate_switches_plate(app, tmp_path):
+    w = MainWindow(use_3d=False)
+    w.load_paths(_boxes(tmp_path, [(150, 100, 5), (150, 100, 5)]))
+    other = next(o for o in w.scene.objects if o.plate == 1)
+    assert w.current_plate == 0
+    w._viewport_pick(other.id)
+    assert w.current_plate == 1 and w.plate_group.button(1).isChecked()
+    assert [o.id for o in w.selected_objects()] == [other.id]
+    w.close()
+
+
+def test_export_converts_with_uvtools_for_non_goo_printer(app, tmp_path, monkeypatch):
+    import trimesh
+    from hephaistos.app.slice_view import SliceView
+    from hephaistos.core import profiles
+    from hephaistos.core.formats import uvtools
+    calls = []
+
+    def fake_convert(src, dst, timeout=1800):
+        calls.append((Path(src).suffix, Path(dst).suffix, Path(src).exists()))
+        Path(dst).write_bytes(b"x")
+        return Path(dst)
+
+    monkeypatch.setattr(uvtools, "convert", fake_convert)
+    p = profiles.printer("anycubic_m7pro")
+    box = trimesh.creation.box((5, 5, 0.2))
+    box.apply_translation((100, 60, 0.1))
+    out, _ = SliceView.write_file(tmp_path / "a.pwsz", box, p, profiles.resin(printer=p["id"]))
+    assert out == tmp_path / "a.pwsz" and out.exists()
+    assert calls == [(".goo", ".pwsz", True)] and not (tmp_path / "a.goo").exists()   # ara .goo silindi
+    out2, _ = SliceView.write_file(tmp_path / "b", box, p, profiles.resin())
+    assert out2.suffix == ".goo" and out2.exists() and len(calls) == 1

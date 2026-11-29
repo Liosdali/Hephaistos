@@ -1,7 +1,7 @@
 # Hephaistos — Pazar Araştırması ve Özellik Listesi
 
 > Amaç: Reçine (MSLA/DLP) yazıcılar için 3D modelleri baskıya hazırlayan bir masaüstü uygulaması.
-> Tarih: 2026-11-27
+> Tarih: 2026-11-27 · Güncel boşluk listesi (2026-11-28): `04-rakip-ozellik-boslugu.md`
 
 ## 1. İncelenen Benzer Uygulamalar
 

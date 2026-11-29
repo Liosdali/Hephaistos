@@ -214,3 +214,175 @@ class BooleanPanel(QWidget):
         self.win.history.push(Batch(cmds, f"boolean: {self.op.currentText()}"))
         self.sync()
         return True
+
+
+class CutPanel(QWidget):
+    """Kes (onaylı tasarım K-A): eksen + konum + eğim, bağlantı pimi (ayrı dowel), kesik yüzü plakaya yatır.
+    Kesme düzlemi 3B'de yarı saydam vurgu renginde önizlenir; sonuç tek geri-al adımı."""
+
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QCheckBox, QSlider
+        self.win = win
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.target = QLabel()
+        self.target.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
+        lay.addWidget(self.target)
+        ax = QHBoxLayout()
+        ax.addWidget(QLabel("Eksen"))
+        self.axis = QButtonGroup(self)
+        for i, (k, t) in enumerate([("z", "Z"), ("x", "X"), ("y", "Y")]):
+            r = QRadioButton(t)
+            r.setProperty("axis", k)
+            r.setChecked(i == 0)
+            self.axis.addButton(r, i)
+            ax.addWidget(r)
+        ax.addStretch(1)
+        lay.addLayout(ax)
+        self.pos = QSlider(Qt.Horizontal)
+        self.pos.setRange(0, 1000)
+        self.pos.setValue(500)
+        self.offset = _spin(-1000, 1000, 0, 2, " mm")
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Konum"))
+        row.addWidget(self.pos, 1)
+        row.addWidget(self.offset)
+        lay.addLayout(row)
+        f = QFormLayout()
+        f.setFieldGrowthPolicy(QFormLayout.FieldsStayAtSizeHint)
+        self.tilt_x = _spin(-60, 60, 0, 0, " °")
+        self.tilt_y = _spin(-60, 60, 0, 0, " °")
+        f.addRow("Eğim X", self.tilt_x)
+        f.addRow("Eğim Y", self.tilt_y)
+        lay.addLayout(f)
+        con = QHBoxLayout()
+        con.addWidget(QLabel("Bağlantı"))
+        self.connector = QButtonGroup(self)
+        for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim")]):
+            r = QRadioButton(t)
+            r.setProperty("conn", k)
+            r.setChecked(k == "pin")
+            self.connector.addButton(r, i)
+            con.addWidget(r)
+        con.addStretch(1)
+        lay.addLayout(con)
+        g = QFormLayout()
+        g.setFieldGrowthPolicy(QFormLayout.FieldsStayAtSizeHint)
+        self.pin_d = _spin(1.0, 10.0, 3.0, 1, " mm")
+        self.pin_depth = _spin(1.0, 15.0, 4.0, 1, " mm")
+        self.tol = _spin(0.0, 0.6, 0.15, 2, " mm")
+        g.addRow("Pim Ø", self.pin_d)
+        g.addRow("Derinlik", self.pin_depth)
+        g.addRow("Tolerans", self.tol)
+        lay.addLayout(g)
+        self.lay_flat = QCheckBox("Kesik yüzleri plakaya yatır")
+        self.lay_flat.setChecked(True)
+        lay.addWidget(self.lay_flat)
+        self.run_btn = QPushButton("Kes", objectName="accent")
+        self.run_btn.clicked.connect(self.run)
+        lay.addWidget(self.run_btn)
+        self.info = QLabel("Pimler ayrı nesne olarak eklenir (yuvalara tolerans payıyla oturur).")
+        self.info.setWordWrap(True)
+        self.info.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
+        lay.addWidget(self.info)
+        self._sync_lock = False
+        self.axis.idClicked.connect(lambda _i: self._axis_changed())
+        self.pos.valueChanged.connect(self._slider_moved)
+        self.offset.valueChanged.connect(lambda _v: self._preview())
+        for w in (self.tilt_x, self.tilt_y):
+            w.valueChanged.connect(lambda _v: self._preview())
+
+    # ------------------------------------------------------------ durum
+    def objects(self):
+        return [o for o in self.win.selected_objects() if not o.locked][:1]
+
+    def settings(self):
+        from ..core.cut import CutSettings
+        return CutSettings(axis=self.axis.checkedButton().property("axis"), offset=self.offset.value(),
+                           tilt_x=self.tilt_x.value(), tilt_y=self.tilt_y.value(),
+                           connector=self.connector.checkedButton().property("conn"), pin_d=self.pin_d.value(),
+                           pin_depth=self.pin_depth.value(), tolerance=self.tol.value(),
+                           lay_flat=self.lay_flat.isChecked())
+
+    def _range(self):
+        objs = self.objects()
+        if not objs:
+            return None
+        k = "xyz".index(self.axis.checkedButton().property("axis"))
+        lo, hi = objs[0].world_bounds()
+        return float(lo[k]), float(hi[k])
+
+    def _slider_moved(self, v: int) -> None:
+        r = self._range()
+        if r is None or self._sync_lock:
+            return
+        self.offset.setValue(r[0] + (r[1] - r[0]) * v / 1000)
+
+    def _axis_changed(self) -> None:
+        self._slider_moved(self.pos.value())
+        self._preview()
+
+    def sync(self) -> None:
+        objs = self.objects()
+        self.setEnabled(bool(objs))
+        self.target.setText(objs[0].name if objs else "Kesilecek nesne yok (kilitliler hariç)")
+        if objs:
+            self._slider_moved(self.pos.value())
+        self._preview()
+
+    def _preview(self) -> None:
+        vp = self.win.viewport
+        objs = self.objects()
+        if not vp:
+            return
+        if not objs or self.isHidden():
+            vp.clear_plane()
+            return
+        from ..core.cut import plane
+        n, o = plane(self.settings())
+        lo, hi = objs[0].world_bounds()
+        c = (lo + hi) / 2
+        c = c - np.dot(c - o, n) * n                     # nesne merkezinin düzleme izdüşümü
+        vp.show_plane(c, n, float(np.linalg.norm(hi - lo)) * 1.2, objs[0].plate)
+
+    def hideEvent(self, e) -> None:
+        if self.win.viewport:
+            self.win.viewport.clear_plane()
+        super().hideEvent(e)
+
+    # ------------------------------------------------------------ kes
+    def run(self) -> list:
+        """Seçili nesneyi keser: parçalar + pimler yeni nesne, eskisi silinir (tek geri-al adımı)."""
+        from ..core import arrange as A
+        from ..core.commands import AddObjects
+        from ..core.cut import cut
+        from ..core.scene import SceneObject
+        objs = self.objects()
+        if not objs:
+            return []
+        o = objs[0]
+        try:
+            res = cut(o.world_mesh(), self.settings())
+        except ValueError as e:
+            self.info.setText(str(e))
+            self.win.hint.setText(f"Kesilemedi: {e}")
+            return []
+        names = [f"{o.name} · parça 1", f"{o.name} · parça 2"] + [f"{o.name} · pim {i + 1}" for i in range(len(res.pins))]
+        new = [SceneObject(nm, m, plate=o.plate) for nm, m in zip(names, [*res.parts, *res.pins])]
+        w = self.win
+        others = [x for x in w.scene.objects if x is not o]
+        pl, count = A.place_new(new, others, w.scene.plate_count, w.current_plate, w.printer.build_volume)
+        for p in pl:
+            p.obj.matrix, p.obj.plate = p.matrix, p.plate
+        w.history.push(Batch([RemoveObjects(w.scene, [o]), AddObjects(w.scene, new)], "kes"))
+        if count > w.scene.plate_count:
+            w.scene.plate_count = count
+            w._ensure_plate_tabs()
+            w._history_changed()
+        msg = f"{o.name} 2 parçaya kesildi" + (f" · {len(res.pins)} pim (Ø{self.pin_d.value():g} mm)" if res.pins else "")
+        self.info.setText(msg)
+        w.hint.setText(msg)
+        self.sync()
+        return new

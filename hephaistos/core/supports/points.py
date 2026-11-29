@@ -34,6 +34,14 @@ class Anchors:
         return int((self.kinds == kind).sum())
 
 
+def transform_anchors(a: Anchors, m: np.ndarray) -> Anchors:
+    """Temas noktalarını 4×4 matrisle dönüştürür (normaller döndürme kısmıyla, birim uzunlukta)."""
+    pts = trimesh.transform_points(a.points, m) if len(a.points) else a.points.copy()
+    n = a.normals @ m[:3, :3].T
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    return Anchors(pts, n, a.kinds.copy())
+
+
 @dataclass
 class AnchorSettings:
     critical_angle: float = 45.0
@@ -63,16 +71,37 @@ def local_minima(mesh: trimesh.Trimesh, clearance: float) -> np.ndarray:
     return cand[vn[:, 2] < -0.3]  # yalnızca aşağı bakan bölgeler
 
 
-def _project_up(mesh: trimesh.Trimesh, pts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Noktanın biraz altından yukarı ışın at; ilk çarptığı yüzey noktası ve normali."""
-    origins = pts - np.array([0, 0, 0.5])
-    dirs = np.tile([0.0, 0.0, 1.0], (len(origins), 1))
-    locs, ray_idx, tri_idx = mesh.ray.intersects_location(origins, dirs, multiple_hits=False)
+def _project_up(mesh: trimesh.Trimesh, pts: np.ndarray, below: float = 0.5,
+                max_dist: float = np.inf) -> tuple[np.ndarray, np.ndarray]:
+    """Noktanın `below` altından yukarı ışın at; `max_dist` içinde ilk çarptığı yüzey noktası ve normali
+    (çarpma yoksa nan)."""
+    from .raycast import caster
+    pts = np.asarray(pts, float).reshape(-1, 3)
+    origins = pts - np.array([0, 0, below])
+    up = np.broadcast_to([0.0, 0.0, 1.0], origins.shape)
+    t, f = caster(mesh).first_hit(origins, up, max_dist, return_face=True)
     P = np.full((len(origins), 3), np.nan)
     N = np.full((len(origins), 3), np.nan)
-    if len(ray_idx):  # hiç çarpma yoksa trimesh (0,) biçimli boş dizi döner
-        P[ray_idx] = np.asarray(locs).reshape(-1, 3)
-        N[ray_idx] = mesh.face_normals[tri_idx]
+    ok = f >= 0
+    P[ok] = origins[ok] + up[ok] * t[ok, None]
+    N[ok] = mesh.face_normals[f[ok]]
+    return P, N
+
+
+def project_islands(mesh: trimesh.Trimesh, islands, layer_height: float = 0.05) -> tuple[np.ndarray, np.ndarray]:
+    """Adaları modelin alt yüzeyine oturt: adanın üzerindeki temsil noktasından, katman ile altındaki
+    katman arasında yukarı ışın (adanın başladığı yüzey tam bu aralıktadır). Ağırlık merkezi halka/hilal
+    biçimli adalarda boşluğa düşüp ışının yanlış yüzeye (ya da hiçbir yere) çarpmasına yol açıyordu.
+    Bulunamayanlar için eski yönteme (merkezden, 0.5 mm alttan sınırsız) dönülür. Döner: (P, N) nan'lı."""
+    if not islands:
+        return np.empty((0, 3)), np.empty((0, 3))
+    rep = np.array([[i.px if np.isfinite(i.px) else i.x, i.py if np.isfinite(i.py) else i.y, i.z] for i in islands])
+    margin = 1e-3
+    P, N = _project_up(mesh, rep, below=layer_height + margin, max_dist=layer_height + 2 * margin)
+    bad = np.isnan(P[:, 0])
+    if bad.any():
+        cen = np.array([[i.x, i.y, i.z] for i in islands])[bad]
+        P[bad], N[bad] = _project_up(mesh, cen)
     return P, N
 
 
@@ -92,7 +121,8 @@ def _greedy(points: np.ndarray, taken: list[np.ndarray], spacing: float) -> np.n
     return np.asarray(chosen, int)
 
 
-def generate_anchors(mesh: trimesh.Trimesh, s: AnchorSettings | None = None) -> Anchors:
+def generate_anchors(mesh: trimesh.Trimesh, s: AnchorSettings | None = None, islands=None) -> Anchors:
+    """islands: önceden bulunmuş adalar (auto_support modeli bir kez dilimleyip paylaşır)."""
     s = s or AnchorSettings()
     pts, nrms, kinds = [], [], []
 
@@ -107,9 +137,9 @@ def generate_anchors(mesh: trimesh.Trimesh, s: AnchorSettings | None = None) -> 
         kinds.append(np.full(len(sel), KIND_MINIMUM))
 
     if s.islands:
-        isl = find_islands(mesh, cell_mm=s.island_cell_mm)
+        isl = find_islands(mesh, cell_mm=s.island_cell_mm) if islands is None else islands
         if isl:
-            P, N = _project_up(mesh, np.array([[i.x, i.y, i.z] for i in isl]))
+            P, N = project_islands(mesh, isl)
             ok = ~np.isnan(P[:, 0])
             P, N = P[ok], N[ok]
             if len(P):
@@ -174,8 +204,10 @@ KIND_NAMES[KIND_MANUAL] = "elle"
 
 
 def _snap(mesh: trimesh.Trimesh, p) -> tuple[np.ndarray, np.ndarray]:
-    pts, _, tri = trimesh.proximity.closest_point(mesh, np.asarray([p], float))
-    return pts[0], mesh.face_normals[tri[0]]
+    """En yakın yüzey noktası + normali (ışın ızgarası paylaşılır; her tıklamada rtree kurulmaz)."""
+    from .raycast import caster
+    q, f = caster(mesh).closest_point(p, mesh.triangles)
+    return q, mesh.face_normals[f]
 
 
 def add_anchor(mesh: trimesh.Trimesh, a: Anchors, point) -> Anchors:

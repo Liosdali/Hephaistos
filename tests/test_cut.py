@@ -1,0 +1,62 @@
+"""Düzlemsel kes + pimler (19.18, onaylı tasarım K-A)."""
+import os
+
+import numpy as np
+import pytest
+import trimesh
+
+from hephaistos.core.cut import CutSettings, cut, pin_points
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+def _cyl():
+    c = trimesh.creation.cylinder(radius=15, height=60)
+    c.apply_translation((100, 60, 30))
+    return c
+
+
+def test_cut_halves_with_pin_holes_and_separate_pins():
+    c = _cyl()
+    r = cut(c, CutSettings(axis="z", offset=30.0))
+    a, b = r.parts
+    assert a.is_watertight and b.is_watertight and len(r.pins) == len(r.pin_points) >= 1
+    hole = np.pi * (1.5 + 0.15) ** 2 * (4.0 + 0.15) * len(r.pins)
+    assert a.volume + b.volume == pytest.approx(c.volume - 2 * hole, rel=0.02)
+    for part in (a, b):
+        assert part.bounds[0][2] == pytest.approx(0.0, abs=1e-6)            # plakaya yatırıldı
+        assert part.extents[2] == pytest.approx(30.0, abs=0.01)
+    for pin in r.pins:
+        assert pin.is_watertight and max(pin.extents) == pytest.approx(7.8, abs=0.05)
+
+
+def test_cut_options_and_errors():
+    c = _cyl()
+    r = cut(c, CutSettings(axis="x", offset=100.0, connector="none", lay_flat=False))
+    assert not r.pins and sum(p.volume for p in r.parts) == pytest.approx(c.volume, rel=1e-3)
+    with pytest.raises(ValueError, match="kesmiyor"):
+        cut(c, CutSettings(axis="z", offset=200.0))
+    assert len(pin_points(c, np.array([0, 0, 1.0]), np.array([0, 0, 30.0]), 3.0, max_pins=1)) == 1
+
+
+def test_cut_panel_replaces_object_in_one_undo_step(tmp_path):
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from hephaistos.app.main_window import MainWindow
+    p = tmp_path / "c.stl"
+    trimesh.creation.cylinder(radius=10, height=40).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    w.on_tool("cut")
+    cp = w.cut_panel
+    assert w.tool_panel.title.text() == "Kes" and cp.isEnabled()
+    cp.pos.setValue(500)
+    lo, hi = w.scene.objects[0].world_bounds()
+    assert cp.offset.value() == pytest.approx((lo[2] + hi[2]) / 2, abs=0.05)
+    h = len(w.history.history())
+    new = cp.run()
+    names = [o.name for o in w.scene.objects]
+    assert len(new) >= 3 and any("pim" in n for n in names) and len(w.scene.objects) == len(new)
+    assert w.history.history()[h:] == ["kes"]
+    w.undo()
+    assert len(w.scene.objects) == 1

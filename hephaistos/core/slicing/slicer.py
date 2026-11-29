@@ -168,10 +168,20 @@ def slice_mesh(mesh: trimesh.Trimesh, layer_height: float, plane_offset: float =
     Meka-D.va_3.goo: tepe 38.456 mm → 769 katman). plane_offset=0.5 Tango ile IoU ≥ 0.9996 verir.
     """
     top = float(mesh.bounds[1][2]) if top is None else top
-    n = max(0, int(math.ceil(top / layer_height - plane_offset - 1e-9)))
+    return slice_triangles(mesh.triangles, mesh.face_normals, layer_height, top, plane_offset, threads)
+
+
+def n_layers_for(top: float, layer_height: float, plane_offset: float = 0.5) -> int:
+    return max(0, int(math.ceil(top / layer_height - plane_offset - 1e-9)))
+
+
+def slice_triangles(triangles: np.ndarray, normals: np.ndarray, layer_height: float, top: float,
+                    plane_offset: float = 0.5, threads: int | None = None) -> SliceResult:
+    """slice_mesh'in üçgen dizisi sürümü (mesh nesnesi kurmadan; alt küme/öteleme için)."""
+    n = n_layers_for(top, layer_height, plane_offset)
     z0 = plane_offset * layer_height
-    tri = np.ascontiguousarray(mesh.triangles, dtype=np.float64)
-    normals = np.ascontiguousarray(mesh.face_normals, dtype=np.float64)
+    tri = np.ascontiguousarray(triangles, dtype=np.float64).reshape(-1, 3, 3)
+    normals = np.ascontiguousarray(normals, dtype=np.float64).reshape(-1, 3)
     layer, seg = _slice_parallel(tri, normals, z0, layer_height, n, threads)
     starts = np.zeros(n + 1, np.int64)
     if len(layer):

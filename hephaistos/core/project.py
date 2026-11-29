@@ -53,14 +53,36 @@ def save(scene: Scene, path: str | Path, resin_id: str = "normal", extra: dict |
                     sup = f"meshes/sup_{o.id}.npz"
                     z.writestr(sup, _mesh_bytes(o.supports))
                 objs.append({"name": o.name, "mesh": ids[key], "matrix": np.asarray(o.matrix).tolist(),
-                             "plate": o.plate, "visible": o.visible, "supports": sup})
+                             "plate": o.plate, "visible": o.visible, "supports": sup, "locked": bool(o.locked)})
             doc = {"version": VERSION, "app": "Hephaistos", "printer": scene.printer.data.get("id", "saturn3ultra"),
                    "resin": resin_id, "plate_count": scene.plate_count, "objects": objs, "extra": extra or {}}
             z.writestr("project.json", json.dumps(doc, ensure_ascii=False, indent=1))
+        verify(tmp_path)            # bozuk yazım (disk dolu vb.) eski projenin üzerine geçmesin
         os.replace(tmp_path, path)  # yarım yazılmış dosya asla hedefin üzerine geçmez
     finally:
         if tmp_path.exists():
             tmp_path.unlink()
+
+
+def verify(path: str | Path) -> int:
+    """Kaydedilmiş .hep'i doğrular (Lychee 7.6.6 "kayıt sonrası doğrulama"): ZIP CRC'leri, project.json ve
+    başvurulan her mesh'in okunabilmesi. Döner: nesne sayısı; sorun varsa ValueError."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            bad = z.testzip()
+            if bad:
+                raise ValueError(f"bozuk kayıt: {bad}")
+            doc = json.loads(z.read("project.json").decode("utf-8"))
+            names = set(z.namelist())
+            for od in doc["objects"]:
+                for key in (od["mesh"], od.get("supports")):
+                    if key and key not in names:
+                        raise ValueError(f"eksik parça: {key}")
+            for key in {od["mesh"] for od in doc["objects"]}:
+                _mesh_from(z.read(key))
+            return len(doc["objects"])
+    except (zipfile.BadZipFile, KeyError, json.JSONDecodeError, OSError) as e:
+        raise ValueError(f"proje dosyası doğrulanamadı: {e}") from e
 
 
 def load(path: str | Path) -> tuple[Scene, dict]:
@@ -75,7 +97,7 @@ def load(path: str | Path) -> tuple[Scene, dict]:
             if od["mesh"] not in cache:
                 cache[od["mesh"]] = _mesh_from(z.read(od["mesh"]))
             o = SceneObject(od["name"], cache[od["mesh"]], np.array(od["matrix"], float), plate=od["plate"],
-                            visible=od.get("visible", True),
+                            visible=od.get("visible", True), locked=bool(od.get("locked", False)),
                             supports=_mesh_from(z.read(od["supports"])) if od.get("supports") else None)
             scene.objects.append(o)
     return scene, doc

@@ -71,6 +71,81 @@ def arrange(objs: list[SceneObject], volume, spacing: float = 3.0, base_margin: 
     return out
 
 
+def _occupied_rect(o: SceneObject, margin: float) -> tuple[float, float, float, float]:
+    """Nesnenin (destekleri dahil) XY izi, her yanda `margin` taban payıyla."""
+    lo, hi = o.world_bounds()
+    if o.supports is not None and len(o.supports.vertices):
+        lo = np.minimum(lo, o.supports.bounds[0])
+        hi = np.maximum(hi, o.supports.bounds[1])
+    return float(lo[0] - margin), float(lo[1] - margin), float(hi[0] + margin), float(hi[1] + margin)
+
+
+def _find_spot(o: SceneObject, rects: list, W: float, H: float, spacing: float, margin: float,
+               step: float = 2.0):
+    """Plakadaki ilk boş yer (önden-soldan tarama). Döner: (matris, kaplanan dikdörtgen) ya da None.
+    Sığmazsa ve desteği yoksa 90° çevrilerek denenir."""
+    options = [o.matrix]
+    if o.supports is None:
+        options.append(T.rotate(o, "z", 90))
+    R = np.array(rects, float).reshape(-1, 4)
+    for m in options:
+        lo, hi = SceneObject(o.name, o.mesh, m).world_bounds()
+        fw, fh = hi[0] - lo[0] + 2 * margin, hi[1] - lo[1] + 2 * margin
+        if fw > W + 1e-9 or fh > H + 1e-9:
+            continue
+        xs = np.arange(0.0, W - fw + 1e-9, step)
+        ys = np.arange(0.0, H - fh + 1e-9, step)
+        cx, cy = np.meshgrid(xs, ys)          # satır satır: önce y, sonra x
+        cx, cy = cx.ravel(), cy.ravel()
+        free = np.ones(len(cx), bool)
+        for x0, y0, x1, y1 in R:
+            free &= ~((cx < x1 + spacing) & (x0 < cx + fw + spacing) & (cy < y1 + spacing) & (y0 < cy + fh + spacing))
+        hit = np.nonzero(free)[0]
+        if len(hit):
+            x, y = cx[hit[0]], cy[hit[0]]
+            shift = tf.translation_matrix((x + margin - lo[0], y + margin - lo[1], 0))
+            return shift @ m, (x, y, x + fw, y + fh)
+    return None
+
+
+def place_new(new: list[SceneObject], existing: list[SceneObject], plate_count: int, active: int, volume,
+              spacing: float = 3.0, base_margin: float = 2.5) -> tuple[list[Placement], int]:
+    """Yeni modelleri mevcutları oynatmadan yerleştir (docs/superpowers/specs/2026-11-28-coklu-plaka-y2-design.md).
+
+    Etkin plaka boşsa yeni modeller `arrange` ile ortalanır. Doluysa önce etkin plakanın, sonra diğer dolu
+    plakaların boş yerleri; kalanlar boş ve yeni plakalara `arrange` ile. Döner: (yerleşimler, plaka sayısı)."""
+    W, H = float(volume[0]), float(volume[1])
+    count = max(1, plate_count)
+    order = [(active + k) % count for k in range(count)]
+    occ: dict[int, list] = {}
+    for o in existing:
+        occ.setdefault(o.plate, []).append(_occupied_rect(o, base_margin))
+    out: list[Placement] = []
+    left = sorted(new, key=lambda o: -np.prod(T.size(o)[:2]))
+    if occ.get(active):
+        rest = []
+        for o in left:
+            for p in (q for q in order if occ.get(q)):
+                spot = _find_spot(o, occ[p], W, H, spacing, base_margin)
+                if spot is not None:
+                    out.append(Placement(o, spot[0], p))
+                    occ[p].append(spot[1])
+                    break
+            else:
+                rest.append(o)
+        left = rest
+    if left:
+        pl = arrange(left, volume, spacing=spacing, base_margin=base_margin)
+        k = max(p.plate for p in pl) + 1
+        empties = [p for p in order if not occ.get(p)]
+        targets = empties[:k] + list(range(count, count + max(0, k - len(empties))))
+        for p in pl:
+            p.plate = targets[p.plate]
+        out += pl
+        count = max(count, max(targets) + 1)
+    return out, count
+
+
 def overlaps(objs: list[SceneObject], tol: float = 1e-6) -> bool:
     """XY sınır kutuları kesişen nesne çifti var mı? (aynı plakada)"""
     boxes = [(o.plate, o.world_bounds()) for o in objs]

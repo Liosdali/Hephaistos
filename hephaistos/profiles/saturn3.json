@@ -1,0 +1,28 @@
+{
+  "id": "saturn3",
+  "name": "ELEGOO Saturn 3",
+  "printer_type": "ELEGOO Saturn 3",
+  "resolution": [
+    11520,
+    5120
+  ],
+  "pixel_size_um": [
+    19.0,
+    24.0
+  ],
+  "build_volume_mm": [
+    218.88,
+    122.88,
+    250.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
+  "format": "goo",
+  "grey_scale_level": 1,
+  "layer_overhead_s": 2.5,
+  "verified": false,
+  "source_url": "https://github.com/sn4k3/UVtools/tree/master/PrusaSlicer/printer",
+  "notes": "Ekran/hacim: UVtools yazıcı tanımı (PrusaSlicer/printer/*.ini) ve üretici spesifikasyonu. Gerçek baskı YAPILMADI; ayna yönü UVtools tanımında Saturn 3 Ultra ile aynı."
+}

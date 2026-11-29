@@ -21,7 +21,55 @@
   },
   "format": "goo",
   "grey_scale_level": 1,
-  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı.",
+  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı. motion_defaults: ELEGOO'nun Mars 5 reçine tablosu (kaldırma 2+3 mm @ 75+230, geri 230+75, bekleme 0.5 s).",
   "layer_overhead_s": 2.5,
-  "verified": false
+  "verified": false,
+  "motion_defaults": {
+    "normal": {
+      "lift": [
+        [
+          2.0,
+          75.0
+        ],
+        [
+          3.0,
+          230.0
+        ]
+      ],
+      "retract": [
+        [
+          3.5,
+          230.0
+        ],
+        [
+          1.5,
+          75.0
+        ]
+      ],
+      "after_retract_s": 0.5
+    },
+    "bottom": {
+      "lift": [
+        [
+          2.0,
+          75.0
+        ],
+        [
+          3.0,
+          230.0
+        ]
+      ],
+      "retract": [
+        [
+          3.5,
+          230.0
+        ],
+        [
+          1.5,
+          75.0
+        ]
+      ],
+      "after_retract_s": 0.5
+    }
+  }
 }

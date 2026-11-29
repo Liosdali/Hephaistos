@@ -37,12 +37,14 @@ TOOLS = [
     ("duplicate", "Çoğalt", "cogalt"), ("onplate", "Plakaya", "plakaya"), ("orient", "Yönlendir", "yon"),
     ("arrange", "Diz", "diz"), ("hollow", "Boşalt", "bosalt"), ("hole", "Delik", "delik"),
     ("label", "Etiket", "etiket"), ("honeycomb", "Petek", "petek"), ("boolean", "Boolean", "bool"),
+    ("cut", "Kes", "kes"),
     ("measure", "Ölç", "olc"),
-    ("support", "Destek\nModülü", "destek"), ("slice", "Dilimle", "dilim"),
+    ("support", "Destek\nModülü", "destek"), ("prepare", "Hazırla", "hazirla"), ("slice", "Dilimle", "dilim"),
 ]
 HINTS = {
     "file": "Model dosyası açın (STL, OBJ, 3MF) — dosyaları pencereye sürükleyip bırakabilirsiniz",
-    "default": "Sol tık: döndür · Orta tık: kaydır · Tekerlek: yakınlaştır · 1/7 ön · 5 izometrik · 8 üst",
+    "default": ("Sol tık: çevir/eğ · Shift: 15° adım · Çift tık: dönüş merkezi · Orta/sağ tık: kaydır · "
+                "Tekerlek: yakınlaştır · 1/7 ön · 5 izometrik · 8 üst"),
 }
 
 
@@ -77,6 +79,9 @@ class FloatingPanel(QFrame):
 
 
 class MainWindow(QMainWindow):
+    _ladder_done = Signal(str)      # pozlama merdiveni arka plan işi bitti → ipucu metni
+    _fit_done = Signal(int, object)  # uygunluk denetimi bitti (nesil, denetimler)
+
     def __init__(self, use_3d: bool = True):
         super().__init__()
         from ..core import settings as S
@@ -122,7 +127,9 @@ class MainWindow(QMainWindow):
         self._build_overlays()
         if self.viewport:
             self.viewport.enable_selection(self._viewport_pick)
+            self.viewport.on_plate_clicked = self.switch_plate   # başka plakanın zeminine tık
         self._build_shortcuts()
+        self._ladder_done.connect(lambda m: self.hint.setText(m))
         from PySide6.QtCore import QTimer
         self._autosave_timer = QTimer(self)
         self._autosave_timer.timeout.connect(self.autosave)
@@ -258,7 +265,9 @@ class MainWindow(QMainWindow):
         from .support_panel import SupportPanel
         from .hollow_panel import HollowPanel
         from .history_panel import HistoryPanel
-        from .modeling_panels import BooleanPanel, LabelPanel, MeasurePanel
+        from .modeling_panels import BooleanPanel, CutPanel, LabelPanel, MeasurePanel
+        from .prepare_panel import PreparePanel
+        self.prepare_panel = PreparePanel(self)
         self.repair_panel = RepairPanel(self)
         self.support_panel = SupportPanel(self)
         self.hollow_panel = HollowPanel(self)
@@ -266,13 +275,14 @@ class MainWindow(QMainWindow):
         self.label_panel = LabelPanel(self)
         self.boolean_panel = BooleanPanel(self)
         self.measure_panel = MeasurePanel(self)
+        self.cut_panel = CutPanel(self)
         self.panels = {"move": self.transform_panel, "rotate": self.transform_panel, "scale": self.transform_panel,
                        "repair": self.repair_panel, "support": self.support_panel,
                        "hollow": self.hollow_panel, "hole": self.hollow_panel, "history": self.history_panel,
                        "label": self.label_panel, "boolean": self.boolean_panel, "honeycomb": self.hollow_panel,
-                       "measure": self.measure_panel}
+                       "measure": self.measure_panel, "prepare": self.prepare_panel, "cut": self.cut_panel}
         for p in (self.repair_panel, self.support_panel, self.hollow_panel, self.history_panel, self.label_panel,
-                  self.boolean_panel, self.measure_panel):
+                  self.boolean_panel, self.measure_panel, self.prepare_panel, self.cut_panel):
             self.tool_panel.body.addWidget(p)
             p.hide()
         self.tool_panel.closed.connect(self._tool_panel_closed)
@@ -281,6 +291,18 @@ class MainWindow(QMainWindow):
 
         self.info = QLabel(host, objectName="info")
         self.info.setTextFormat(Qt.RichText)
+        # baskı uygunluk rozeti (onaylı tasarım U-A): bilgi kaplamasının üstünde, tıklayınca kontrol listesi
+        self.fit_btn = QPushButton("Denetleniyor…", host, objectName="plateTab")
+        self.fit_btn.setToolTip("Baskı uygunluk denetimi: ada, tuzak, hacim, ince yer, alan artışı — tıkla")
+        self.fit_btn.clicked.connect(self.show_fit_menu)
+        self.fit_checks: list = []
+        self.slice_report_fresh = None
+        self._fit_gen = 0
+        self._fit_timer = QTimer(self)
+        self._fit_timer.setSingleShot(True)
+        self._fit_timer.setInterval(700)
+        self._fit_timer.timeout.connect(self.run_fit_checks)
+        self._fit_done.connect(self._on_fit_done)
 
         self.plate_bar = QWidget(host)
         pl = QHBoxLayout(self.plate_bar)
@@ -297,9 +319,11 @@ class MainWindow(QMainWindow):
         self.plate_add_btn = add
 
         self.layer_slider = QSlider(Qt.Vertical, host)
-        self.layer_slider.setToolTip("Kesit yüksekliği")
+        self.layer_slider.setToolTip("3B kesit: aşağı çekince modelin üstü gizlenir, içi görünür (en üst: kapalı)")
         self.layer_slider.setRange(0, 1000)
         self.layer_slider.setValue(1000)
+        self.section_z: float | None = None
+        self.layer_slider.valueChanged.connect(lambda _v: self._section_changed())
 
     def _add_plate_tab(self, idx: int) -> None:
         b = QPushButton(f"Plaka {idx + 1}", objectName="plateTab")
@@ -316,6 +340,15 @@ class MainWindow(QMainWindow):
             a.setShortcut(QKeySequence(k))
             a.triggered.connect(lambda _=False, n=name: self.viewport and self.viewport.view(n))
             self.addAction(a)
+        a = QAction(self)   # V: dik izdüşüm aç/kapa
+        a.setShortcut(QKeySequence("V"))
+        a.triggered.connect(lambda _=False: self.viewport and self.viewport.set_ortho(
+            not self.viewport.camera.GetParallelProjection()))
+        self.addAction(a)
+        a = QAction(self)   # 0: tüm plakaları çerçevele
+        a.setShortcut(QKeySequence("0"))
+        a.triggered.connect(lambda _=False: self.viewport and self.viewport.frame_all())
+        self.addAction(a)
         for seq, fn in [(QKeySequence.Save, self.save_project_dialog), (QKeySequence.Open, self.open_files), (QKeySequence.Undo, self.undo),
                         (QKeySequence.Redo, self.redo), (QKeySequence("Ctrl+Y"), self.redo)]:
             a = QAction(self)
@@ -324,7 +357,7 @@ class MainWindow(QMainWindow):
             self.addAction(a)
         # araç kısayolları (metin kutuları harf tuşlarını önce kendileri alır, çakışmaz)
         self.tool_shortcuts = {"M": "move", "R": "rotate", "S": "scale", "H": "repair", "U": "support",
-                               "B": "hollow", "O": "orient", "A": "arrange", "D": "measure",
+                               "B": "hollow", "O": "orient", "A": "arrange", "D": "measure", "P": "prepare", "K": "cut",
                                "Ctrl+E": "slice"}
         for seq, key in self.tool_shortcuts.items():
             a = QAction(self)
@@ -368,12 +401,18 @@ class MainWindow(QMainWindow):
             self.tool_panel.move(44 + (self.obj_panel.width() + 8 if self.obj_panel.isVisible() else 0), 18)
         self.info.adjustSize()
         self.info.move(16, r.height() - self.info.height() - 14)
+        if hasattr(self, "fit_btn"):
+            self.fit_btn.adjustSize()
+            self.fit_btn.move(16, self.info.y() - self.fit_btn.height() - 6)
+            self.fit_btn.raise_()
         self.plate_bar.adjustSize()
         self.plate_bar.move((r.width() - self.plate_bar.width()) // 2, r.height() - self.plate_bar.height() - 10)
         self.layer_slider.setGeometry(r.width() - 30, 110, 20, max(100, r.height() - 200))
         for w in (self.list_btn, self.obj_panel, self.info, self.plate_bar, self.layer_slider,
                   *([self.tool_panel] if hasattr(self, "tool_panel") else [])):
             w.raise_()
+        if getattr(self, "viewport", None) is not None:
+            self.viewport.place_overlays(r.width())   # görünüm küpü + ⌂ (sağ üst)
 
     # ------------------------------------------------------------ davranış
     def _module_changed(self, idx: int) -> None:
@@ -399,7 +438,7 @@ class MainWindow(QMainWindow):
         elif key == "arrange":
             self.arrange_plate()
         elif key in ("move", "rotate", "scale", "repair", "support", "hollow", "hole", "label", "boolean",
-                     "honeycomb", "measure"):
+                     "honeycomb", "measure", "prepare", "cut"):
             self.open_transform(key)
         elif key == "export":
             self.export_parts_dialog()
@@ -421,7 +460,7 @@ class MainWindow(QMainWindow):
         sel = [o for o in objs if o.id in ids]
         return sel or objs
 
-    PANEL_TITLES = {"repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt", "history": "Geçmiş", "label": "Etiket", "boolean": "Boolean", "measure": "Ölç",
+    PANEL_TITLES = {"prepare": "Tek Tık Hazırla", "cut": "Kes", "repair": "Otomatik Onar", "support": "Destek Modülü", "hollow": "Boşalt", "history": "Geçmiş", "label": "Etiket", "boolean": "Boolean", "measure": "Ölç",
                     "honeycomb": "Petek (bal peteği dolgu)",
                     "hole": "Delik / Tuzak"}
 
@@ -445,6 +484,11 @@ class MainWindow(QMainWindow):
 
     def _viewport_pick(self, oid) -> None:
         from PySide6.QtWidgets import QApplication
+        o = next((x for x in self.scene.objects if x.id == oid), None)
+        if o is not None and o.plate != self.current_plate:   # başka plakadaki nesne: önce o plaka etkin
+            self.switch_plate(o.plate)
+            self.select_object(oid)
+            return
         self.select_object(oid, add=bool(QApplication.keyboardModifiers() & Qt.ControlModifier))
 
     def open_transform(self, mode: str) -> None:
@@ -517,6 +561,13 @@ class MainWindow(QMainWindow):
             show = not all(o.visible for o in objs)
             self.history.push(SetAttribute(objs, "visible", [show] * len(objs), "göster" if show else "gizle"))
 
+    def toggle_locked(self) -> None:
+        """Kilit: kilitli nesne taşınmaz, döndürülmez, ölçeklenmez, yönlendirilmez, dizilmez (geri alınabilir)."""
+        objs = self.explicit_selection()
+        if objs:
+            lock = not all(o.locked for o in objs)
+            self.history.push(SetAttribute(objs, "locked", [lock] * len(objs), "kilitle" if lock else "kilidi aç"))
+
     def duplicate_selected(self) -> None:
         objs = self.explicit_selection()
         if not objs:
@@ -534,6 +585,7 @@ class MainWindow(QMainWindow):
         m.addAction("Yeniden adlandır\tF2", self.rename_dialog).setEnabled(len(objs) == 1)
         m.addAction("Çoğalt\tCtrl+D", self.duplicate_selected)
         m.addAction("Göster" if not all(o.visible for o in objs) else "Gizle", self.toggle_visible)
+        m.addAction("Kilidi aç" if all(o.locked for o in objs) else "Kilitle", self.toggle_locked)
         m.addSeparator()
         m.addAction("Sil\tDel", self.delete_selected)
         m.exec(self.obj_list.mapToGlobal(pos))
@@ -546,6 +598,7 @@ class MainWindow(QMainWindow):
         self.scene.plate_count += 1
         self._add_plate_tab(self.scene.plate_count - 1)
         self._place_overlays()
+        self._sync_viewport()
         self.refresh()
 
     def open_files(self) -> None:
@@ -568,20 +621,33 @@ class MainWindow(QMainWindow):
                 added += self._import_vxp(v)
             except Exception as ex:  # noqa: BLE001
                 warnings.append(f"{Path(v).name}: {ex}")
+        from_files = []
         for p in paths:
             try:
                 for res in mesh_io.load(p):
-                    added.append(self.scene.add(res.name, res.mesh, plate=getattr(self, "current_plate", 0)))
+                    o = self.scene.add(res.name, res.mesh, plate=getattr(self, "current_plate", 0))
+                    added.append(o)
+                    from_files.append(o)
                     warnings += [f"{res.name}: {w}" for w in res.warnings]
             except Exception as ex:  # kullanıcıya göster, uygulamayı düşürme
                 warnings.append(f"{p.name}: {ex}")
         if added:
-            for o in added:  # scene.add zaten ekledi; komut geri alınabilirlik için kaydedilir
-                if o in self.scene.objects:
-                    self.scene.objects.remove(o)
+            ids = {id(o) for o in added}  # scene.add zaten ekledi; komut geri alınabilirlik için kaydedilir
+            self.scene.objects[:] = [o for o in self.scene.objects if id(o) not in ids]
+            if from_files:
+                # mevcut modeller yerinde kalır; yeniler boş yerlere, sığmayan diğer/yeni plakalara (Y2 spec)
+                existing = list(self.scene.objects) + [o for o in added if id(o) not in {id(f) for f in from_files}]
+                pl, count = A.place_new(from_files, existing, self.scene.plate_count, self.current_plate,
+                                        self.printer.build_volume)
+                for q in pl:
+                    q.obj.matrix, q.obj.plate = q.matrix, q.plate
+                self.scene.plate_count = max(self.scene.plate_count, count)
+                self._ensure_plate_tabs()
+                moved = sorted({q.plate + 1 for q in pl if q.plate != self.current_plate})
+                if moved:
+                    self.hint.setText(f"{len(from_files)} model yerleştirildi · plaka "
+                                      + ", ".join(map(str, moved)) + " kullanıldı")
             self.history.push(AddObjects(self.scene, added, "içe aktar"))
-            if not vxps and A.overlaps(self.scene.on_plate(self.current_plate)):  # Tango yerleşimini bozma
-                self.arrange_plate()
         names = [Path(p) for p in (vxps or paths)]
         if names and self.project_name == "Adsız proje":
             self.project_name = names[0].stem
@@ -607,24 +673,39 @@ class MainWindow(QMainWindow):
         return objs
 
     def drop_selected_to_plate(self) -> None:
-        objs = self.scene.on_plate(self.current_plate)
+        objs = [o for o in self.scene.on_plate(self.current_plate) if not o.locked]
         if objs:
             self.history.push(SetMatrices(objs, [T.drop_to_plate(o) for o in objs], "plakaya indir"))
 
     def switch_plate(self, idx: int) -> None:
+        """Etkin plakayı değiştir (sekme, 3B'de plakaya/nesnesine tık); kamera oraya kayar."""
         self.current_plate = idx
+        b = self.plate_group.button(idx)
+        if b is not None and not b.isChecked():
+            b.setChecked(True)
+        if self.viewport and self.viewport.plate_count == self.scene.plate_count:
+            self.viewport.set_active_plate(idx, animate=True)
+        dirty = self.dirty
         self._history_changed()
+        self.dirty = dirty   # plaka değiştirmek projeyi değiştirmez
 
     def arrange_plate(self) -> None:
         """Geçerli plakadaki nesneleri diz; sığmayanlar yeni plakalara taşar (geri alınabilir)."""
-        objs = self.scene.on_plate(self.current_plate)
+        on = self.scene.on_plate(self.current_plate)
+        objs = [o for o in on if not o.locked]
         if not objs:
             return
-        pl = A.arrange(objs, self.printer.build_volume, base_margin=2.5, first_plate=self.current_plate)
-        # yeni plaka numaralarını mevcutların sonuna kaydır
-        extra = sorted({p.plate for p in pl if p.plate != self.current_plate})
-        remap = {p: self.scene.plate_count + i for i, p in enumerate(extra)}
-        plates = [remap.get(p.plate, p.plate) for p in pl]
+        if len(objs) < len(on):      # kilitliler yerinde kalır: serbestler çevrelerine yerleşir
+            ids = {id(o) for o in objs}
+            pl, _count = A.place_new(objs, [o for o in self.scene.objects if id(o) not in ids], self.scene.plate_count,
+                                     self.current_plate, self.printer.build_volume, base_margin=2.5)
+            plates = [p.plate for p in pl]
+        else:
+            pl = A.arrange(objs, self.printer.build_volume, base_margin=2.5, first_plate=self.current_plate)
+            # yeni plaka numaralarını mevcutların sonuna kaydır
+            extra = sorted({p.plate for p in pl if p.plate != self.current_plate})
+            remap = {p: self.scene.plate_count + i for i, p in enumerate(extra)}
+            plates = [remap.get(p.plate, p.plate) for p in pl]
         self.history.push(SetPlacements([p.obj for p in pl], [p.matrix for p in pl], plates, "diz"))
         while self.scene.plate_count < max(plates) + 1:
             self.scene.plate_count += 1
@@ -647,9 +728,9 @@ class MainWindow(QMainWindow):
     def auto_orient(self) -> None:
         """Plakadaki her nesneyi en iyi puanlı yöne çevirir (geri alınabilir); ipucu satırında gerekçe."""
         from ..core.orient import candidates
-        objs = self.scene.on_plate(self.current_plate)
+        objs = [o for o in self.scene.on_plate(self.current_plate) if not o.locked]
         if not objs:
-            self.hint.setText("Yönlendirilecek model yok")
+            self.hint.setText("Yönlendirilecek model yok (kilitliler atlanır)")
             return
         new, notes = [], []
         for o in objs:
@@ -770,7 +851,45 @@ class MainWindow(QMainWindow):
         self.apply_profiles(*dlg.result_profiles())
         if dlg.calibration_requested:
             self.add_calibration_part()
+        if getattr(dlg, "ladder_requested", False):
+            self.export_ladder_dialog()
         return True
+
+    def export_ladder_dialog(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+        from ..core import profiles as P
+        ext = P.output_format(self.printer)
+        filters = "ELEGOO GOO (*.goo)" if ext == "goo" else f"{self.printer['name']} (*.{ext}) — UVtools ile;;ELEGOO GOO (*.goo)"
+        fn, _ = QFileDialog.getSaveFileName(self, "Pozlama merdivenini kaydet", f"pozlama_merdiveni.{ext}", filters)
+        if fn:
+            self.export_ladder(fn)
+
+    def export_ladder(self, path, block: bool = False) -> None:
+        """Pozlama merdiveni (seçili yazıcı + reçine) — arka planda; bant tablosu ipucu satırında."""
+        from ..core import calibration as C
+        printer, resin = self.printer, self.resin
+
+        def work():
+            try:
+                p = Path(path)
+                goo_p = p.with_suffix(".goo")
+                _, bands = C.export_ladder(goo_p, printer, resin)
+                if p.suffix.lower() not in ("", ".goo"):
+                    from ..core.formats import uvtools
+                    uvtools.convert(goo_p, p)
+                    goo_p.unlink(missing_ok=True)
+                msg = (f"Pozlama merdiveni {p.name}: " + C.describe_ladder(bands) + " — bantlar alttan üste; "
+                       "blok 10.00 mm'den genişse fazla, kanat/delik bozuksa az pozlama")
+            except Exception as e:  # noqa: BLE001 — kullanıcıya göster
+                msg = f"Pozlama merdiveni yazılamadı: {e}"
+            self._ladder_done.emit(msg)
+
+        self.hint.setText("Pozlama merdiveni hazırlanıyor…")
+        if block:
+            work()
+        else:
+            import threading
+            threading.Thread(target=work, daemon=True).start()
 
     def apply_profiles(self, printer: profiles.Printer, resin: profiles.Resin) -> None:
         changed_printer = printer["id"] != self.printer["id"]
@@ -787,13 +906,33 @@ class MainWindow(QMainWindow):
     show_overhangs = False
     overhang_angle = 45.0
 
+    show_thin = False
+    thin_mm = 0.4
+
     def overhang_faces(self, o, world=None):
-        """Çıkıntı görünümü açıksa nesnenin destek isteyen üçgenleri (dünya konumunda), değilse None."""
-        if not self.show_overhangs:
+        """Vurgulanacak üçgenler: çıkıntı görünümü (destek isteyen) ve/veya ince duvar görünümü (< thin_mm);
+        ikisi de kapalıysa None."""
+        if not (self.show_overhangs or self.show_thin):
             return None
-        from ..core.analysis import overhang_mask
+        from ..core.analysis import overhang_mask, thin_faces
         world = o.world_mesh() if world is None else world
-        return overhang_mask(world, self.overhang_angle)
+        mask = np.zeros(len(world.faces), bool)
+        if self.show_overhangs:
+            mask |= overhang_mask(world, self.overhang_angle)
+        if self.show_thin:
+            mask |= thin_faces(world, self.thin_mm)[0]
+        return mask
+
+    def set_thin_view(self, on: bool, min_mm: float | None = None) -> None:
+        """İnce duvar görünümü (Onar paneli): eşikten ince yerler vurgu renginde."""
+        self.show_thin = on
+        if min_mm is not None:
+            self.thin_mm = float(min_mm)
+        if self.viewport:
+            self.viewport.clear_objects()
+        dirty = self.dirty
+        self._history_changed()
+        self.dirty = dirty
 
     def set_overhang_view(self, on: bool, angle: float | None = None) -> None:
         self.show_overhangs = on
@@ -824,8 +963,15 @@ class MainWindow(QMainWindow):
             if not fn:
                 return
             path = Path(fn)
-        self.save_project(path)
-        self.hint.setText(f"Kaydedildi: {path}")
+        try:
+            self.save_project(path)
+        except (ValueError, OSError) as e:
+            from PySide6.QtWidgets import QMessageBox
+            msg = f"Kaydedilemedi ({e}). Var olan dosya değiştirilmedi."
+            self.hint.setText(msg)
+            QMessageBox.warning(self, "Kayıt doğrulanamadı", msg)
+            return
+        self.hint.setText(f"Kaydedildi ve doğrulandı: {path}")
 
     def open_project(self, path: str | Path, recovered: bool = False) -> None:
         scene, doc = P.load(path)
@@ -866,24 +1012,144 @@ class MainWindow(QMainWindow):
             P.clear_recovery()
         super().closeEvent(e)
 
+    def _section_top(self) -> float:
+        """Kesit kaydırıcısının üst ucu: görünür nesnelerin (destekler dahil) en yüksek noktası."""
+        top = 0.0
+        for o in self.scene.objects:
+            if o.visible and len(o.mesh.vertices):
+                top = max(top, float(o.world_bounds()[1][2]))
+                if o.supports is not None and len(o.supports.vertices):
+                    top = max(top, float(o.supports.bounds[1][2]))
+        return top
+
+    def _section_changed(self) -> None:
+        """Sağdaki kaydırıcı → 3B kesit yüksekliği (Lychee kesit çubuğu / PreForm kesit aracı gibi)."""
+        v = self.layer_slider.value()
+        top = self._section_top()
+        z = None if v >= self.layer_slider.maximum() or top <= 0 else top * v / self.layer_slider.maximum()
+        changed = z != self.section_z
+        self.section_z = z
+        if self.viewport and changed:
+            self.viewport.set_section(z)
+        if changed and hasattr(self, "hint"):
+            self.hint.setText(f"Kesit: z = {z:.2f} mm — üstü gizli · kaydırıcı en üstte kapanır" if z is not None
+                              else HINTS["default"])
+
+    # ------------------------------------------------------------ baskı uygunluk (U-A)
+    def run_fit_checks(self, block: bool = False) -> None:
+        """Etkin plakanın uygunluk denetimi arka planda; sonuç rozet + listede."""
+        from ..core.printability import run_checks
+        self._fit_gen += 1
+        gen = self._fit_gen
+        objs = [o for o in self.scene.on_plate(self.current_plate) if o.visible]
+        fits = [self.scene.fits(o) for o in objs]
+        sp = getattr(self, "support_panel", None)
+        ids = {id(o) for o in objs}
+        islands = (sum(1 for x, _ in sp.islands if id(x) in ids)
+                   if sp is not None and any(o.supports is not None for o in objs) else None)
+        fresh = self.slice_report_fresh
+        report = fresh[1] if fresh is not None and fresh[0] == self.current_plate else None
+        thin = self.thin_mm
+
+        def work():
+            try:
+                res = run_checks(objs, fits, islands, report, thin_mm=thin)
+            except Exception as e:  # noqa: BLE001
+                from ..core.printability import Check
+                res = [Check("error", False, f"Denetim yapılamadı: {e}")]
+            self._fit_done.emit(gen, res)
+
+        if block:
+            work()
+        else:
+            import threading
+            threading.Thread(target=work, daemon=True).start()
+
+    def _on_fit_done(self, gen: int, checks) -> None:
+        if gen != self._fit_gen:
+            return
+        from ..core.printability import summary
+        self.fit_checks = checks
+        state, text = summary(checks)
+        self.fit_btn.setText(f"● {text}")
+        color = "#8fd19e" if state == "ok" else theme.ACCENT
+        self.fit_btn.setStyleSheet(f"color:{color};")
+        self._place_overlays()
+
+    def show_fit_menu(self):
+        """Rozet tıklanınca kontrol listesi; satır → ilgili araç."""
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        for c in self.fit_checks:
+            mark = "✓" if c.ok else ("⚠" if c.ok is False else "·")
+            a = m.addAction(f"{mark}  {c.text}")
+            if c.tool:
+                a.triggered.connect(lambda _=False, t=c.tool: self._fit_action(t))
+        if not self.fit_checks:
+            m.addAction("Plaka boş").setEnabled(False)
+        m.popup(self.fit_btn.mapToGlobal(self.fit_btn.rect().bottomLeft()))
+        return m
+
+    def _fit_action(self, tool: str) -> None:
+        if tool == "slice":
+            self._module_changed(1)
+        elif tool == "repair":
+            self.on_tool("repair")
+            self.repair_panel.thin_check.setChecked(True)
+        else:
+            self.on_tool(tool)
+
     def _history_changed(self) -> None:
         """Her komuttan sonra görünümü sahneyle eşitle."""
         self.dirty = True
-        if self.viewport:
-            present = {o.id for o in self.scene.objects if o.plate == self.current_plate and o.visible}
-            for oid in list(self.viewport._actors):
-                if oid not in present:
-                    self.viewport.remove_object(oid)
-            for o in self.scene.objects:
-                if o.plate == self.current_plate and o.visible:
-                    wm = o.world_mesh()
-                    self.viewport.set_object(o.id, wm, o.supports, overhang=self.overhang_faces(o, wm),
-                                             selected=o.id in self._selected_ids())
+        self.slice_report_fresh = None
+        if hasattr(self, "_fit_timer"):
+            self._fit_timer.start()
+        if getattr(self, "section_z", None) is not None:
+            self._section_changed()      # model yüksekliği değişmiş olabilir: kesit oranı korunur
+        self._sync_viewport()
         if hasattr(self, "title_buttons"):
             self.title_buttons["undo"].setEnabled(self.history.can_undo)
             self.title_buttons["redo"].setEnabled(self.history.can_redo)
         if hasattr(self, "info"):
             self.refresh()
+
+    def _object_sig(self, o) -> tuple:
+        """Görünümdeki çizimin geçerli olup olmadığını belirleyen imza (değişmeyen nesne yeniden yüklenmez)."""
+        sup = o.supports
+        return (id(o.mesh), hash(o.mesh.vertices), hash(o.mesh.faces), o.matrix.tobytes(), o.plate,
+                None if sup is None else (id(sup), hash(sup.vertices)),
+                (self.show_overhangs, self.overhang_angle) if self.show_overhangs else None,
+                self.thin_mm if self.show_thin else None)
+
+    def _sync_viewport(self) -> None:
+        """Tüm plakalar yan yana (Y2): plaka sayısı/etkin plaka + yalnız değişen nesneleri yeniden çiz."""
+        vp = self.viewport
+        if not vp:
+            return
+        if vp.plate_count != self.scene.plate_count:
+            vp.set_plates(self.scene.plate_count, self.current_plate)
+        elif vp.active_plate != self.current_plate:
+            vp.set_active_plate(self.current_plate, animate=False)
+        present = {o.id: o for o in self.scene.objects if o.visible}
+        for oid in list(vp._actors):
+            if oid not in present:
+                vp.remove_object(oid)
+        selected = self._selected_ids()
+        for o in present.values():
+            sig = self._object_sig(o)
+            if vp.object_sig(o.id) != sig:
+                wm = o.world_mesh()
+                vp.set_object(o.id, wm, o.supports, overhang=self.overhang_faces(o, wm), selected=o.id in selected,
+                              plate=o.plate, sig=sig)
+        vp.set_selected(selected)
+
+    def _ensure_plate_tabs(self) -> None:
+        cur = self.current_plate
+        while self.scene.plate_count > len(self.plate_group.buttons()):
+            self._add_plate_tab(len(self.plate_group.buttons()))
+        self.plate_group.button(cur).setChecked(True)
+        self.current_plate = cur
 
     def dragEnterEvent(self, e) -> None:
         if e.mimeData().hasUrls():
@@ -900,8 +1166,8 @@ class MainWindow(QMainWindow):
         top = 0.0
         lo = hi = None
         for o in objs:
-            m = o.world_mesh()
-            vol_mm3 += abs(m.volume) if m.is_watertight else abs(m.volume)
+            # her geçmiş değişikliğinde çağrılır: dünya mesh'i kopyalanmaz (D.va plakasında 1.2 s → ms)
+            vol_mm3 += abs(o.world_volume())
             if o.supports is not None:
                 vol_mm3 += abs(o.supports.volume)
             b = o.world_bounds()
@@ -935,7 +1201,8 @@ class MainWindow(QMainWindow):
         self.obj_list.blockSignals(True)
         self.obj_list.clear()
         for o in self.scene.on_plate(getattr(self, "current_plate", 0)):
-            it = QListWidgetItem(o.name if o.visible else f"{o.name}  (gizli)", self.obj_list)
+            tags = ("" if o.visible else "  (gizli)") + ("  (kilitli)" if o.locked else "")
+            it = QListWidgetItem(o.name + tags, self.obj_list)
             it.setData(Qt.UserRole, o.id)
             if not o.visible:
                 it.setForeground(QColor(theme.MUTED))

@@ -13,7 +13,7 @@
   "build_volume_mm": [
     218.88,
     122.88,
-    210.0
+    220.0
   ],
   "mirror": {
     "x": false,
@@ -21,7 +21,55 @@
   },
   "format": "goo",
   "grey_scale_level": 1,
-  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı.",
+  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı. Z hacmi 220 mm (UVtools tanımı; önceki 210 düzeltildi). motion_defaults: ELEGOO'nun Saturn 4 reçine tablosu (kaldırma 3+4 mm @ 65+180, geri 180+65, bekleme 0.5 s).",
   "layer_overhead_s": 2.5,
-  "verified": false
+  "verified": false,
+  "motion_defaults": {
+    "normal": {
+      "lift": [
+        [
+          3.0,
+          65.0
+        ],
+        [
+          4.0,
+          180.0
+        ]
+      ],
+      "retract": [
+        [
+          5.5,
+          180.0
+        ],
+        [
+          1.5,
+          65.0
+        ]
+      ],
+      "after_retract_s": 0.5
+    },
+    "bottom": {
+      "lift": [
+        [
+          3.0,
+          65.0
+        ],
+        [
+          4.0,
+          180.0
+        ]
+      ],
+      "retract": [
+        [
+          5.5,
+          180.0
+        ],
+        [
+          1.5,
+          65.0
+        ]
+      ],
+      "after_retract_s": 0.5
+    }
+  }
 }

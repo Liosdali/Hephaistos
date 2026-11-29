@@ -204,7 +204,10 @@ def cmd_printers(a) -> int:
         x, y, z = p.build_volume
         rx, ry = p.resolution
         flag = "" if p.data.get("verified") else "  (doğrulanmadı)"
-        print(f"{p['id']:16} {p['name']:28} {rx}x{ry}  {x:g}x{y:g}x{z:g} mm{flag}")
+        fmt = profiles.output_format(p)
+        fmt = "goo" if fmt == "goo" else f"{fmt}*"
+        print(f"{p['id']:20} {p['name']:30} {rx}x{ry}  {x:g}x{y:g}x{z:g} mm  .{fmt:6}{flag}")
+    print("* .goo dışındaki biçimler UVtools ile dönüştürülür (çıktı uzantısını o biçimle verin, ör. baski.pwsz)")
     return 0
 
 
@@ -212,12 +215,26 @@ def cmd_resins(a) -> int:
     from .core import profiles
     for r in profiles.resins():
         flag = "" if r.get("verified") else "  (başlangıç değeri)"
-        print(f"{r['id']:15} {r['name']:28} {r['exposure_s']:>4g} s / alt {r['bottom_exposure_s']:g} s{flag}")
+        print(f"{r['id']:26} {r['name']:36} {r['exposure_s']:>4g} s / alt {r['bottom_exposure_s']:g} s{flag}")
     return 0
 
 
 def cmd_calibration(a) -> int:
+    from .core import calibration as C
+    from .core import profiles
     from .core.calibration import calibration_part, describe
+    if a.ladder:
+        printer = profiles.printer(a.printer or "saturn3ultra")
+        resin = profiles.resin(a.resin or "normal", printer=printer["id"])
+        ex = [float(v) for v in a.exposures.split(",")] if a.exposures else C.default_ladder_exposures(resin)
+        out = a.output if a.output.lower().endswith(".goo") else "pozlama_merdiveni.goo"
+        _, bands = C.export_ladder(out, printer, resin, exposures=ex)
+        print(f"{out}: pozlama merdiveni · {printer['name']} · {resin['name']}")
+        for i, (z0, z1, e) in enumerate(bands):
+            print(f"  bant {i + 1} (alttan, {i + 1} çıkıntı)  z {z0:g}–{z1:g} mm  pozlama {e:g} s")
+        print("Bakılacaklar: blok genişliği 10.00 mm (kumpas: büyükse fazla pozlama), delikler Ø0.6–1.5 açık mı, "
+              "kanatlar 0.2–0.6 mm sağlam mı; koptuğu bant az pozlama sınırıdır.")
+        return 0
     mesh, feats = calibration_part()
     mesh.export(a.output)
     print(f"{a.output}: kalibrasyon parçası ({mesh.extents[0]:g}×{mesh.extents[1]:g}×{mesh.extents[2]:g} mm)")
@@ -251,8 +268,13 @@ def main(argv: list[str] | None = None) -> int:
     pr.set_defaults(fn=cmd_printers)
     rs = sub.add_parser("resins", help="reçine profillerini listele")
     rs.set_defaults(fn=cmd_resins)
-    cal = sub.add_parser("calibration", help="pozlama kalibrasyon parçası (STL/3MF) üret")
+    cal = sub.add_parser("calibration", help="pozlama kalibrasyon parçası (STL/3MF) ya da --ladder ile pozlama "
+                                             "merdiveni (.goo, bant başına farklı pozlama) üret")
     cal.add_argument("-o", "--output", default="kalibrasyon.stl")
+    cal.add_argument("--ladder", action="store_true", help="pozlama merdiveni .goo (her 3 mm bant ayrı pozlama)")
+    cal.add_argument("--exposures", help="bant pozlamaları, alttan üste (ör. 3.2,2.9,2.6,2.3); yoksa reçineden")
+    cal.add_argument("--printer", default=None, help="yazıcı profili (varsayılan saturn3ultra)")
+    cal.add_argument("--resin", default=None, help="reçine profili (varsayılan normal)")
     cal.set_defaults(fn=cmd_calibration)
     d = sub.add_parser("discover", help="ağdaki ELEGOO yazıcılarını bul (Wi-Fi)")
     d.add_argument("--timeout", type=float, default=2.0)

@@ -1,0 +1,74 @@
+{
+  "id": "elegoo_rapid_standard",
+  "name": "ELEGOO Rapid Standard (0.1 mm hızlı)",
+  "brand": "ELEGOO",
+  "density_g_ml": 1.1,
+  "price_per_kg": 30.0,
+  "price_unit": "$",
+  "layer_thickness_mm": 0.1,
+  "bottom_layers": 2,
+  "transition_layers": 8,
+  "exposure_s": 1.8,
+  "bottom_exposure_s": 35.0,
+  "first_layer_exposure_s": 35.0,
+  "exposure_delay_mode": true,
+  "light_off_s": 0.0,
+  "light_pwm": 255,
+  "bottom_light_pwm": 255,
+  "normal": {
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 0.0,
+    "lift": [
+      [
+        2.0,
+        300.0
+      ],
+      [
+        1.0,
+        1000.0
+      ]
+    ],
+    "retract": [
+      [
+        2.0,
+        1000.0
+      ],
+      [
+        1.0,
+        300.0
+      ]
+    ]
+  },
+  "bottom": {
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 0.0,
+    "lift": [
+      [
+        2.0,
+        300.0
+      ],
+      [
+        1.0,
+        1000.0
+      ]
+    ],
+    "retract": [
+      [
+        2.0,
+        1000.0
+      ],
+      [
+        1.0,
+        300.0
+      ]
+    ]
+  },
+  "anti_aliasing": false,
+  "motion_printer": "saturn3ultra",
+  "source": "ELEGOO resmî reçine ayar tablosu (Mr Resin derlemesi, 19.08.2025)",
+  "source_url": "https://mrresin.es/en/blogs/mr-resin-3d-blog/resin-settings-elegoo",
+  "verified": false,
+  "notes": "Saturn 3 Ultra başlangıç değeri (aralığın ortası); ilk baskıdan önce kalibrasyon/pozlama testi yapın, 0.1–0.3 s adımlarla ayarlayın. 0.1 mm katman ve çok hızlı hareketle kısa baskı; ayrıntı düşer, büyük kesitli parçalarda ayrılma riski artar. Yalnızca Saturn 3 Ultra için yayımlanmış."
+}

@@ -28,7 +28,12 @@ Uygulama beklenmedik şekilde kapanırsa bir sonraki açılışta kurtarma öner
 - **3B görünüm:** solda nesne listesi düğmesi (›) ve araç paneli, altta bilgi kutusu ve plaka sekmeleri
 - **Durum satırı:** o anki ipucu / uyarı
 
-Fare: modele sol tık → seç (Ctrl+tık çoklu seçim) · sol sürükle döndür · orta tık kaydır · tekerlek yakınlaştır. Görünümler: `1`/`7` ön, `5` izometrik, `8` üst.
+Fare: modele sol tık → seç (Ctrl+tık çoklu seçim) · sol sürükle: sağa-sola plakayı çevirir, yukarı-aşağı eğer
+(plaka hiç yan yatmaz) · **Shift**+sürükle 15° adımlarla · modele **çift tık** → dönüş merkezi orası · orta/sağ
+tık kaydır · tekerlek yakınlaştır. Sağ üstteki **görünüm küpünün** bir yüzüne tıklayınca o görünüme geçer; altındaki
+**⌂** izometrik görünüme döner.
+
+**Birden çok plaka** 3B görünümde yan yana durur: etkin plaka tam renkli, diğerleri soluk. Başka bir plakaya, onun bir modeline ya da alttaki sekmesine tıklayınca o plaka etkin olur ve görünüm oraya kayar; `0` tüm plakaları birlikte gösterir. Araçlar yalnızca etkin plakaya uygulanır. Model eklerken (Aç / sürükle-bırak) yeni modeller boş yerlere yerleşir, plakadaki modeller yerinden oynamaz; sığmayanlar diğer plakaların boşluğuna ya da kendiliğinden açılan yeni plakaya gider. Görünümler: `1`/`7` ön, `2` alt, `4` sol, `5` izometrik, `6` sağ, `8` üst, `9` arka.
 
 ---
 
@@ -42,11 +47,15 @@ Fare: modele sol tık → seç (Ctrl+tık çoklu seçim) · sol sürükle dönd�
 4. **Yönlendir** (`O`) ve/veya **Döndür** (`R`) — en az destek/ayrılma kuvveti için.
 5. **Boşalt** (`B`) — büyük parçalarda reçine tasarrufu; drenaj delikleri otomatik açılır.
    *Delik/Tuzak* aracıyla kapalı tuzak ve vantuz denetlenir.
-6. **Destek** (`U`) — *Otomatik Destek*. Gerekirse *Elle düzenle*: modele tık → nokta ekle, Shift+tık → sil.
+6. **Destek** (`U`) — *Otomatik Destek*. Hesaplama arka planda çalışır (pencere donmaz; düğmede
+   *Hesaplanıyor…* ve altta kaçıncı nesnede olduğu yazar; D.va'nın 350 bin üçgenli bir parçası ~2 s).
+   Bittiğinde panel kalan desteksiz adaları **listeler**: birine tıklayınca kamera adaya gider (turuncu işaret), *Buraya destek ekle* oraya temas noktası koyar. Gerekirse *Elle düzenle*: modele tık → nokta ekle,
+   Shift+tık → sil; hızlı tıklamalar sıraya alınır, her biri ayrı geri-al adımıdır. **Fırça:** Ctrl+sürükle geniş bölgeye aralıklı nokta ekler, Ctrl+Shift+sürükle siler (tüm darbe tek geri-al). Birden çok plakadaki tüm modellere tek seferde destek için panelde *Tüm plakalardaki nesneler*'i işaretleyin.
 7. **Dilimle** (`Ctrl+E`) — katmanları kaydırıcıyla inceleyin. **Kırmızı** bölgeler desteksiz başlayan
    adalardır; ani alan artışı uyarılarına dikkat edin.
-8. **Dışa aktar** — `.goo` dosyasını USB belleğe kopyalayıp yazıcıda açın. Birden çok plaka varsa
-   *Tüm plakaları dışa aktar* her plaka için ayrı dosya üretir.
+8. **Dışa aktar** — `.goo` dosyasını USB belleğe kopyalayıp yazıcıda açın. Birden çok dolu plaka varsa
+   *Dışa aktar* hepsini tek seferde yazar: `proje_plaka1.goo`, `proje_plaka2.goo` …; yalnızca etkin plaka için
+   *Yalnızca bu plaka…*.
 
 Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma tıklayarak o ana dönebilirsiniz.
 
@@ -68,7 +77,15 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | Etiket | — | kabartma/oyma yazı |
 | Boolean | — | iki nesne: birleşim / fark / kesişim |
 | Ölç | `D` | 3B'de iki noktaya tıkla → mesafe ve ΔX/ΔY/ΔZ |
-| Destek Modülü | `U` | çubuk/ağaç destek, taban, elle düzenleme |
+| Destek Modülü | `U` | **Betik** listesi (Figür · Tango kalibre, Minyatür · hafif iz, Büyük parça · ağır, Ağaç · organik/minyatür; *Kaydet* ile kendi betiğiniz), çubuk/ağaç destek, taban, elle düzenleme |
+| Hazırla | `P` | **Tek tık hazırla**: işaretli adımlar sırayla (Onar → Yönlendir → Boşalt → Diz → Destek → Dilimle), arka planda; Durdur sahneyi değiştirmez; bitince tek Ctrl+Z ile hepsi geri alınır |
+| Kes | `K` | seçili modeli düzlemle ikiye böler (eksen + konum + eğim, 3B önizleme); Pim bağlantısında iki parçaya yuva açılır, pimler ayrı basılır (Ø3 mm, tolerans 0.15 mm varsayılan) |
+| ● Uygunluk rozeti | — | sol altta bilgi kaplamasının üstünde: 'Baskıya uygun ✓' ya da 'N uyarı'; tıklayınca liste, satıra tık ilgili araca götürür |
+| Kesit kaydırıcısı | — | 3B görünümün sağındaki dikey kaydırıcı: aşağı çekince modelin (ve desteklerin) üstü gizlenir, boşaltılmış parçanın içi, dolgu ve drenaj delikleri görünür; en üstte kapalı |
+| ▶ Oynat (DİLİMLEME) | — | katmanları baskı sırasıyla oynatır; hız 1×–50× katman/kare |
+| Kilitle (nesne listesi sağ tık) | — | kilitli model taşınmaz/döndürülmez/ölçeklenmez/yönlendirilmez; Diz ve Tek tık hazırla onu yerinde bırakıp çevresine dizer |
+| İnce yerleri göster (Onar paneli) | — | yerel kalınlığı eşikten (varsayılan 0.4 mm) az yüzler vurgu renginde; panelde ince alan ve en ince ölçü — ölçeklenen figürde kırılgan yerleri bulmak için |
+| ◫ Dik izdüşüm | `V` | perspektifsiz görünüm (ölçüler ve hizalar bozulmaz); tekrar basınca perspektif |
 | Dilimle | `Ctrl+E` | DİLİMLEME sekmesi |
 | Paneli kapat | `Esc` | DİLİMLEME'den HAZIRLIK'a döner |
 
@@ -80,9 +97,18 @@ Araçlar listede seçili nesnelere uygulanır; seçim yoksa plakadaki tüm nesne
 ## 5. Yazıcılar ve reçineler
 
 - **Saturn 3 Ultra** sizin Tango baskılarınızla doğrulandı (katman sayısı, görüntü %99.9, süre ±1.5 s).
-- Mars 5, Mars 5 Ultra, Saturn 4, Saturn 4 Ultra, Saturn 4 Ultra 16K: ELEGOO ölçüleriyle eklendi,
-  **gerçek baskıyla doğrulanmadı**.
-- Reçineler: *Normal* (sizin kanıtlanmış ayarınız) dışındakiler **başlangıç değeridir** — kalibrasyon yapın.
+- Diğer 14 yazıcı ELEGOO/UVtools ölçüleriyle eklendi, **gerçek baskıyla doğrulanmadı**. ELEGOO tarafında
+  Saturn 3/4/4 Ultra/4 Ultra 16K, Mars 4/4 Ultra/4 Max/5/5 Ultra ve Jupiter 2 var. Öbür markalardan
+  Anycubic M7 Pro/M7 Max/Mono 4 Ultra ve Phrozen Mighty Revo var.
+- .goo okumayan yazıcılarda (Anycubic, Phrozen) dışa aktarma penceresi yazıcının biçimini (.pwsz, .ctb …)
+  önerir. Dosya önce .goo yazılır, sonra **UVtools** ile çevrilir; UVtools'u ayrıca kurmanız gerekir
+  (`winget install UVtools`).
+- Reçineler: *Normal* (sizin kanıtlanmış ayarınız) dışındakiler **başlangıç değeridir**, kalibrasyon yapın.
+  Marka reçineleri (ELEGOO, Siraya Tech, Liqcreate) üreticinin yayımladığı Saturn 3 Ultra değerleriyle
+  geliyor. Plaka Tanımları'nda önerilen aralık ve kaynak bağlantısı görünür. Ayrıntı:
+  `docs/05-recine-yazici-arastirmasi.md`.
+- Başka bir yazıcı seçildiğinde, o yazıcı için ELEGOO'nun yayımladığı kaldırma/geri çekme hızları (Saturn 4,
+  Mars 5) ve reçinenin yazıcıya özel pozlaması (ör. 16K'da ~0.2 s kısa) kendiliğinden uygulanır.
 - Kenar yumuşatma (AA) Plaka Tanımları'nda seçilir (Kapalı / 2× / 4×).
 
 ---
@@ -99,6 +125,24 @@ Plaka Tanımları → **Kalibrasyon parçası ekle** (veya `hephaistos calibrati
 | Çıkıntılar 1–5 mm | sarkma / kopma | desteksiz sınır |
 
 Pozlamayı 0.2–0.3 s adımlarla değiştirip tekrar basın; iyi değeri *Profil olarak kaydet*.
+
+### Pozlama merdiveni (tek baskıda doğru pozlama)
+
+Plaka Tanımları → reçineyi seçin → **Pozlama merdiveni…** (ya da
+`hephaistos calibration --ladder --resin siraya_fast -o merdiven.goo`). 20 mm'lik bir kule .goo olarak kaydedilir.
+Kulenin her **3 mm'lik bandı farklı pozlamayla** basılır. Pozlamalar reçinenin önerilen aralığından
+otomatik seçilir ve **alttan üste azalır**; kendi değerlerinizi `--exposures 3.2,2.9,2.6` ile verebilirsiniz.
+Bant numarası, sol yüzdeki küçük çıkıntıların sayısıdır.
+
+| Bakılacak | Anlamı |
+|---|---|
+| Blok genişliği (kumpas, her bantta) | 10.00 mm'den büyükse o bantta **fazla** pozlama |
+| Yatay delikler Ø0.6 / 0.8 / 1.0 / 1.5 | küçük delikler kapalıysa **fazla** pozlama |
+| Sağdaki kanatlar 0.2–0.6 mm | yırtık/eksikse **az** pozlama |
+| Kulenin koptuğu bant | bu pozlama ve altı tutunmuyor: **alt sınır** |
+
+Genişliği 10.00 mm'ye en yakın olan, delikleri açık ve kanatları sağlam olan bandın pozlamasını seçin, sonra
+*Profil olarak kaydet* ile saklayın. Alt katmanlar ve geçiş katmanları reçine profilindeki gibi basılır.
 
 ---
 
@@ -138,3 +182,5 @@ hephaistos calibration -o kalibrasyon.stl
 | Boşaltılmış parçada çatlak | drenaj deliği yok/küçük → Delik aracı, çap 2–3 mm |
 | Taban kenarı taşkın (fil ayağı) | reçine profilinde `elephant_foot` (ileri seviye) |
 | Pencere yavaş | büyük mesh → Onar paneli *Mesh azalt* |
+| Uygulama beklenmedik şekilde kapandı / hata iletisi | ayrıntı `%LOCALAPPDATA%\Hephaistos\crash.log` dosyasında; sorunu bildirirken bu dosyayı ekleyin |
+| Güncellemeden sonra ilk Otomatik Destek birkaç saniye geç başlıyor | hızlandırılmış hesap çekirdekleri ilk açılışta bir kez derlenir (arka planda), sonraki açılışlarda önbellekten gelir |

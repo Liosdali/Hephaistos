@@ -25,12 +25,29 @@ class SceneObject:
     visible: bool = True
     supports: trimesh.Trimesh | None = None  # dünya koordinatında (matristen bağımsız)
     anchors: object = None  # destek temas noktaları (Anchors), nesnenin YEREL koordinatında
+    locked: bool = False    # kilitli: taşı/döndür/ölçekle/yönlendir/diz/plakaya dokunmaz (PreForm "lock")
     id: int = field(default_factory=lambda: next(_ids))
 
     def world_mesh(self) -> trimesh.Trimesh:
         m = self.mesh.copy()
         m.apply_transform(self.matrix)
         return m
+
+    def world_volume(self) -> float:
+        """Dünya hacmi (işaretli), world_mesh().volume ile aynı — mesh kopyalamadan, kütle özellikleri ve
+        su geçirmezlik testi olmadan (bilgi paneli her geçmiş değişikliğinde çağırır).
+
+        trimesh'in formülü (F = (x, 0, 0) alanının ıraksaması: Σ (e1×e2)ₓ·(x0+x1+x2)/6) dönüştürülmüş
+        köşelere uygulanır; kapalı ve açık mesh'te trimesh ile aynı sonucu verir. Aynalamada (det < 0)
+        trimesh yüz sarımını çevirdiği için işaret düzeltilir."""
+        m = self.mesh
+        if len(m.faces) == 0:
+            return 0.0
+        tri = trimesh.transform_points(m.vertices, self.matrix)[m.faces]
+        cr_x = ((tri[:, 1, 1] - tri[:, 0, 1]) * (tri[:, 2, 2] - tri[:, 0, 2])
+                - (tri[:, 1, 2] - tri[:, 0, 2]) * (tri[:, 2, 1] - tri[:, 0, 1]))
+        sign = -1.0 if np.linalg.det(self.matrix[:3, :3]) < 0 else 1.0
+        return sign * float((cr_x * tri[:, :, 0].sum(axis=1)).sum()) / 6.0
 
     def world_bounds(self) -> np.ndarray:
         # Hızlı: yalnızca noktaları dönüştür

@@ -63,3 +63,59 @@ def test_empty_anchors():
     from hephaistos.core.supports.points import Anchors
     st = build_bars(trimesh.creation.box(), Anchors(np.empty((0, 3)), np.empty((0, 3)), np.empty(0, int)))
     assert st.mesh() is None
+
+
+def _old_frustum(p_top, p_bot, r_top, r_bot, sections):
+    """Eski tek tek kurulum (referans)."""
+    axis = np.asarray(p_top, float) - np.asarray(p_bot, float)
+    h = float(np.linalg.norm(axis))
+    if h < 1e-6:
+        axis, h = np.array([0, 0, 1e-3]), 1e-3
+    ang = np.linspace(0, 2 * np.pi, sections, endpoint=False)
+    ring = np.c_[np.cos(ang), np.sin(ang), np.zeros(sections)]
+    v = np.vstack([ring * r_bot, ring * r_top + [0, 0, h], [[0, 0, 0], [0, 0, h]]])
+    f = []
+    for i in range(sections):
+        j = (i + 1) % sections
+        f += [[i, j, sections + j], [i, sections + j, sections + i]]
+        f += [[2 * sections, j, i], [2 * sections + 1, sections + i, sections + j]]
+    m = trimesh.Trimesh(v, np.array(f), process=False)
+    d = axis / np.linalg.norm(axis)
+    if not np.allclose(d, [0, 0, 1]):
+        m.apply_transform(trimesh.geometry.align_vectors([0, 0, 1.0], d))
+    m.apply_translation(p_bot)
+    return m
+
+
+def test_vectorized_frustums_match_old():
+    from hephaistos.core.supports.geometry import frustums
+    rng = np.random.default_rng(0)
+    tops = rng.uniform(-5, 5, (60, 3))
+    bots = tops + rng.normal(size=(60, 3)) * 3
+    bots[:20] = tops[:20] - [0, 0, 4.0]          # dikey (çoğunluk) → bit düzeyinde aynı olmalı
+    bots[20] = tops[20] + [0, 0, 2.0]            # ters yön
+    bots[21] = tops[21]                          # sıfır uzunluk
+    rt, rb = rng.uniform(0.2, 1, 60), rng.uniform(0.2, 1, 60)
+    V, F = frustums(tops, bots, rt, rb, 8)
+    nv = 18
+    for k in range(60):
+        old = _old_frustum(tops[k], bots[k], rt[k], rb[k], 8)
+        v = V[k * nv:(k + 1) * nv]
+        assert np.array_equal(F[k * 32:(k + 1) * 32] - k * nv, old.faces)
+        new = trimesh.Trimesh(v, old.faces, process=False)
+        if k < 20:
+            assert np.allclose(v, old.vertices, atol=1e-12)
+        assert np.allclose(v[16:], old.vertices[16:], atol=1e-9)           # eksen uçları aynı
+        assert new.volume == pytest.approx(old.volume, rel=1e-9, abs=1e-12)  # aynı yön (pozitif hacim)
+        assert np.allclose(np.sort(np.linalg.norm(v - v[16], axis=1)), np.sort(np.linalg.norm(
+            old.vertices - old.vertices[16], axis=1)), atol=1e-9)
+
+
+def test_structure_mesh_same_size_as_parts():
+    from hephaistos.core.supports.geometry import _bar_mesh
+    m = trimesh.creation.box((10, 10, 2)); m.apply_translation((0, 0, 8))
+    st = build_bars(m, generate_anchors(m), BarSettings(ball_contact=True))
+    whole = st.mesh()
+    parts = [p for b in st.bars for p in _bar_mesh(b, st.settings)]
+    assert len(whole.faces) == sum(len(p.faces) for p in parts)
+    assert whole.volume == pytest.approx(sum(p.volume for p in parts), rel=1e-9)

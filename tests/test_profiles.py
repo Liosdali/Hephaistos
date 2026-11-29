@@ -63,10 +63,11 @@ def test_resin_catalog_and_per_printer_override(tmp_path):
     assert rs[0]["id"] == "normal" and len(rs) >= 6
     for r in rs:
         assert 0 < r["exposure_s"] < r["bottom_exposure_s"] and r["density_g_ml"] > 1
-    d = dict(profiles.resin().data, per_printer={"mars5": {"exposure_s": 1.8, "normal": {"after_retract_s": 0.5}}})
+    # mars4ultra: motion_defaults yok → yalnız per_printer birleşmesi sınanır
+    d = dict(profiles.resin().data, per_printer={"mars4ultra": {"exposure_s": 1.8, "normal": {"after_retract_s": 0.5}}})
     f = tmp_path / "r.json"
     f.write_text(json.dumps(d), "utf-8")
-    a, b = profiles.resin(path=f), profiles.resin(path=f, printer="mars5")
+    a, b = profiles.resin(path=f), profiles.resin(path=f, printer="mars4ultra")
     assert a["exposure_s"] == 2.5 and b["exposure_s"] == 1.8
     assert b["normal"]["after_retract_s"] == 0.5 and b["normal"]["lift"] == a["normal"]["lift"]   # derin birleşme
 
@@ -88,3 +89,53 @@ def test_user_profiles_shadow_and_validate(tmp_path, monkeypatch):
     (profiles.user_dir("resins") / "bozuk.json").write_text("{", "utf-8")
     assert profiles.resin("8k")["id"] == "8k"                      # bozuk dosya diğerlerini bozmaz
     assert profiles.delete_user("normal", "resins") and profiles.resin("normal")["exposure_s"] == 2.5
+
+
+def test_new_printers_and_formats():
+    ids = {p["id"]: p for p in profiles.printers()}
+    assert {"jupiter2", "mars4ultra", "saturn3", "anycubic_m7pro", "phrozen_mighty_revo"} <= set(ids)
+    assert profiles.output_format(ids["saturn3ultra"]) == "goo"
+    assert profiles.output_format(ids["anycubic_m7pro"]) == "pwsz"
+    assert ids["jupiter2"].resolution == (15120, 6230) and ids["jupiter2"].build_volume[2] == 300
+    for p in ids.values():
+        assert p["id"] == "saturn3ultra" or not p.data.get("verified")   # yalnız gerçek baskıyla doğrulanan
+    with pytest.raises(ValueError, match="format"):
+        profiles.validate(dict(ids["saturn3"].data, format="../x"), "printers")
+
+
+def test_printer_motion_defaults_apply_before_per_printer(tmp_path):
+    import json
+    s3u = profiles.resin("normal", printer="saturn3ultra")
+    s4 = profiles.resin("normal", printer="saturn4")
+    assert s3u["normal"]["lift"] == profiles.resin("normal")["normal"]["lift"]   # kendi yazıcısında değişmez
+    assert s4["normal"]["lift"] == [[3.0, 65.0], [4.0, 180.0]] and s4["normal"]["after_retract_s"] == 0.5
+    assert s4["exposure_s"] == s3u["exposure_s"]                                 # yalnız hareket değişir
+    assert profiles.resin("normal", printer="jupiter2")["normal"] == s3u["normal"]   # tanımsızsa dokunulmaz
+    d = dict(profiles.resin().data, per_printer={"saturn4": {"normal": {"after_retract_s": 2.0}}})
+    f = tmp_path / "r.json"
+    f.write_text(json.dumps(d), "utf-8")
+    r = profiles.resin(path=f, printer="saturn4")
+    assert r["normal"]["after_retract_s"] == 2.0 and r["normal"]["lift"][0] == [3.0, 65.0]   # per_printer kazanır
+    d["motion_printer"] = "saturn4"                                              # zaten o yazıcı için ayarlı
+    f.write_text(json.dumps(d), "utf-8")
+    assert profiles.resin(path=f, printer="saturn4")["normal"]["lift"] == s3u["normal"]["lift"]
+
+
+def test_sourced_resins_consistent():
+    rs = {r["id"]: r for r in profiles.resins()}
+    assert {"elegoo_abs_like_3", "elegoo_8k_standard", "siraya_fast", "siraya_tenacious",
+            "liqcreate_premium_model"} <= set(rs)
+    for r in rs.values():
+        if r.get("brand"):
+            url = r["source_url"]   # boş: kaynak kullanıcının kendi Tango projesi
+            assert r["source"] and (url == "" or url.startswith("https://")) and not r.get("verified"), r["id"]
+        lo_hi = r.get("exposure_range_s")
+        if lo_hi:
+            assert lo_hi[0] <= r["exposure_s"] <= lo_hi[1], r["id"]
+        for kind in ("normal", "bottom"):
+            st = r[kind]
+            up = sum(d for d, _ in st["lift"])
+            down = sum(d for d, _ in st["retract"])
+            assert abs(up - down) < 1e-6 and all(v > 0 for _, v in st["lift"] + st["retract"]), (r["id"], kind)
+    a16 = profiles.resin("elegoo_8k_standard", printer="saturn4ultra16k")
+    assert a16["exposure_s"] == 2.55 and profiles.resin("elegoo_8k_standard")["exposure_s"] == 2.75

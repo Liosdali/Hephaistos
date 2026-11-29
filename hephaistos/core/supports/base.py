@@ -17,8 +17,8 @@ from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 
 from .geometry import BarSettings, SupportStructure, build_bars
-from ..analysis import find_islands
-from .points import AnchorSettings, Anchors, _project_up, generate_anchors
+from ..analysis import find_islands_in, island_slices
+from .points import AnchorSettings, Anchors, generate_anchors, project_islands
 
 
 @dataclass
@@ -96,6 +96,7 @@ class SupportResult:
     base: trimesh.Trimesh | None
     outline: object = None
     tree: object = None
+    islands: list | None = None     # doğrulamadan sonra kalan desteksiz adalar (doğrulanmadıysa None)
 
     def mesh(self) -> trimesh.Trimesh | None:
         sup = [self.structure.mesh()] if self.tree is None else [self.tree.mesh(), self.structure.mesh()]
@@ -118,33 +119,50 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None,
     bar_s = s.bars
     base_z = s.base.thickness if s.base.kind != "none" else 0.0
     bar_s = BarSettings(**{**bar_s.__dict__, "base_z": base_z})
-    anchors = user_anchors if user_anchors is not None else generate_anchors(m, s.anchors)
+    verify = user_anchors is None and s.verify_rounds > 0
+    cell = s.anchors.island_cell_mm
+    # model değişmez: bir kez dilimlenir; ankraj adaları ve tüm doğrulama turları bu dilimi paylaşır
+    m_slices = island_slices(m) if (verify or (user_anchors is None and s.anchors.islands)) else None
+    if user_anchors is not None:
+        anchors = user_anchors
+    else:
+        isl0 = find_islands_in([m_slices], *m.bounds, cell_mm=cell) if s.anchors.islands else None
+        anchors = generate_anchors(m, s.anchors, islands=isl0)
     st = build_bars(m, anchors, bar_s)
-    rounds = 0
-    for _ in range(0 if user_anchors is not None else s.verify_rounds):  # doğrulama: destekli modelde kalan adalara yeni ankraj
-        sup = st.mesh()
-        comb = trimesh.util.concatenate([m, sup]) if sup is not None else m
-        isl = find_islands(comb, cell_mm=s.anchors.island_cell_mm, min_area_mm2=s.verify_min_area)
-        # taban henüz eklenmediği için destek ayakları (model altında) sahte ada görünür → yok say
-        model_floor = float(m.bounds[0][2]) - 1e-3
-        isl = [i for i in isl if i.z >= model_floor]
+    # taban henüz eklenmediği için destek ayakları (model altında) sahte ada görünür → yok say
+    model_floor = float(m.bounds[0][2]) - 1e-3
+
+    def check(sup_mesh, layers=None, anchored=False) -> list:
+        parts = [m_slices]
+        lo, hi = m.bounds.copy()
+        if sup_mesh is not None and len(sup_mesh.faces):
+            parts.append(island_slices(sup_mesh, only_layers=layers))
+            lo, hi = np.minimum(lo, sup_mesh.bounds[0]), np.maximum(hi, sup_mesh.bounds[1])
+        isl = find_islands_in(parts, lo, hi, cell_mm=cell, min_area_mm2=s.verify_min_area, only_layers=layers,
+                              anchored=anchored and len(parts) == 2)
+        return sorted((i for i in isl if i.z >= model_floor), key=lambda i: i.z)
+
+    # turlar: yalnızca modele değen uç/ayak konileri (gövdeleri dilimlemekten kat kat ucuz); son rapor tam
+    isl = check(st.contact_mesh(), anchored=True) if verify else None
+    for _ in range(s.verify_rounds if verify else 0):  # doğrulama: destekli modelde kalan adalara yeni ankraj
         if not isl:
             break
-        P, N = _project_up(m, np.array([[i.x, i.y, i.z] for i in isl]))
+        P, N = project_islands(m, isl)
         ok = ~np.isnan(P[:, 0])
-        if not ok.any():
-            break
         P, N = P[ok], N[ok]
-        from scipy.spatial import cKDTree
-        d, _ = cKDTree(anchors.points).query(P) if len(anchors) else (np.full(len(P), np.inf), None)
-        P, N = P[d > 0.3], N[d > 0.3]
+        if len(P) and len(anchors):
+            from scipy.spatial import cKDTree
+            d, _ = cKDTree(anchors.points).query(P)
+            P, N = P[d > 0.3], N[d > 0.3]
         if not len(P):
             break
         extra = Anchors(P, N, np.full(len(P), 1))
         st.extend(build_bars(m, extra, bar_s))
         anchors = Anchors(np.vstack([anchors.points, P]), np.vstack([anchors.normals, N]),
                           np.concatenate([anchors.kinds, extra.kinds]))
-        rounds += 1
+        # destek eklemek yeni ada doğurmaz (çubuklar tabana/modele bağlı, bileşenler yalnız birleşir):
+        # yalnızca kalan adaların katmanlarını yeniden sına
+        isl = check(st.contact_mesh(), layers=sorted({i.layer for i in isl}), anchored=True)
     tree = None
     if s.style == "tree":
         from .tree import build_tree
@@ -152,9 +170,16 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None,
         feet = [f[0][:2] for f in tree.feet] + [b.end[:2] for b in st.bars if not b.on_model]
     else:
         feet = [b.end[:2] for b in st.bars if not b.on_model]
+    if bar_s.braces:                 # çapraz bağlantılar (ağaçta kalan düz çubuklar arasında da)
+        from .geometry import brace_segments
+        st.braces = brace_segments(st.bars, bar_s, m)
     feet = np.array(feet).reshape(-1, 2)
     outline = base_outline(feet, s.base)
-    return m, SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline, tree)
+    res = SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline, tree)
+    if verify:
+        # rapor: basılacak son geometrinin (ağaç/taban dahil) tam doğrulaması — panel ayrıca hesaplamaz
+        res.islands = check(res.mesh())
+    return m, res
 
 
 def verify_support(model: trimesh.Trimesh, supports: trimesh.Trimesh | None, min_area_mm2: float = 0.05,
@@ -162,8 +187,12 @@ def verify_support(model: trimesh.Trimesh, supports: trimesh.Trimesh | None, min
     """Destekli modelde (aynı dünya koordinatında) hâlâ desteksiz başlayan adalar.
 
     Taban/ayak altı (model tabanının altı) sayılmaz. Döner: analysis.Island listesi (z artan)."""
-    from ..analysis import find_islands
-    comb = trimesh.util.concatenate([model, supports]) if supports is not None else model
+    from ..analysis import island_slices_cached
+    parts = [island_slices_cached(model)]
+    lo, hi = model.bounds.copy()
+    if supports is not None and len(supports.faces):
+        parts.append(island_slices(supports))
+        lo, hi = np.minimum(lo, supports.bounds[0]), np.maximum(hi, supports.bounds[1])
     floor = float(model.bounds[0][2]) - 1e-3
-    isl = [i for i in find_islands(comb, cell_mm=cell_mm, min_area_mm2=min_area_mm2) if i.z >= floor]
+    isl = [i for i in find_islands_in(parts, lo, hi, cell_mm=cell_mm, min_area_mm2=min_area_mm2) if i.z >= floor]
     return sorted(isl, key=lambda i: i.z)

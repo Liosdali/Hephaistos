@@ -487,3 +487,75 @@ geri-al yığınının bellek kullanımı denetlenmeli. Faz 18'e eklendi.
   arka planda durduruldu (ilk plaka bitmeden, çıktı yok). Kural gereği kendiliğinden yeniden başlatılmadı;
   kullanıcı onayıyla, makinede yeterli boş bellekken çalıştırılacak. Bu durum 18.2 (bellek denetimi) maddesinin
   önemini de gösteriyor: betik tüm projeyi tek seferde belleğe alıyor.
+
+## 2026-11-28 — Otomatik destek: çökme, hız ve kalite
+Kullanıcı: "Otomatik destek atarken çöküyor" → "hızlandırmak ve oto desteği geliştirmek için yapabildiğin her şeyi yap".
+- **Çökme (18.4)** — Üretim arayüz iş parçacığındaydı; D.va meka-right-leg (350 k üçgen) 313 s sürüyor, Windows
+  pencereyi "yanıt vermiyor" sayıp kapatıyordu. Otomatik Destek ve elle düzenleme artık arka planda (kuyruklu);
+  yakalanmamış hatalar `%LOCALAPPDATA%\Hephaistos\crash.log` + ileti.
+- **Işın kesişimi** — `core/supports/raycast.py`: numba, düzgün 3B ızgara + Amanatides–Woo DDA, erken çıkış,
+  `nogil` + iş parçacığı havuzu (numba'nın paralel katmanı başka iş parçacığından eşzamanlı çağrıda süreci
+  düşürebildiği için kullanılmadı). trimesh/rtree'nin yerini aldı: eğik gövde araması 20 s → <0.5 s. Önbellek
+  içerik anahtarlı (world_mesh() her çağrıda yeni nesne). Ayrıca `closest_point` (elle düzenlemede her tıklamada
+  rtree kurulmuyordu: 0.9 s → ms).
+- **Ada tespiti** — `analysis.find_islands` numba'da: taşkın yalnızca bu katmanda yeni beliren piksellerden
+  başlar ve alttaki katmana değince bırakılır (iş, katman alanıyla değil büyüyen kenarla orantılı); katman
+  grupları iş parçacıklarında. Eski cv2 sürümüyle bit düzeyinde aynı sonuç (testte referans + D.va parçaları);
+  bacakta 2.5 s → 0.23 s. Model bir kez dilimlenir; doğrulama turları yalnızca destek uçlarını (modele değen
+  vekiller, "destek pikseli içeren bileşen desteklidir") ve yalnızca kalan adaların katmanlarını sınar; son
+  rapor basılacak tam geometride yapılır ve sonuçla döner (panel ikinci kez hesaplamaz).
+- **Toplu geometri** — kesik koniler/küreler numpy ile tek seferde (dikey çubuklar eskisiyle bit düzeyinde aynı).
+- **Kalite hataları (eskiden beri vardı, ölçümle bulundu)**:
+  1. Modele oturan çubuğun yüksekliği 5 ışınlık sütunun en yüksek çarpmasından alınıyor, ters uç oradan sabit
+     0.7 mm iniyordu → eğimli yüzey/çıkıntı kenarında uç havada (body-back: 208 model-üstü çubuktan 74'ü,
+     6.8 mm'ye kadar). Kalan 25 adanın 23'ü bu uçlardı. Artık merkez yüzeye kadar iner; merkez ile sütun tepesi
+     arasında > 1 mm fark varsa oraya oturulmaz, eğik gövdeyle tabana ya da modelin düz bir yerine inilir.
+  2. Uç yönü engelliyken sınanmadan düz aşağı dönülüyordu → uç altı modelin içine düşüp gövde katının içinden
+     geçerek aşağı bakan yüze "oturuyordu" (bacak: 386 çubuktan 40'ı; kalan adaların hepsi). Artık normal →
+     düz aşağı → kısaltılmış uç sırayla ışınla sınanır; oturulan yüz yukarı bakmalı.
+  3. Ada ankrajı ağırlık merkezinden atılıyordu (halka/hilal adada boşluğa düşer) → adanın üzerindeki temsil
+     pikselinden, katman aralığıyla sınırlı ışın.
+  Son çare: başka yol yoksa kısa gövdeli / daha engebeli iniş (atlamaktan iyi).
+- **Ölçümler** (çubuk biçimi; önce → sonra): body-back 30 s → 0.7 s, kalan ada 25 → 2 (0.11 mm²), atlanan
+  40 → 16; sol bacak 313 s → 1.7 s, kalan ada 89 → 0; leğen (ağaç biçimi) 42 s → 0.6 s; 2b Base2 (1.67 M üçgen)
+  4.7 s. Tüm D.va projesi uygulamada (3 plaka, 19 nesne) 13.8 s, arayüzde en uzun duraksama 185 ms (bilgi
+  paneli her geçmiş değişikliğinde tüm dünya mesh'lerini kopyalayıp hacim + su geçirmezlik hesaplıyordu: 1.4 s →
+  `SceneObject.world_volume`, kopyasız). Kalan atlananlar çoğunlukla < 0.8 mm'lik yarıklar (alttaki yüzeye
+  ortanca 0.25 mm): oraya destek konamaz, gerekmez.
+- **Isınma** — numba çekirdekleri güncellemeden sonraki ilk açılışta ~8 s derlenir; uygulama açılırken arka
+  planda küçük bir kutuyla ısıtılır, önbellek `%LOCALAPPDATA%\numba\Cache`.
+
+## 2026-11-29 — Faz 19: yazıcı/reçine kataloğu, rakiplerden öğrenilenler
+- **Araştırma** (`docs/05-recine-yazici-arastirmasi.md`). Topluluk tavsiyeleri yalnızca hangi profillerin
+  ekleneceğini seçmek için kullanıldı; sayılar üretici kaynaklarından alındı: ELEGOO resmî tablosu, Siraya
+  Tech'in Saturn 3 Ultra Chitubox profil dosyası (indirilip `.cfg` ayrıştırıldı) ve Liqcreate'in S3U sayfası.
+  Yazıcı ekran/hacim değerleri UVtools'un PrusaSlicer yazıcı `.ini` dosyalarından alındı. Bu tanımların
+  hepsinde yön ve ayna, doğrulanmış S3U ile aynı (landscape, mirror_x=1), bu yüzden ayna ayarı S3U'dan alındı.
+- **Profil semantiği** — `motion_defaults` (yazıcı) + `motion_printer` (reçine, varsayılan saturn3ultra):
+  reçinenin kaldırma/geri çekme değerleri başka bir yazıcı için ayarlanmışsa seçilen yazıcının ELEGOO
+  değerleri uygulanır. Sıra: taban → yazıcı hareketi → reçine `per_printer` (en son, kazanır). S3U'da hiçbir
+  şey değişmez (doğrulanmış normal profil aynen).
+- **Biçim** — yazıcı `format` alanı (goo | pwsz | pm7m | pm4u | ctb). Dışa aktarma `.goo` yazar; hedef başka
+  bir uzantıysa UVtools ile dönüştürür ve ara `.goo`'yu siler (`SliceView.write_file`, arayüz ve arka plan
+  iş parçacığı aynı yolu kullanır). UVtools bulunamazsa hata ipucu satırında gösterilir, `.goo` kalır.
+- Saturn 4 Z hacmi 210 → 220 mm düzeltildi (UVtools tanımı).
+- Kullanıcının 12 Tango projesindeki betikler tarandı: kullanıcının kendi oluşturduğu tek betik "Anycubic Standart Reçine - Gri" (shadowhearth.vxp, etkin değil) → `anycubic_standard_grey` (doğrulanmadı). Tango'nun "Fast resin fast mode" betiği ELEGOO Rapid Standard tablosuyla aynı (1.8/35 s, 0.1 mm).
+- Bilerek eklenmeyenler: Saturn 5 Ultra (resmî ölçü yok), Phrozen Aqua 8K / Sunlu (S3U için resmî değer
+  yok), UniFormation GKtwo (UVtools'ta ayrı `GKTWO` biçimi; `convert` yalnız son uzantıyı kullandığı için
+  yanlış biçim üretebilir).
+- Reçine 6 → 21. 269 test geçiyor (+4: yeni katalog ve biçim, hareket birleşme sırası, kaynaklı reçine tutarlılığı
+  (kaldırma = geri çekme toplamı, pozlama aralıkta), UVtools dönüştürmeli dışa aktarma).
+
+- **19.6 Destek betikleri** — Onaylı tasarımın §2'si "minyatür/figür profilleri → Destek panelindeki Betik listesi" diyordu, ama panelde böyle bir liste yoktu. Tango'nun *Run Support Script* listesi gibi tek seçimde 8 değeri dolduruyor. Yerleşik betikler Tango'ya kalibre varsayılandan türetildi: *Minyatür · hafif iz* ucu 0.35 mm, gövdeyi 1.0 mm, aralığı 1.6 mm, Z kaldırmayı 3 mm yapıyor (daha çok ama daha ince temas, daha küçük iz). *Büyük parça · ağır* ucu 0.6 mm, gövdeyi 1.6 mm, aralığı 2.4 mm, açıyı 40°, tabanı 0.8 mm yapıyor. Bu değerler başlangıç noktası, baskıyla doğrulanmadı. Kullanıcı betikleri profillerle aynı klasörde saklanıyor, aynı id yerleşiği gölgeliyor, bozuk dosya listeyi bozmuyor. Bu arada Tango'nun "delikli taban plakası" özelliğinin bizde zaten olduğu görüldü (`BaseSettings.perforate`).
+
+- **19.5 Tek tık hazırla (tasarım A onaylı)** — CHITUBOX ChituAction benzeri. İşlem hattı (`core/prepare.py`) nesne kopyaları üzerinde arka planda çalışıyor, sonuç tek `SetObjectStates` komutuyla uygulanıyor; Durdur ya da hata olursa sahne değişmiyor. Diz, Destek'ten önce çalışıyor: dizmede yapılan 90° döndürme dünya koordinatındaki destekleri geçersiz kılıyor. Diz için `place_new` kullanılıyor (seçili nesneler diğerlerini oynatmadan yerleşiyor). Bu sırada bulunan hata: `SetPlacements` (Diz) destekli nesneyi taşırken destekleri yerinde bırakıyordu; artık ötelemede taşıyor, döndürmede kaldırıyor (SetMatrices ile aynı kural). `transform_anchors` çekirdeğe taşındı. Görsel denetim gerçek yazı tipiyle çizilerek yapıldı: duvar kutusu genişletildi, özet metni paneli büyütüyor.
+
+- **19.8 3B kesit görünümü** — Onaylı düzende sağda duran ama hiçbir yere bağlı olmayan kaydırıcı bağlandı (Lychee kesit çubuğu / PreForm kesit aracı). Kesit, mesh'e dokunmadan VTK eşleyici kırpma düzlemiyle yapılıyor, bu yüzden anında ve geri alınabilir. Kesit açıkken eklenen nesneler de kırpılıyor. Görsel denetim boşaltılmış kürede yapıldı (duvar + iç boşluk + destek). Kapak (kesit yüzeyi dolgusu) yok: içi boş görünür, amaç da bu.
+
+- **19.9 Pozlama merdiveni** — UVtools'un Exposure Finder'ı aynı katmanda birden çok pozlamayı aynı z'de kaldırmasız alt katmanlarla basıyor; bu yazıcı yazılımına bağlı ve bizim donanımda denenmedi. Onun yerine güvenli yol seçildi: pozlama Z bantları boyunca değişiyor, yani yalnız katman başına pozlama kullanılıyor (GOO bunu zaten geçiş katmanlarında kullanıyor). Bantlar alttan üste azalıyor: az pozlanan bant koparsa yalnız üstü kaybolur ve kopma yeri alt sınırı gösterir. Ölçülebilir göstergeler: 10 mm blok genişliği (kumpas), Ø0.6–1.5 yatay delikler, 0.2–0.6 mm bitişik kanatlar. Bant sınırları 0.3 mm oluk, bant numarası sol yüzde çıkıntı sayısı. Taban 2 mm; alt + geçiş katmanlarından inceyse hata veriyor. Komut satırında Siraya Fast için denendi (2.9 → 1.3 s, 6 bant).
+
+- **19.10 Ada gezgini** — Destek paneli artık adaları nesneyle birlikte tutuyor; önceden yalnızca toplam sayı vardı. Kamera mevcut döner tabla açılarıyla hedefe kayıyor ve en fazla 60 mm uzaklığa yaklaşıyor. Ekleme, elle düzenlemedeki üç adımı kullanıyor: anlık görüntü, hesap, tek geri-al adımı. Ada noktası olarak `Island.px/py` (adanın üzerindeki piksel) kullanılıyor; halka biçimli adalarda ağırlık merkezi boşluğa düşebildiği için.
+
+- **19.16 Çapraz bağlantılar** — İlk denemede 30×20 mm'lik levhada 102 çubuğa 592 çapraz çıktı ve kafes duvarına döndü; çubuklar 2 mm aralıklı olduğu için her komşu çifti bağlanıyordu. Gövdeler en uzunlar önce, ≥ 5 mm aralıkla seyreltilince 29 çapraz kaldı (görsel denetim). Çaprazlar 45° (adım = komşu mesafesi) ve ayağın 1 mm üstünden ucun 1 mm altına kadar uzanıyor. Ağaç biçiminde yalnız kalan düz çubuklar arasında kuruluyor.
+
+- **18.2 / 18.3** — Geri-al yığınına bellek bütçesi eklendi: komutların tuttuğu mesh/dizi belleği tahmin ediliyor, 1.5 GB ya da 200 adım aşılınca en eski adımlar unutuluyor. Paket yeniden üretildi (815 MB). İlk derleme selftest'e eklenen Faz 19 kodunu toplamadan bitti; ikinci derlemede paketlenmiş exe 'selftest faz19 OK'. 309 test geçiyor.

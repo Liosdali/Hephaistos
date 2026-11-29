@@ -21,7 +21,7 @@
   },
   "format": "goo",
   "grey_scale_level": 1,
-  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı.",
+  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı. ELEGOO wiki: CTB ve GOO dosyalarını kabul eder (UVtools varsayılanı şifreli CTB). Eğik hazne; ELEGOO reçine tablosunda pozlama Saturn 3 Ultra'dan ~0.2 s kısa.",
   "layer_overhead_s": 2.5,
   "verified": false
 }

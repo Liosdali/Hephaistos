@@ -58,3 +58,26 @@ def test_support_manual_edit(app, tmp_path):
     w.undo()
     assert o.anchors is not None
     w.close()
+
+
+def test_clicks_are_queued_and_processed_in_background(app, tmp_path):
+    """Elle düzenleme tıklamaları arayüzü dondurmaz: sıraya alınır, her biri bir öncekinin sonucuna uygulanır."""
+    w = MainWindow(use_3d=False)
+    w.load_paths([_t_model(tmp_path)])
+    o = w.scene.objects[0]
+    w.on_tool("support")
+    sp = w.support_panel
+    sp.run()
+    n0 = len(o.anchors)
+    lo, hi = T._bounds(o)
+    c = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2] + 10.0])
+    sp._picked(c + [5.0, 1.5, 0])          # üç hızlı tıklama: ikisi sırada bekler
+    sp._picked(c + [-5.0, 1.5, 0])
+    sp._picked(c + [6.5, -1.5, 0])
+    assert sp._busy and len(sp._edits) == 2
+    assert sp.wait(60) and not sp._edits
+    assert len(o.anchors) == n0 + 3                                     # hiçbiri kaybolmadı
+    for _ in range(3):
+        w.undo()
+    assert len(o.anchors) == n0                                         # her tıklama ayrı geri-al adımı
+    w.close()

@@ -1,0 +1,28 @@
+{
+  "id": "anycubic_mono4ultra",
+  "name": "Anycubic Photon Mono 4 Ultra",
+  "printer_type": "Anycubic Photon Mono 4 Ultra",
+  "resolution": [
+    9024,
+    5120
+  ],
+  "pixel_size_um": [
+    17.0,
+    17.0
+  ],
+  "build_volume_mm": [
+    153.408,
+    87.04,
+    165.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
+  "format": "pm4u",
+  "grey_scale_level": 1,
+  "layer_overhead_s": 2.5,
+  "verified": false,
+  "source_url": "https://github.com/sn4k3/UVtools/tree/master/PrusaSlicer/printer",
+  "notes": "Ekran/hacim: UVtools yazıcı tanımı (PrusaSlicer/printer/*.ini) ve üretici spesifikasyonu. Gerçek baskı YAPILMADI; ayna yönü UVtools tanımında Saturn 3 Ultra ile aynı. Yazıcı .pm4u okur: Hephaistos önce .goo yazar, UVtools (ayrı kurulum) ile .pm4u biçimine dönüştürür — dönüştürülmüş dosya bu yazıcıda denenmedi."
+}

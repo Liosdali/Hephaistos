@@ -1,0 +1,28 @@
+{
+  "id": "mars4",
+  "name": "ELEGOO Mars 4",
+  "printer_type": "ELEGOO Mars 4",
+  "resolution": [
+    8520,
+    4320
+  ],
+  "pixel_size_um": [
+    18.0,
+    18.0
+  ],
+  "build_volume_mm": [
+    153.36,
+    77.76,
+    175.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
+  "format": "goo",
+  "grey_scale_level": 1,
+  "layer_overhead_s": 2.5,
+  "verified": false,
+  "source_url": "https://github.com/sn4k3/UVtools/tree/master/PrusaSlicer/printer",
+  "notes": "Ekran/hacim: UVtools yazıcı tanımı (PrusaSlicer/printer/*.ini) ve üretici spesifikasyonu. Gerçek baskı YAPILMADI; ayna yönü UVtools tanımında Saturn 3 Ultra ile aynı."
+}

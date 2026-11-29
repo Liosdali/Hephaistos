@@ -47,3 +47,23 @@ def test_base_is_watertight():
     from hephaistos.core.supports.base import base_mesh
     m = base_mesh(base_outline(feet, BaseSettings()), BaseSettings())
     assert m.is_volume or all(b.is_watertight for b in m.split())
+
+
+def test_reported_islands_equal_full_verification():
+    """auto_support'un artımlı doğrulamasıyla döndürdüğü kalan adalar = son geometrinin tam doğrulaması."""
+    from hephaistos.core.supports.base import verify_support
+    rng = np.random.default_rng(11)
+    parts = []
+    for _ in range(12):
+        b = trimesh.creation.icosphere(subdivisions=2, radius=rng.uniform(0.5, 2.0))
+        b.apply_translation(rng.uniform([-10, -10, 1], [10, 10, 12]))
+        parts.append(b)
+    shelf = trimesh.creation.annulus(r_min=2, r_max=6, height=1.0)
+    shelf.apply_translation((0, 0, 7))
+    parts.append(shelf)
+    model = trimesh.util.concatenate(parts)
+    for style in ("bar", "tree"):
+        m, res = auto_support(model, SupportSettings(style=style))
+        full = verify_support(m, res.mesh())
+        key = lambda isl: sorted((i.layer, round(i.x, 4), round(i.y, 4), round(i.area_mm2, 4)) for i in isl)
+        assert res.islands is not None and key(res.islands) == key(full)

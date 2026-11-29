@@ -19,6 +19,7 @@ class Settings:
     default_resin: str = "normal"
     autosave_minutes: int = 2          # 0 = kapalı
     recent_projects: list[str] = field(default_factory=list)
+    prepare: dict = field(default_factory=dict)   # Tek tık hazırla son ayarları (core/prepare.PrepareSettings)
 
     def add_recent(self, path: str | Path) -> None:
         p = str(Path(path).resolve())
@@ -40,6 +41,10 @@ def load() -> Settings:
                 setattr(s, k, d[k])
         s.autosave_minutes = max(0, int(s.autosave_minutes))
         s.recent_projects = [str(r) for r in s.recent_projects][:MAX_RECENT]
+        if not isinstance(s.prepare, dict):
+            s.prepare = {}
+        if not isinstance(s.prepare, dict):
+            s.prepare = {}
         return s
     except (OSError, ValueError, TypeError):
         return Settings()

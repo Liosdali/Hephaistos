@@ -31,7 +31,7 @@
 Sol: **Plaka Tanımları**, **Geçmiş**.
 Orta (tek sıra, ikon + 10px etiket): Dosya · Parçayı Dışa Aktar · Otomatik Onar · Taşı · Döndür ·
 Ölçekle · Çoğalt · Plakaya · Yönlendir · Diz · Boşalt · Delik · Etiket · Petek · Boolean ·
-Destek Modülü · Dilimle.
+Kes (K-A onaylı) · Destek Modülü · **Hazırla** (tek tık, 2026-11-29 A onaylı) · Dilimle.
 
 Çubukta görünmeyen özelliklerin yeri:
 - Ağaç destek, minyatür/figür profilleri → Destek panelindeki **Betik** listesi
@@ -67,6 +67,8 @@ Destek Modülü · Dilimle.
 - Kısayollar (Tango ile aynı): 1/7 ön, 2 alt, 4 sol, 5 üstten 45°, 6 sağ, 8 üst, 9 arka; orta tık kamera merkezi; F9 gizmo.
 
 ## 5. Bekleyen Tasarım Onayları
+
+
 Her biri alternatifli taslak olarak sunulacak (bkz. `02-uygulama-plani.md` §6.1); döngü onay
 beklerken tasarım dışı işlerle devam eder:
 - DİLİMLEME sekmesi (katman önizleme + parametreler)

@@ -1,0 +1,99 @@
+{
+  "id": "elegoo_8k_abs_like_3",
+  "name": "ELEGOO 8K ABS-Like 3.0",
+  "brand": "ELEGOO",
+  "density_g_ml": 1.1,
+  "price_per_kg": 30.0,
+  "price_unit": "$",
+  "layer_thickness_mm": 0.05,
+  "bottom_layers": 2,
+  "transition_layers": 8,
+  "exposure_s": 2.75,
+  "bottom_exposure_s": 30.0,
+  "first_layer_exposure_s": 30.0,
+  "exposure_delay_mode": true,
+  "light_off_s": 0.0,
+  "light_pwm": 255,
+  "bottom_light_pwm": 255,
+  "normal": {
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 1.0,
+    "lift": [
+      [
+        3.0,
+        90.0
+      ],
+      [
+        4.0,
+        320.0
+      ]
+    ],
+    "retract": [
+      [
+        5.5,
+        320.0
+      ],
+      [
+        1.5,
+        90.0
+      ]
+    ]
+  },
+  "bottom": {
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 1.0,
+    "lift": [
+      [
+        3.0,
+        90.0
+      ],
+      [
+        4.0,
+        320.0
+      ]
+    ],
+    "retract": [
+      [
+        5.5,
+        320.0
+      ],
+      [
+        1.5,
+        90.0
+      ]
+    ]
+  },
+  "anti_aliasing": false,
+  "motion_printer": "saturn3ultra",
+  "source": "ELEGOO resmî reçine ayar tablosu (Mr Resin derlemesi, 19.08.2025)",
+  "source_url": "https://mrresin.es/en/blogs/mr-resin-3d-blog/resin-settings-elegoo",
+  "verified": false,
+  "exposure_range_s": [
+    2.5,
+    3.0
+  ],
+  "bottom_exposure_range_s": [
+    25.0,
+    35.0
+  ],
+  "per_printer": {
+    "mars5": {
+      "exposure_s": 2.75,
+      "bottom_exposure_s": 29.5,
+      "first_layer_exposure_s": 29.5
+    },
+    "mars5ultra": {
+      "exposure_s": 2.75,
+      "bottom_exposure_s": 29.5,
+      "first_layer_exposure_s": 29.5
+    },
+    "saturn4ultra16k": {
+      "exposure_s": 2.75,
+      "bottom_exposure_s": 30.0,
+      "first_layer_exposure_s": 30.0
+    }
+  },
+  "notes": "Saturn 3 Ultra başlangıç değeri (aralığın ortası); ilk baskıdan önce kalibrasyon/pozlama testi yapın, 0.1–0.3 s adımlarla ayarlayın. Yoğunluk ve fiyat yaklaşık; kendi şişenize göre değiştirin."
+}

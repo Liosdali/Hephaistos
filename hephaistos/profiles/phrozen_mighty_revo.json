@@ -1,0 +1,28 @@
+{
+  "id": "phrozen_mighty_revo",
+  "name": "Phrozen Sonic Mighty Revo",
+  "printer_type": "Phrozen Sonic Mighty Revo",
+  "resolution": [
+    13320,
+    5120
+  ],
+  "pixel_size_um": [
+    16.8,
+    24.8
+  ],
+  "build_volume_mm": [
+    223.776,
+    126.976,
+    235.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
+  "format": "ctb",
+  "grey_scale_level": 1,
+  "layer_overhead_s": 2.5,
+  "verified": false,
+  "source_url": "https://github.com/sn4k3/UVtools/tree/master/PrusaSlicer/printer",
+  "notes": "Ekran/hacim: UVtools yazıcı tanımı (PrusaSlicer/printer/*.ini) ve üretici spesifikasyonu. Gerçek baskı YAPILMADI; ayna yönü UVtools tanımında Saturn 3 Ultra ile aynı. Yazıcı .ctb okur: Hephaistos önce .goo yazar, UVtools (ayrı kurulum) ile .ctb biçimine dönüştürür — dönüştürülmüş dosya bu yazıcıda denenmedi. UVtools bu yazıcı için şifreli CTB önerir; dönüştürmede CTB sürümü UVtools varsayılanıdır."
+}

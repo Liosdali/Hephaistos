@@ -108,9 +108,12 @@ def _preview(footprint: np.ndarray, size: tuple[int, int]) -> bytes:
 def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printer | None = None,
                resin: profiles.Resin | None = None, progress: Callable[[int, int], None] | None = None,
                threads: int = 8, slice_result: SliceResult | None = None,
-               preview_meshes: tuple | None = None) -> goo.GooFile:
+               preview_meshes: tuple | None = None,
+               exposure_bands: list[tuple[float, float, float]] | None = None) -> goo.GooFile:
     """`preview_meshes=(model, destek|None)` verilirse yazıcı ekranı önizlemesi 3B işlenir (model lavanta,
-    destek mercan); verilmezse tüm mesh model renginde işlenir."""
+    destek mercan); verilmezse tüm mesh model renginde işlenir.
+    `exposure_bands=[(z0, z1, pozlama s), …]`: kesit düzlemi bu aralıktaki normal katmanlar o pozlamayla basılır
+    (pozlama merdiveni; alt ve geçiş katmanlarına dokunulmaz — GOO katman başına pozlama)."""
     printer = printer or profiles.printer()
     resin = resin or profiles.resin()
     lh = resin["layer_thickness_mm"]
@@ -118,6 +121,14 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     res, px = printer.resolution, printer.pixel_mm
     aa = int(resin.get("anti_aliasing_level", 1) or 1) if resin.get("anti_aliasing") else 1
     exposures = layer_exposures(sr.n_layers, resin)
+    if exposure_bands:
+        first = resin["bottom_layers"] + resin.get("transition_layers", 0)
+        for i in range(first, sr.n_layers):
+            zc = (i + 0.5) * lh
+            for z0, z1, e in exposure_bands:
+                if z0 <= zc < z1:
+                    exposures[i] = float(e)
+                    break
     params = [_layer_params(i, (i + 1) * lh, exposures[i], resin) for i in range(sr.n_layers)]
 
     # ayak izi (önizleme) için kaba ızgara

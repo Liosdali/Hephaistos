@@ -21,7 +21,7 @@
   },
   "format": "goo",
   "grey_scale_level": 1,
-  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı.",
+  "notes": "ELEGOO yayımlanmış spesifikasyonundan (ekran çözünürlüğü, piksel, hacim). Bu yazıcıyla gerçek baskı/Tango karşılaştırması YAPILMADI: ayna yönü ve layer_overhead_s Saturn 3 Ultra'dan varsayıldı. Eğik hazne (tilt) ile ayrılma; ELEGOO tablosu kaldırma değeri vermiyor. UVtools varsayılanı şifreli CTB; ELEGOO SatelLite .goo da yazar.",
   "layer_overhead_s": 2.5,
   "verified": false
 }

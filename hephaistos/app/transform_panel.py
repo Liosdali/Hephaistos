@@ -129,7 +129,7 @@ class TransformPanel(QWidget):
 
     # ---------------------------------------------------------------- durum
     def objects(self):
-        return self.win.selected_objects()
+        return [o for o in self.win.selected_objects() if not o.locked]   # kilitliler dönüşmez
 
     def sync(self) -> None:
         """Panel değerlerini seçili ilk nesneden yeniler (komut çalıştırmadan)."""

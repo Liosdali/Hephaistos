@@ -1,0 +1,28 @@
+{
+  "id": "anycubic_m7max",
+  "name": "Anycubic Photon Mono M7 Max",
+  "printer_type": "Anycubic Photon Mono M7 Max",
+  "resolution": [
+    6480,
+    3600
+  ],
+  "pixel_size_um": [
+    46.0,
+    46.0
+  ],
+  "build_volume_mm": [
+    298.08,
+    165.6,
+    300.0
+  ],
+  "mirror": {
+    "x": false,
+    "y": true
+  },
+  "format": "pm7m",
+  "grey_scale_level": 1,
+  "layer_overhead_s": 2.5,
+  "verified": false,
+  "source_url": "https://github.com/sn4k3/UVtools/tree/master/PrusaSlicer/printer",
+  "notes": "Ekran/hacim: UVtools yazıcı tanımı (PrusaSlicer/printer/*.ini) ve üretici spesifikasyonu. Gerçek baskı YAPILMADI; ayna yönü UVtools tanımında Saturn 3 Ultra ile aynı. Yazıcı .pm7m okur: Hephaistos önce .goo yazar, UVtools (ayrı kurulum) ile .pm7m biçimine dönüştürür — dönüştürülmüş dosya bu yazıcıda denenmedi."
+}

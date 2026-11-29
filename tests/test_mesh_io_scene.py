@@ -65,3 +65,24 @@ def test_scene_fits_and_plate_mesh():
     pm = s.plate_mesh(1)
     assert pm.volume == pytest.approx(1000)
     assert s.plate_mesh(5) is None
+
+
+def test_world_volume_matches_world_mesh_for_closed_and_open_meshes():
+    import numpy as np
+    import trimesh
+
+    from hephaistos.core.scene import SceneObject
+    rng = np.random.default_rng(3)
+    closed = trimesh.creation.icosphere(subdivisions=2, radius=3)
+    open_ = closed.copy()
+    open_.update_faces(np.arange(len(open_.faces)) % 7 != 0)       # delikli (açık) mesh
+    for mesh in (closed, open_):
+        o = SceneObject("x", mesh)
+        for _ in range(6):
+            R = trimesh.transformations.random_rotation_matrix(rng.random(3))
+            S = np.diag([*rng.uniform(0.5, 2.0, 3), 1.0])
+            if rng.random() < 0.3:
+                S[0, 0] *= -1                                         # ayna
+            T = trimesh.transformations.translation_matrix(rng.uniform(-50, 50, 3))
+            o.matrix = T @ R @ S
+            assert o.world_volume() == pytest.approx(o.world_mesh().volume, rel=1e-9, abs=1e-9)

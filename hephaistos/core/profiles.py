@@ -43,6 +43,8 @@ def validate(data: dict, kind: str) -> None:
     if kind == "printers":
         if any(v <= 0 for v in [*data["resolution"], *data["pixel_size_um"], *data["build_volume_mm"]]):
             raise ValueError("çözünürlük, piksel ve hacim pozitif olmalı")
+        if not re.fullmatch(r"[a-z0-9]{2,8}", str(data.get("format", "goo")).lower()):
+            raise ValueError("format bir dosya uzantısı olmalı (ör. goo, ctb, pwsz)")
     else:
         if not (0 < data["exposure_s"] and 0 < data["bottom_exposure_s"] and 0 < data["layer_thickness_mm"] <= 0.3):
             raise ValueError("pozlama pozitif, katman kalınlığı 0–0.3 mm olmalı")
@@ -128,6 +130,9 @@ def printer(pid: str = "saturn3ultra") -> Printer:
         raise ValueError(f"bilinmeyen yazıcı '{pid}' (mevcut: {ids})") from None
 
 
+_printer_by_id = printer  # resin(printer=...) parametresi adı gölgelediği için
+
+
 def resins() -> list[Resin]:
     allr = {**_builtin("resins"), **_user("resins")}
     return sorted((Resin(d) for d in allr.values()), key=lambda r: (not r.data.get("verified", False), r.data["name"]))
@@ -141,7 +146,9 @@ def _merge(base: dict, over: dict) -> dict:
 
 
 def resin(rid: str = "normal", path: str | Path | None = None, printer: str | None = None) -> Resin:
-    """Reçine profili; `printer` verilirse profildeki per_printer[printer] geçersiz kılmaları uygulanır."""
+    """Reçine profili. `printer` verilirse sırayla uygulanır: (1) reçinenin hareket değerleri başka bir yazıcı için
+    ayarlanmışsa (`motion_printer`, varsayılan saturn3ultra) o yazıcının `motion_defaults` kaldırma/geri çekme
+    değerleri, (2) reçinedeki per_printer[printer] geçersiz kılmaları (en son, her zaman kazanır)."""
     if path:
         data = json.loads(Path(path).read_text("utf-8"))
     else:
@@ -150,6 +157,18 @@ def resin(rid: str = "normal", path: str | Path | None = None, printer: str | No
         except FileNotFoundError:
             ids = ", ".join(r["id"] for r in resins())
             raise ValueError(f"bilinmeyen reçine '{rid}' (mevcut: {ids})") from None
+    if printer and printer != data.get("motion_printer", "saturn3ultra"):
+        try:
+            motion = _printer_by_id(printer).data.get("motion_defaults")
+        except ValueError:
+            motion = None
+        if motion:
+            data = _merge(data, motion)
     if printer and printer in data.get("per_printer", {}):
         data = _merge(data, data["per_printer"][printer])
     return Resin(data)
+
+
+def output_format(p: Printer) -> str:
+    """Yazıcının okuduğu dosya uzantısı (nokta olmadan). 'goo' dışındakiler UVtools ile dönüştürülür."""
+    return str(p.data.get("format", "goo")).lower()

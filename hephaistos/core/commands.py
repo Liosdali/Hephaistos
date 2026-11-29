@@ -80,25 +80,66 @@ class RemoveObjects(AddObjects):
         AddObjects.do(self)
 
 
+def command_bytes(cmd, _seen: set | None = None) -> int:
+    """Komutun tuttuğu mesh/dizi belleği (tahmini; aynı nesne bir kez sayılır). Geri-al bütçesi için."""
+    seen = set() if _seen is None else _seen
+    total = 0
+
+    def walk(x, depth=0):
+        nonlocal total
+        if x is None or depth > 3 or id(x) in seen:
+            return
+        if isinstance(x, trimesh.Trimesh):
+            seen.add(id(x))
+            total += x.vertices.nbytes + x.faces.nbytes
+        elif isinstance(x, np.ndarray):
+            seen.add(id(x))
+            total += x.nbytes
+        elif isinstance(x, (list, tuple)):
+            for y in x:
+                walk(y, depth + 1)
+        elif isinstance(x, dict):
+            for y in x.values():
+                walk(y, depth + 1)
+        elif isinstance(x, Command):
+            for k, v in vars(x).items():
+                if k not in ("scene", "objects"):       # sahnedeki canlı nesneler sayılmaz
+                    walk(v, depth + 1)
+
+    walk(cmd)
+    return total
+
+
 class UndoStack:
-    def __init__(self, limit: int = 200, on_change: Callable[[], None] | None = None):
+    def __init__(self, limit: int = 200, on_change: Callable[[], None] | None = None,
+                 max_bytes: int = 1_500_000_000):
         self._done: list[Command] = []
         self._undone: list[Command] = []
+        self._sizes: list[int] = []
         self.limit = limit
+        self.max_bytes = max_bytes
         self.on_change = on_change
+
+    @property
+    def held_bytes(self) -> int:
+        return sum(self._sizes)
 
     def push(self, cmd: Command) -> None:
         cmd.do()
         self._done.append(cmd)
+        self._sizes.append(command_bytes(cmd))
         self._undone.clear()
-        if len(self._done) > self.limit:
+        # adım sayısı ya da bellek bütçesi aşılırsa en eski adımlar unutulur (en az son adım kalır)
+        while len(self._done) > 1 and (len(self._done) > self.limit or self.held_bytes > self.max_bytes):
             self._done.pop(0)
+            self._sizes.pop(0)
         self._changed()
 
     def undo(self) -> bool:
         if not self._done:
             return False
         cmd = self._done.pop()
+        self._sizes.pop()
         cmd.undo()
         self._undone.append(cmd)
         self._changed()
@@ -110,6 +151,7 @@ class UndoStack:
         cmd = self._undone.pop()
         cmd.do()
         self._done.append(cmd)
+        self._sizes.append(command_bytes(cmd))
         self._changed()
         return True
 
@@ -161,14 +203,24 @@ class SetPlacements(Command):
     old: list[tuple] = field(default_factory=list)
 
     def do(self) -> None:
-        self.old = [(o.matrix.copy(), o.plate) for o in self.objects]
+        """Destekler SetMatrices'teki gibi: saf ötelemede nesneyle taşınır, döndürmede kaldırılır."""
+        self.old = [(o.matrix.copy(), o.plate, o.supports, o.anchors) for o in self.objects]
         for o, m, p in zip(self.objects, self.new_matrices, self.new_plates):
-            o.matrix = np.array(m, float)
+            m = np.array(m, float)
+            if o.supports is not None:
+                delta = m @ np.linalg.inv(o.matrix)
+                if np.allclose(delta[:3, :3], np.eye(3), atol=1e-9):
+                    if np.abs(delta[:3, 3]).max() > 0:
+                        o.supports = o.supports.copy()
+                        o.supports.apply_translation(delta[:3, 3])
+                else:
+                    o.supports = o.anchors = None
+            o.matrix = m
             o.plate = p
 
     def undo(self) -> None:
-        for o, (m, p) in zip(self.objects, self.old):
-            o.matrix, o.plate = m, p
+        for o, (m, p, s, a) in zip(self.objects, self.old):
+            o.matrix, o.plate, o.supports, o.anchors = m, p, s, a
 
 
 @dataclass
@@ -228,6 +280,30 @@ class SetAttribute(Command):
     def undo(self) -> None:
         for o, v in zip(self.objects, self.old):
             setattr(o, self.name, v)
+
+
+STATE_FIELDS = ("mesh", "matrix", "plate", "supports", "anchors")
+
+
+@dataclass
+class SetObjectStates(Command):
+    """Nesnelerin tüm durumunu (mesh, matris, plaka, destek, temas noktaları) tek adımda değiştirir
+    (Tek tık hazırla). `states`: her nesne için STATE_FIELDS anahtarlı sözlük."""
+    objects: list[SceneObject]
+    states: list[dict]
+    text: str = "tek tık hazırla"
+    old: list[dict] = field(default_factory=list)
+
+    def do(self) -> None:
+        self.old = [{k: getattr(o, k) for k in STATE_FIELDS} for o in self.objects]
+        for o, st in zip(self.objects, self.states):
+            for k in STATE_FIELDS:
+                setattr(o, k, st[k])
+
+    def undo(self) -> None:
+        for o, st in zip(self.objects, self.old):
+            for k in STATE_FIELDS:
+                setattr(o, k, st[k])
 
 
 @dataclass

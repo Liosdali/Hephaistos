@@ -16,6 +16,13 @@ RAFT = "#e8806f"
 PLATE = "#2e2e2e"
 GRID = "#3a3a3a"
 VOLUME = "#4a4a4a"
+# etkin olmayan plakalar (Y2, docs/superpowers/specs/2026-11-28-coklu-plaka-y2-design.md)
+MODEL_DIM = "#55576e"
+SUPPORT_DIM = "#6b4a45"
+PLATE_DIM = "#262626"
+GRID_DIM = "#2c2c2c"
+VOLUME_DIM = "#353535"
+DIM_OPACITY = 0.55
 LOGO = "#e5483a"
 
 FONT_HEAD = "Montserrat"

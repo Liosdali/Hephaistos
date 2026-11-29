@@ -1,0 +1,74 @@
+{
+  "id": "liqcreate_premium_model",
+  "name": "Liqcreate Premium Model",
+  "brand": "Liqcreate",
+  "density_g_ml": 1.1,
+  "price_per_kg": 30.0,
+  "price_unit": "$",
+  "layer_thickness_mm": 0.05,
+  "bottom_layers": 2,
+  "transition_layers": 8,
+  "exposure_s": 3.5,
+  "bottom_exposure_s": 45.0,
+  "first_layer_exposure_s": 45.0,
+  "exposure_delay_mode": true,
+  "light_off_s": 0.0,
+  "light_pwm": 255,
+  "bottom_light_pwm": 255,
+  "normal": {
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 1.0,
+    "lift": [
+      [
+        3.0,
+        90.0
+      ],
+      [
+        3.0,
+        90.0
+      ]
+    ],
+    "retract": [
+      [
+        4.0,
+        120.0
+      ],
+      [
+        2.0,
+        120.0
+      ]
+    ]
+  },
+  "bottom": {
+    "before_lift_s": 0.0,
+    "after_lift_s": 0.0,
+    "after_retract_s": 1.0,
+    "lift": [
+      [
+        3.0,
+        90.0
+      ],
+      [
+        3.0,
+        90.0
+      ]
+    ],
+    "retract": [
+      [
+        4.0,
+        120.0
+      ],
+      [
+        2.0,
+        120.0
+      ]
+    ]
+  },
+  "anti_aliasing": false,
+  "motion_printer": "saturn3ultra",
+  "source": "Liqcreate — Elegoo Saturn 3 Ultra 12K ayar sayfası",
+  "source_url": "https://www.liqcreate.com/supportarticles/parameters-resin-elegoo-saturn3-12k-ultra/",
+  "verified": false,
+  "notes": "Saturn 3 Ultra başlangıç değeri (aralığın ortası); ilk baskıdan önce kalibrasyon/pozlama testi yapın, 0.1–0.3 s adımlarla ayarlayın. Kaldırma 6 mm @ 90, geri 120 mm/dk (tek aşama iki eşit aşamaya bölündü). Avrupa'da kolay bulunur. Yoğunluk yaklaşık."
+}

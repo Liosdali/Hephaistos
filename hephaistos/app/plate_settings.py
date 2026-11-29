@@ -54,6 +54,24 @@ def _section(text: str) -> QLabel:
     return lab
 
 
+def resin_summary(data: dict) -> str:
+    """Reçine bilgi satırı: marka · önerilen aralık · kaynak bağlantısı (varsa)."""
+    from html import escape
+    bits = []
+    if data.get("brand"):
+        bits.append(f"<b>{escape(data['brand'])}</b>")
+    rng = data.get("exposure_range_s")
+    if rng:
+        b = data.get("bottom_exposure_range_s")
+        bits.append(f"önerilen pozlama {rng[0]:g}–{rng[1]:g} s" + (f" · alt {b[0]:g}–{b[1]:g} s" if b else ""))
+    if data.get("source"):
+        src = escape(data["source"])
+        url = data.get("source_url", "")
+        bits.append(f"<a style='color:{theme.ACCENT}' href='{escape(url, quote=True)}'>{src}</a>"
+                    if url.startswith("https://") else src)
+    return " · ".join(bits)
+
+
 class PlateSettingsDialog(QDialog):
     def __init__(self, parent: QWidget | None, printer: profiles.Printer, resin: profiles.Resin):
         super().__init__(parent)
@@ -105,6 +123,12 @@ class PlateSettingsDialog(QDialog):
         right.addWidget(_section("Yazıcı bilgisi"))
         right.addWidget(self.printer_info)
         right.addWidget(_section("Reçine parametreleri"))
+        self.resin_info = QLabel()
+        self.resin_info.setTextFormat(Qt.RichText)
+        self.resin_info.setWordWrap(True)
+        self.resin_info.setOpenExternalLinks(True)
+        self.resin_info.setStyleSheet(f"color:{theme.MUTED};")
+        right.addWidget(self.resin_info)
         right.addLayout(form)
         right.addStretch(1)
 
@@ -129,8 +153,14 @@ class PlateSettingsDialog(QDialog):
         self.cal_btn.setToolTip("Seçili reçine/yazıcı ile pozlama testi için pim, delik, duvar ve çıkıntı içeren "
                                 "parçayı plakaya ekler ve bu ayarları uygular")
         self.cal_btn.clicked.connect(self._calibration)
+        self.ladder_requested = False
+        self.ladder_btn = QPushButton("Pozlama merdiveni…")
+        self.ladder_btn.setToolTip("Seçili reçine/yazıcı için tek baskıda doğru pozlamayı bulma: her 3 mm bant farklı "
+                                   "pozlamayla (alttan üste azalan) basılan test kulesi .goo olarak kaydedilir")
+        self.ladder_btn.clicked.connect(self._ladder)
         bottom = QHBoxLayout()
         bottom.addWidget(self.cal_btn)
+        bottom.addWidget(self.ladder_btn)
         bottom.addWidget(self.save_name, 1)
         bottom.addWidget(self.save_btn)
         bottom.addStretch(1)
@@ -149,6 +179,10 @@ class PlateSettingsDialog(QDialog):
 
     def _calibration(self) -> None:
         self.calibration_requested = True
+        self.accept()
+
+    def _ladder(self) -> None:
+        self.ladder_requested = True
         self.accept()
 
     @staticmethod
@@ -171,13 +205,17 @@ class PlateSettingsDialog(QDialog):
         x, y, z = p.build_volume
         warn = "" if p.data.get("verified") else (
             f"<br><span style='color:{theme.ACCENT}'>Bu yazıcı gerçek baskıyla doğrulanmadı.</span>")
+        fmt = profiles.output_format(p)
+        fmt_txt = "ELEGOO .goo (doğrudan)" if fmt == "goo" else f".{fmt} — önce .goo, UVtools ile dönüştürülür"
         self.printer_info.setText(f"<b>{p['name']}</b><br>Ekran {rx} × {ry} px · piksel {px:g} × {py:g} µm"
-                                  f"<br>Baskı hacmi {x:g} × {y:g} × {z:g} mm{warn}")
+                                  f"<br>Baskı hacmi {x:g} × {y:g} × {z:g} mm<br>Dosya: {fmt_txt}{warn}")
         if self.resin_list.currentItem():
             self._show_resin()  # yazıcıya özel reçine geçersiz kılmaları
 
     def _show_resin(self) -> None:
-        self._fill(profiles.resin(self._rid(), printer=self._pid()).data)
+        data = profiles.resin(self._rid(), printer=self._pid()).data
+        self.resin_info.setText(resin_summary(data))
+        self._fill(data)
 
     def _fill(self, data: dict) -> None:
         for path, w in self.fields.items():

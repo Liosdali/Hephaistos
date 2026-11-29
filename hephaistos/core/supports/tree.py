@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import trimesh
 
-from .geometry import Bar, BarSettings, SupportStructure, _column_hit_z, _first_hit, _frustum
+from .geometry import (Bar, BarSettings, FrustumSpec, SupportStructure, _column_hit_z, _first_hit, assemble,
+                       spheres)
 
 
 @dataclass
@@ -43,21 +44,23 @@ class TreeStructure:
 
     def mesh(self) -> trimesh.Trimesh | None:
         s = self.settings
-        parts = []
+        ts = self.tree_settings
+        tips = FrustumSpec()
         for b in self.tips:
             tip_dir = b.anchor - b.tip_bottom
             tip_dir = tip_dir / max(np.linalg.norm(tip_dir), 1e-9)
-            parts.append(_frustum(b.anchor + tip_dir * s.penetration, b.tip_bottom,
-                                  s.tip_top_width / 2, s.tip_bottom_width / 2, s.sections))
-        ts = self.tree_settings
-        for top, bot, rt, rb in self.segments:
-            parts.append(_frustum(top, bot, max(rt * ts.taper, s.tip_bottom_width / 2), rb, ts.sections))
-            j = trimesh.creation.icosphere(subdivisions=2, radius=rb * 1.02)  # pürüzsüz eklem küresi
-            j.apply_translation(bot)
-            parts.append(j)
+            tips.add(b.anchor + tip_dir * s.penetration, b.tip_bottom, s.tip_top_width / 2, s.tip_bottom_width / 2)
         for p, r in self.feet:
-            parts.append(_frustum(p + [0, 0, s.foot_height], p, r, max(s.foot_width / 2, r * 1.6), s.sections))
-        return trimesh.util.concatenate(parts) if parts else None
+            tips.add(p + [0, 0, s.foot_height], p, r, max(s.foot_width / 2, r * 1.6))
+        parts = [tips.build(s.sections)]
+        if self.segments:
+            seg = FrustumSpec()
+            for top, bot, rt, rb in self.segments:
+                seg.add(top, bot, max(rt * ts.taper, s.tip_bottom_width / 2), rb)
+            parts.append(seg.build(ts.sections))
+            # pürüzsüz eklem küreleri
+            parts.append(spheres(np.array(seg.bot), np.array(seg.rb) * 1.02, subdivisions=2))
+        return assemble(parts)
 
     @property
     def n_feet(self) -> int:
@@ -77,7 +80,7 @@ def _segment_clear(mesh: trimesh.Trimesh, a: np.ndarray, b: np.ndarray, clearanc
     up = np.cross(side, d)
     offs = [np.zeros(3), side * clearance, -side * clearance, up * clearance, -up * clearance]
     org = np.array([a + o for o in offs])
-    hit = _first_hit(mesh, org, np.tile(d, (len(org), 1)))
+    hit = _first_hit(mesh, org, np.tile(d, (len(org), 1)), max_dist=L + 1e-6)
     return bool(np.all(hit > L))
 
 

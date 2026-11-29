@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
+import numpy as np
 from PySide6.QtWidgets import (
     QCheckBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
@@ -87,6 +88,24 @@ class RepairPanel(QWidget):
         for w in (self.target, self.status, self.report, self.solid, self.shells, self.repair_btn):
             lay.addWidget(w)
         lay.addLayout(dec)
+        # ince duvar analizi (PreForm min. detay / Netfabb duvar kalınlığı): kırılgan yerler vurgu renginde
+        thin = QHBoxLayout()
+        self.thin_check = QCheckBox("İnce yerleri göster <")
+        self.thin_check.setToolTip("Yerel kalınlığı eşikten az yüzler (parmak, kılıç ucu, saç teli…) vurgu renginde; "
+                                   "ölçeklenen figürlerde kırılma riski")
+        self.thin_mm = QDoubleSpinBox()
+        self.thin_mm.setRange(0.1, 3.0)
+        self.thin_mm.setSingleStep(0.1)
+        self.thin_mm.setValue(0.4)
+        self.thin_mm.setSuffix(" mm")
+        thin.addWidget(self.thin_check, 1)
+        thin.addWidget(self.thin_mm)
+        self.thin_info = QLabel()
+        self.thin_info.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
+        self.thin_check.toggled.connect(lambda _on: self._thin_changed())
+        self.thin_mm.valueChanged.connect(lambda _v: self.thin_check.isChecked() and self._thin_changed())
+        lay.addLayout(thin)
+        lay.addWidget(self.thin_info)
         lay.addWidget(self.log)
         self.last_report: R.RepairReport | None = None
 
@@ -113,6 +132,25 @@ class RepairPanel(QWidget):
             la.setText(a)
             lb.setText(b)
             lb.setStyleSheet(f"color:{theme.ACCENT if bad else theme.TEXT};")
+
+    def _thin_changed(self) -> None:
+        on, mm = self.thin_check.isChecked(), self.thin_mm.value()
+        self.win.set_thin_view(on, mm)
+        self.thin_info.setText(self.thin_report() if on else "")
+
+    def thin_report(self) -> str:
+        """Seçili nesnelerde ince alan ve en ince ölçülen kalınlık."""
+        from ..core.analysis import thin_faces
+        area, tmin = 0.0, np.inf
+        for o in self.objects():
+            w = o.world_mesh()
+            mask, d = thin_faces(w, self.thin_mm.value())
+            area += float(w.area_faces[mask].sum())
+            if mask.any():
+                tmin = min(tmin, float(d[mask].min()))
+        if area == 0:
+            return f"{self.thin_mm.value():g} mm'den ince yer yok"
+        return f"İnce alan {area:.1f} mm² · en ince {tmin:.2f} mm"
 
     def report_text(self) -> str:
         return chr(10).join(f"{a.text()}: {b.text()}" for a, b in self.cells)

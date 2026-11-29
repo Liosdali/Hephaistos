@@ -39,14 +39,81 @@ def selftest() -> int:
     ok = ok and cal.is_watertight and o.supports is not None and h.cavity_volume > 0 and bool(find_traps(h.mesh))
     w.slice_view.load()
     ok = ok and w.slice_view.sr.n_layers > 100
+    # Faz 19: katalog, kes (manifold + shapely), uygunluk, pozlama merdiveni, tek tık hazırla
+    import tempfile
+    from pathlib import Path
+    from ..core import profiles
+    from ..core import prepare as PR
+    from ..core.calibration import export_ladder
+    from ..core.cut import CutSettings, cut
+    from ..core.printability import run_checks
+    cyl = trimesh.creation.cylinder(radius=10, height=30)
+    cyl.apply_translation((60, 60, 15))
+    cr = cut(cyl, CutSettings(axis="z", offset=15.0))
+    checks = run_checks([o], [True], 0, None)
+    with tempfile.TemporaryDirectory() as td:
+        _, bands = export_ladder(Path(td) / "m.goo", w.printer, w.resin, exposures=[3.0, 2.5])
+    pr = PR.run([o], [], w.printer.build_volume, 1, 0, PR.PrepareSettings(orient=False, support=False))
+    ok19 = (len(profiles.printers()) >= 15 and len(profiles.resins()) >= 21 and len(cr.parts) == 2 and cr.pins
+            and len(checks) >= 5 and len(bands) == 2 and len(pr.states) == 1)
+    print("selftest faz19", "OK" if ok19 else "HATA")
+    ok = ok and bool(ok19)
     print("selftest", "OK" if ok else "HATA")
     w.close()
     return 0 if ok else 1
 
 
+def _install_crash_log() -> None:
+    """Yakalanmamış hataları ve yerel çökmeleri %LOCALAPPDATA%\\Hephaistos\\crash.log'a yazar.
+
+    pythonw / pencereli .exe'de konsol yok; hata başka hiçbir yerde görünmez. Python hatası uygulamayı
+    kapatmaz, kullanıcıya iletiyle bildirilir."""
+    import faulthandler
+    import os
+    import time
+    import traceback
+    d = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Hephaistos"
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        log = open(d / "crash.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115 — süreç boyunca açık
+    except OSError:
+        return
+    faulthandler.enable(log)
+    if sys.stderr is None:  # konsolsuz: traceback.print_exc vb. buraya düşsün
+        sys.stderr = log
+
+    def hook(tp, val, tb):
+        log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n")
+        traceback.print_exception(tp, val, tb, file=log)
+        try:
+            from PySide6.QtWidgets import QMessageBox
+            QMessageBox.warning(None, "Hephaistos — hata",
+                                f"Beklenmeyen hata: {tp.__name__}: {val}\n\nAyrıntı: {d / 'crash.log'}")
+        except Exception:  # noqa: BLE001
+            pass
+
+    sys.excepthook = hook
+
+
+def _warmup() -> None:
+    """Arka planda numba çekirdeklerini derle/önbellekten yükle (ilk Otomatik Destek / dilimleme beklemesin;
+    güncellemeden sonraki ilk açılışta derleme ~8 s sürer)."""
+    try:
+        import trimesh
+        from ..core.supports.base import SupportSettings, auto_support
+        box = trimesh.creation.box((6, 6, 1))
+        box.apply_translation((0, 0, 6))
+        auto_support(box, SupportSettings())
+    except Exception:  # noqa: BLE001 — ısınma isteğe bağlı
+        pass
+
+
 def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
+    _install_crash_log()
+    import threading
+    threading.Thread(target=_warmup, daemon=True, name="numba-warmup").start()
     app = QApplication(sys.argv)
     app.setApplicationName("Hephaistos")
     w = MainWindow()
