@@ -12,6 +12,7 @@ ACCENT_TEXT = "#1e1e1e"
 MODEL = "#9a9ef0"
 MODEL_SELECTED = "#b8bbff"
 SUPPORT = "#ef8f7e"
+SUPPORT_SELECTED = "#ffe08a"   # seçili destek (onaylı tasarım A): destek rengiyle açıklıkça da ayrışır
 RAFT = "#e8806f"
 PLATE = "#2e2e2e"
 GRID = "#3a3a3a"

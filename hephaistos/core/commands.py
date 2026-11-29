@@ -80,55 +80,89 @@ class RemoveObjects(AddObjects):
         AddObjects.do(self)
 
 
-def command_bytes(cmd, _seen: set | None = None) -> int:
-    """Komutun tuttuğu mesh/dizi belleği (tahmini; aynı nesne bir kez sayılır). Geri-al bütçesi için."""
-    seen = set() if _seen is None else _seen
-    total = 0
+def _held(cmd):
+    """Komutun tuttuğu mesh ve dizileri (her biri bir kez) üretir; sahnedeki canlı nesneler sayılmaz."""
+    seen: set[int] = set()
 
     def walk(x, depth=0):
-        nonlocal total
         if x is None or depth > 3 or id(x) in seen:
             return
-        if isinstance(x, trimesh.Trimesh):
+        if isinstance(x, (trimesh.Trimesh, np.ndarray)):
             seen.add(id(x))
-            total += x.vertices.nbytes + x.faces.nbytes
-        elif isinstance(x, np.ndarray):
-            seen.add(id(x))
-            total += x.nbytes
+            yield x
         elif isinstance(x, (list, tuple)):
             for y in x:
-                walk(y, depth + 1)
+                yield from walk(y, depth + 1)
         elif isinstance(x, dict):
             for y in x.values():
-                walk(y, depth + 1)
+                yield from walk(y, depth + 1)
         elif isinstance(x, Command):
             for k, v in vars(x).items():
-                if k not in ("scene", "objects"):       # sahnedeki canlı nesneler sayılmaz
-                    walk(v, depth + 1)
+                if k not in ("scene", "objects"):
+                    yield from walk(v, depth + 1)
 
-    walk(cmd)
+    yield from walk(cmd)
+
+
+def _cache_bytes(m: trimesh.Trimesh) -> int:
+    """trimesh önbelleği (normaller, komşuluk, kenarlar, üçgenler…): büyük modelde ham veriden büyük olur."""
+    total = 0
+    for v in getattr(getattr(m, "_cache", None), "cache", {}).values():
+        if isinstance(v, np.ndarray):
+            total += v.nbytes
+        elif isinstance(v, (tuple, list)):
+            total += sum(a.nbytes for a in v if isinstance(a, np.ndarray))
     return total
 
 
+def command_bytes(cmd) -> int:
+    """Komutun tuttuğu mesh/dizi belleği: ham veri + trimesh önbellekleri (aynı nesne bir kez sayılır).
+    Geri-al bütçesi için; Aşama 1 ölçümünde yalnız köşe/yüz sayılınca gerçek kullanımın çok altında kalıyordu."""
+    total = 0
+    for x in _held(cmd):
+        if isinstance(x, trimesh.Trimesh):
+            total += x.vertices.nbytes + x.faces.nbytes + _cache_bytes(x)
+        else:
+            total += x.nbytes
+    return total
+
+
+def release_caches(cmd) -> None:
+    """Komutun tuttuğu mesh'lerin trimesh önbelleğini boşalt (gerekirse yeniden hesaplanır)."""
+    for x in _held(cmd):
+        if isinstance(x, trimesh.Trimesh):
+            x._cache.clear()
+
+
 class UndoStack:
+    KEEP_CACHES = 2      # son bu kadar adımın mesh önbelleği korunur (hızlı geri al); eskilerinki boşaltılır
+
     def __init__(self, limit: int = 200, on_change: Callable[[], None] | None = None,
                  max_bytes: int = 1_500_000_000):
         self._done: list[Command] = []
         self._undone: list[Command] = []
         self._sizes: list[int] = []
+        self._undone_sizes: list[int] = []
         self.limit = limit
         self.max_bytes = max_bytes
         self.on_change = on_change
 
     @property
     def held_bytes(self) -> int:
-        return sum(self._sizes)
+        """Geri al + yinele yığınlarının tuttuğu bellek (geri alınan adım da yinelenebilsin diye bellekte)."""
+        return sum(self._sizes) + sum(self._undone_sizes)
 
     def push(self, cmd: Command) -> None:
         cmd.do()
         self._done.append(cmd)
         self._sizes.append(command_bytes(cmd))
         self._undone.clear()
+        self._undone_sizes.clear()
+        # eski adımların trimesh önbellekleri (normaller, komşuluk…) boşaltılır: geri alınırsa yeniden hesaplanır
+        k = len(self._done) - 1 - self.KEEP_CACHES
+        if k >= 0 and self._sizes[k] > 0:
+            release_caches(self._done[k])
+            self._sizes[k] = command_bytes(self._done[k])
         # adım sayısı ya da bellek bütçesi aşılırsa en eski adımlar unutulur (en az son adım kalır)
         while len(self._done) > 1 and (len(self._done) > self.limit or self.held_bytes > self.max_bytes):
             self._done.pop(0)
@@ -139,7 +173,7 @@ class UndoStack:
         if not self._done:
             return False
         cmd = self._done.pop()
-        self._sizes.pop()
+        self._undone_sizes.append(self._sizes.pop())
         cmd.undo()
         self._undone.append(cmd)
         self._changed()
@@ -149,6 +183,7 @@ class UndoStack:
         if not self._undone:
             return False
         cmd = self._undone.pop()
+        self._undone_sizes.pop()
         cmd.do()
         self._done.append(cmd)
         self._sizes.append(command_bytes(cmd))

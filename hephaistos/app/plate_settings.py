@@ -182,8 +182,11 @@ class PlateSettingsDialog(QDialog):
         self.accept()
 
     def _ladder(self) -> None:
+        """Pencere kapanmaz: merdiven o an seçili yazıcı + reçine (kaydedilmemiş düzenlemeler dahil) ile yazılır."""
         self.ladder_requested = True
-        self.accept()
+        win = self.parent()
+        if hasattr(win, "export_ladder_dialog"):
+            win.export_ladder_dialog(*self.result_profiles())
 
     @staticmethod
     def _select(lst: QListWidget, pid: str) -> None:

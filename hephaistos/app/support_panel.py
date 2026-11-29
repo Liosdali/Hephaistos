@@ -12,11 +12,12 @@ import time
 from typing import TYPE_CHECKING
 
 import numpy as np
+import trimesh
 import trimesh.transformations as tf
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QRadioButton,
-    QVBoxLayout, QWidget,
+    QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QPushButton,
+    QRadioButton, QVBoxLayout, QWidget,
 )
 
 from ..core import transform as T
@@ -41,7 +42,7 @@ def _spin(lo, hi, val, dec, suffix):
     s.setDecimals(dec)
     s.setValue(val)
     s.setSuffix(suffix)
-    s.setFixedWidth(86)
+    s.setFixedWidth(104)          # 86 px'te birim kesiliyordu ("2,00 r")
     return s
 
 
@@ -57,6 +58,13 @@ class SupportPanel(QWidget):
         self._gen = 0
         self._edits: list = []
         self.done_stats: dict | None = None
+        # destek seçimi (onaylı tasarım A): seçim hangi temas noktası kümesine aitse ona bağlı (küme değişince düşer)
+        self._sel: set[int] = set()
+        self._sel_ref = None
+        self._sel_oid = None
+        # destek yolları (tıklanan desteği bulmak / vurgulamak için): id(nesne) → (zayıf başvuru temas noktaları,
+        # [(yerel temas noktası, yerel çoklu çizgi)]); yol bilinmeyen destek için temas noktasından dikey çizgi
+        self._paths: dict[int, tuple] = {}
         self._progress.connect(self._on_progress)
         self._done.connect(self._on_done)
         self._edit_done.connect(self._on_edit_done)
@@ -92,7 +100,7 @@ class SupportPanel(QWidget):
         self.body = _spin(0.5, 4.0, b.body_width, 2, " mm")
         self.lift = _spin(0, 30, SupportSettings().z_lift, 1, " mm")
         self.base_kind = QComboBox()
-        self.base_kind.setFixedWidth(86)
+        self.base_kind.setFixedWidth(104)
         for key, text in BASES:
             self.base_kind.addItem(text, key)
         self.base_thick = _spin(0.2, 3.0, base.thickness, 2, " mm")
@@ -123,6 +131,7 @@ class SupportPanel(QWidget):
         self.edit_btn.toggled.connect(self._edit_toggled)
         lay.addWidget(self.run_btn)
         lay.addWidget(self.edit_btn)
+        self._build_select_ui(lay)
         lay.addWidget(self.clear_btn)
         self.info = QLabel()
         self.info.setWordWrap(True)
@@ -132,8 +141,12 @@ class SupportPanel(QWidget):
         # ada gezgini (Lychee Island Detector / CHITUBOX ada konumları): kalan desteksiz adalar → tıkla, git, ekle
         from PySide6.QtWidgets import QListWidget
         self.islands: list[tuple] = []          # (nesne, Island) — z artan
+        # adaları hesaplanmış nesneler: id(nesne) → zayıf başvuru (temas noktaları). Destek yeniden üretilince
+        # temas noktası nesnesi değişir → eski doğrulama geçersiz (rozet "doğrulanmadı" der)
+        self._verified: dict[int, object] = {}
         self.island_list = QListWidget()
-        self.island_list.setMaximumHeight(110)
+        self.island_list.setMinimumHeight(96)      # en az ~5 satır görünsün
+        self.island_list.setMaximumHeight(150)
         self.island_list.setToolTip("Kalan desteksiz ada: tıkla → kamera adaya gider")
         self.island_list.currentRowChanged.connect(self.focus_island)
         self.island_add = QPushButton("Buraya destek ekle")
@@ -251,7 +264,7 @@ class SupportPanel(QWidget):
             sup = res.mesh()
             if sup is not None:  # bilgi paneli hacmi ana iş parçacığında hesaplamasın (önbelleğe alınır)
                 _ = sup.volume, sup.bounds
-            out.append({"matrix": new_m, "mesh": sup,
+            out.append({"matrix": new_m, "mesh": sup, "paths": SupportPanel._local_paths(res, new_m),
                         "anchors": transform_anchors(res.anchors, np.linalg.inv(new_m)),
                         "n_anchors": len(res.anchors), "n_bars": len(res.structure.bars),
                         # üretim zaten doğruladı; yalnızca doğrulanmadıysa yeniden hesapla
@@ -272,13 +285,15 @@ class SupportPanel(QWidget):
             sups.append(r["mesh"])
             ancs.append(r["anchors"])
             isl += r["islands"]
-            self._set_islands(o, r["islands"])
+            self._set_islands(o, r["islands"], anchors=r["anchors"])
+            self._store_paths(o, r["anchors"], r.get("paths"))
         if objs:
             self.win.history.push(SetSupports(objs, mats, sups, "otomatik destek", new_anchors=ancs))
         anchors = sum(r["n_anchors"] for r in results)
         bars = sum(r["n_bars"] for r in results)
         isl.sort(key=lambda i: i.z)
         stats = {"anchors": anchors, "bars": bars, "seconds": seconds, "islands": isl, "stale": stale}
+        self._refresh_selection()
         self._last = (f"Son üretim: {anchors} temas noktası, {bars} çubuk · {seconds:.1f} s<br>"
                       + self._verify_text(isl)
                       + (f"<br>{stale} nesne hesaplama sırasında değiştiği için atlandı" if stale else ""))
@@ -404,36 +419,56 @@ class SupportPanel(QWidget):
                 "current": o.world_mesh(), "anchors": self.world_anchors(o)}
 
     @staticmethod
+    def _apply_op(current, a, op: str, point, radius: float):
+        """Tek düzenleme işlemi temas noktalarına: (yeni noktalar, geri-al metni)."""
+        if op == "add":
+            return add_anchor(current, a, point), "temas noktası ekle"
+        if op == "add_many":                                # fırça darbesi: tek geri-al adımı
+            b = a
+            for p in np.asarray(point, float).reshape(-1, 3):
+                b = add_anchor(current, b, p)
+            return b, "fırça: temas noktası ekle"
+        if op == "remove_many":
+            b = a
+            for p in np.asarray(point, float).reshape(-1, 3):
+                b = remove_near(b, p, radius)
+            return b, "fırça: temas noktası sil"
+        if op == "remove_pts":                              # seçili destekler (konumla: sıra kaymasından etkilenmez)
+            pts = np.asarray(point, float).reshape(-1, 3)
+            if not len(a) or not len(pts):
+                return a, "destek sil (0)"
+            d = np.linalg.norm(a.points[:, None, :] - pts[None, :, :], axis=2).min(axis=1)
+            keep = d > 1e-4
+            return Anchors(a.points[keep], a.normals[keep], a.kinds[keep]), f"destek sil ({len(pts)})"
+        return remove_near(a, point, radius), "temas noktası sil"
+
+    @staticmethod
     def _edit_compute(job: dict) -> dict | None:
-        """Yeni temas noktaları + yeniden kurulmuş destek + doğrulama. Değişiklik yoksa None."""
+        """Yeni temas noktaları + yeniden kurulmuş destek + doğrulama. Değişiklik yoksa None.
+        `job["ops"]` varsa (hesaplama sürerken biriken tıklamalar) hepsi sırayla uygulanır, destek bir kez
+        kurulur ve tek geri-al adımı olur — her tıklama için ayrı yeniden kurma + çizim pencereyi donduruyordu."""
         from ..core.supports.base import verify_support
         a = job["anchors"]
-        if job["op"] == "add":
-            b, text = add_anchor(job["current"], a, job["point"]), "temas noktası ekle"
-        elif job["op"] == "add_many":                       # fırça darbesi: tek geri-al adımı
-            b = a
-            for p in np.asarray(job["point"], float).reshape(-1, 3):
-                b = add_anchor(job["current"], b, p)
-            text = "fırça: temas noktası ekle"
-            if len(b) == len(a):
-                return None
-        elif job["op"] == "remove_many":
-            b = a
-            for p in np.asarray(job["point"], float).reshape(-1, 3):
-                b = remove_near(b, p, job["radius"])
-            text = "fırça: temas noktası sil"
-            if len(b) == len(a):
-                return None
+        ops = job.get("ops") or [(job["op"], job["point"], job["radius"])]
+        b, texts = a, []
+        for op, point, radius in ops:
+            b, text = SupportPanel._apply_op(job["current"], b, op, point, radius)
+            texts.append(text)
+        if len(b) == len(a) and np.array_equal(b.points, a.points):
+            return None
+        if len(texts) == 1:
+            text = texts[0]
+        elif len(set(texts)) == 1:
+            text = f"{texts[0]} ({len(texts)} tık)"
         else:
-            b, text = remove_near(a, job["point"], job["radius"]), "temas noktası sil"
-            if len(b) == len(a):
-                return None
+            text = f"elle düzenleme ({len(texts)} işlem)"
         lifted, res = auto_support(job["world"], job["settings"], anchors=b)
         new_m = tf.translation_matrix((0, 0, res.lift)) @ job["base_m"]
         sup = res.mesh()
         if sup is not None:
             _ = sup.volume, sup.bounds
         return {"anchors": b, "text": text, "matrix": new_m, "mesh": sup, "bars": len(res.structure.bars),
+                "paths": SupportPanel._local_paths(res, new_m),
                 "local": transform_anchors(b, np.linalg.inv(new_m)),
                 "islands": verify_support(lifted, sup) if sup is not None else []}
 
@@ -445,14 +480,29 @@ class SupportPanel(QWidget):
             return len(job["anchors"])  # hesaplama sürerken nesne değişti: eski sonucu uygulama
         self.win.history.push(SetSupports([o], [r["matrix"]], [r["mesh"]], r["text"], new_anchors=[r["local"]]))
         self._set_islands(o, r["islands"])
+        self._store_paths(o, o.anchors, r.get("paths"))
+        self._show_anchor_points()
+        self._refresh_selection()
         self._last = (f"Elle düzenleme: {len(r['anchors'])} temas noktası, {r['bars']} çubuk<br>"
                       + self._verify_text(r["islands"]))
         self.sync()
         return len(r["anchors"])
 
     # ------------------------------------------------------------ ada gezgini
-    def _set_islands(self, o, isl) -> None:
-        """Nesnenin kalan adalarını listede günceller (diğer nesnelerinkiler korunur)."""
+    def is_verified(self, o) -> bool:
+        """Nesnenin şimdiki destekleri için ada doğrulaması yapıldı mı?"""
+        ref = self._verified.get(id(o))
+        return ref is not None and o.anchors is not None and ref() is o.anchors
+
+    def _set_islands(self, o, isl, anchors=None) -> None:
+        """Nesnenin kalan adalarını listede günceller (diğer nesnelerinkiler korunur). `anchors`: adaların
+        hesaplandığı temas noktaları (verilmezse nesnenin şimdiki temas noktaları)."""
+        import weakref
+        a = anchors if anchors is not None else o.anchors
+        if a is not None:
+            self._verified[id(o)] = weakref.ref(a)
+        else:
+            self._verified.pop(id(o), None)
         self.islands = [(x, i) for x, i in self.islands if x is not o and any(x is y for y in self.win.scene.objects)]
         self.islands += [(o, i) for i in isl]
         self.islands.sort(key=lambda p: p[1].z)
@@ -495,6 +545,14 @@ class SupportPanel(QWidget):
         job = self._edit_job(o, "add", self.island_point(i))
         return self._edit_apply(job, self._edit_compute(job))
 
+    def _show_anchor_points(self) -> None:
+        """Elle düzenlemede temas noktaları 3B'de görünür (neyin silineceği belli olsun)."""
+        vp = self.win.viewport
+        o = self.edit_target()
+        if vp is None or not self.edit_btn.isChecked() or o is None:
+            return
+        vp.show_anchor_points(self.world_anchors(o).points, o.plate)
+
     def world_anchors(self, o) -> Anchors:
         return transform_anchors(o.anchors, o.matrix)
 
@@ -520,12 +578,13 @@ class SupportPanel(QWidget):
     def _pump(self) -> None:
         if self._busy or not self._edits:
             return
-        op, point, radius = self._edits.pop(0)
+        ops, self._edits = self._edits, []        # biriken tıklamaların hepsi tek hesaplamada
         o = self.edit_target()
         if o is None:
-            self._edits.clear()
             return
+        op, point, radius = ops[0]
         job = self._edit_job(o, op, point, radius)
+        job["ops"] = ops
         self._busy = True
         self._gen += 1
         gen = self._gen
@@ -558,17 +617,264 @@ class SupportPanel(QWidget):
         self._pump()
 
     def _edit_toggled(self, on: bool) -> None:
+        self.mode_row.setVisible(on)
+        self.select_box_widget.setVisible(on and self.edit_mode == "select")
+        if not on:
+            self.clear_selection()
         vp = self.win.viewport
-        if vp is None:
-            return
-        if on:
-            vp.start_picking(self._picked)
-            vp.brush_cb = self.brush
-            self.win.hint.setText("Elle düzenleme: tık → nokta ekle · Shift+tık → sil · Ctrl+sürükle → fırçayla ekle "
-                                  "· Ctrl+Shift+sürükle → fırçayla sil")
+        if vp is not None:
+            if on:
+                vp.start_picking(self._picked)
+                self._apply_mode_to_viewport()
+                self._show_anchor_points()
+            else:
+                vp.stop_picking()
+                vp.brush_cb = vp.box_cb = vp.key_cb = None
+                vp.clear_anchor_points()
+                vp.clear_support_selection()
+        if hasattr(self.win, "_place_overlays"):
+            self.win._place_overlays()
+
+    # ------------------------------------------------------------ destek seçimi (onaylı tasarım A)
+    def _build_select_ui(self, lay) -> None:
+        """Elle düzenle altında: Seç / Nokta ekle düğmeleri + seçim kartı (yalnız kip açıkken görünür)."""
+        self.mode_row = QWidget()
+        mr = QHBoxLayout(self.mode_row)
+        mr.setContentsMargins(0, 0, 0, 0)
+        mr.setSpacing(0)
+        self.mode_row.setStyleSheet(
+            f"QPushButton {{ background:{theme.BG}; border:1px solid {theme.BORDER2}; padding:5px; }}"
+            f"QPushButton:checked {{ background:{theme.ACCENT}; color:{theme.ACCENT_TEXT}; font-weight:700;"
+            f" border-color:{theme.ACCENT}; }}")
+        self.mode_select = QPushButton("Seç")
+        self.mode_add = QPushButton("Nokta ekle")
+        self.mode_select.setToolTip("Tık: destek seç · Ctrl+tık: seçime ekle/çıkar · Shift+sürükle: kutuyla seç")
+        self.mode_add.setToolTip("Tık: temas noktası ekle · Shift+tık: sil · Ctrl+sürükle: fırça")
+        grp = QButtonGroup(self)
+        for b in (self.mode_select, self.mode_add):
+            b.setCheckable(True)
+            grp.addButton(b)
+            mr.addWidget(b, 1)
+        self.mode_select.setChecked(True)
+        self.mode_select.toggled.connect(lambda _on: self._mode_changed())
+
+        self.select_box_widget = QWidget()
+        col = QVBoxLayout(self.select_box_widget)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(5)
+        card = QFrame()
+        card.setObjectName("selCard")
+        card.setStyleSheet(f"QFrame#selCard {{ background:{theme.BG}; border:1px solid {theme.SUPPORT_SELECTED};"
+                           " border-radius:4px; }")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(9, 7, 9, 8)
+        cl.setSpacing(6)
+        top = QHBoxLayout()
+        self.sel_label = QLabel("Seçili destek yok")
+        self.sel_label.setStyleSheet(f"color:{theme.SUPPORT_SELECTED}; font-weight:700; border:0;")
+        self.sel_range = QLabel("")
+        self.sel_range.setStyleSheet(f"color:{theme.MUTED}; border:0;")
+        top.addWidget(self.sel_label, 1)
+        top.addWidget(self.sel_range)
+        cl.addLayout(top)
+        btns = QHBoxLayout()
+        self.sel_delete_btn = QPushButton("Seçileni sil · Del")
+        self.sel_delete_btn.clicked.connect(self.delete_selected)
+        self.sel_clear_btn = QPushButton("Bırak · Esc")
+        self.sel_clear_btn.clicked.connect(self.clear_selection)
+        btns.addWidget(self.sel_delete_btn, 1)
+        btns.addWidget(self.sel_clear_btn)
+        cl.addLayout(btns)
+        col.addWidget(card)
+        help_ = QLabel("Tık: destek seç · Ctrl+tık: seçime ekle/çıkar\nShift+sürükle: kutuyla seç · Ctrl+A: tümü")
+        help_.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
+        col.addWidget(help_)
+        lay.addWidget(self.mode_row)
+        lay.addWidget(self.select_box_widget)
+        self.mode_row.hide()
+        self.select_box_widget.hide()
+        self._refresh_selection()
+
+    @property
+    def edit_mode(self) -> str:
+        return "select" if self.mode_select.isChecked() else "add"
+
+    def _mode_changed(self) -> None:
+        on = self.edit_btn.isChecked()
+        self.select_box_widget.setVisible(on and self.edit_mode == "select")
+        if self.edit_mode != "select":
+            self.clear_selection()
+        if on and self.win.viewport is not None:
+            self._apply_mode_to_viewport()
+        if hasattr(self.win, "_place_overlays"):
+            self.win._place_overlays()
+
+    def _apply_mode_to_viewport(self) -> None:
+        vp = self.win.viewport
+        if self.edit_mode == "select":
+            vp.brush_cb = None                 # Ctrl+tık seçime ekler (fırça Nokta ekle kipinde)
+            vp.box_cb = lambda rect, add: self.select_box(rect, add)
+            vp.key_cb = self._key
+            self.win.hint.setText("Seç: tık → destek seç · Ctrl+tık → seçime ekle/çıkar · Shift+sürükle → kutuyla seç "
+                                  "· Ctrl+A → tümü · Delete → sil · Esc → bırak")
         else:
-            vp.stop_picking()
-            vp.brush_cb = None
+            vp.brush_cb = self.brush
+            vp.box_cb = vp.key_cb = None
+            self.win.hint.setText("Nokta ekle: tık → nokta ekle · Shift+tık → sil · Ctrl+sürükle → fırçayla ekle "
+                                  "· Ctrl+Shift+sürükle → fırçayla sil")
+
+    def _key(self, key, mods) -> bool:
+        if key in (Qt.Key_Delete, Qt.Key_Backspace):
+            return self.delete_selected()
+        if key == Qt.Key_A and mods & Qt.ControlModifier:
+            self.select_all()
+            return True
+        return False
+
+    @staticmethod
+    def _local_paths(res, new_m) -> list:
+        """Üretim sonucundaki çubuk yolları → nesnenin yerel koordinatı (taşınınca da geçerli kalsın)."""
+        from ..core.supports.geometry import bar_paths
+        inv = np.linalg.inv(new_m)
+        return [(trimesh.transform_points(a[None], inv)[0], trimesh.transform_points(line, inv))
+                for a, line in bar_paths(res.structure)]
+
+    def _store_paths(self, o, anchors, paths) -> None:
+        import weakref
+        if anchors is None or paths is None:
+            self._paths.pop(id(o), None)
+        else:
+            self._paths[id(o)] = (weakref.ref(anchors), paths)
+
+    def support_paths(self, o) -> list:
+        """Her temas noktasının desteği (plaka koordinatında çoklu çizgi), temas noktalarıyla aynı sırada."""
+        if o.anchors is None or not len(o.anchors):
+            return []
+        wa = self.world_anchors(o).points
+        lines = [None] * len(wa)
+        cache = self._paths.get(id(o))
+        if cache is not None and cache[0]() is o.anchors:
+            loc = o.anchors.points
+            for a, line in cache[1]:
+                k = int(np.argmin(np.linalg.norm(loc - a, axis=1)))
+                if np.linalg.norm(loc[k] - a) < 1e-4:
+                    lines[k] = trimesh.transform_points(line, o.matrix)
+        for k, line in enumerate(lines):
+            if line is None:              # yol bilinmiyor (ağaç, Tango, Hazırla): temas noktasından plakaya dikey
+                p = wa[k]
+                lines[k] = np.array([p, [p[0], p[1], 0.0]])
+        return lines
+
+    @staticmethod
+    def _dist_to_line(p, line) -> float:
+        a, b = line[:-1], line[1:]
+        ab = b - a
+        L = np.maximum((ab * ab).sum(1), 1e-12)
+        t = np.clip(((p - a) * ab).sum(1) / L, 0.0, 1.0)
+        return float(np.linalg.norm(a + ab * t[:, None] - p, axis=1).min())
+
+    def pick_support(self, o, point, radius: float = 1.5) -> int | None:
+        """Tıklanan noktaya en yakın destek (yolu `radius` mm içinde) → temas noktası indeksi."""
+        p = np.asarray(point, float)
+        best, idx = radius, None
+        for k, line in enumerate(self.support_paths(o)):
+            d = self._dist_to_line(p, line)
+            if d < best:
+                best, idx = d, k
+        return idx
+
+    def selected_indices(self) -> list[int]:
+        if self._sel_ref is None or not self._sel:
+            return []
+        o = self.edit_target()
+        if o is None or self._sel_oid != id(o) or self._sel_ref() is not o.anchors:
+            return []
+        return sorted(self._sel)
+
+    def _set_selection(self, o, idx) -> None:
+        import weakref
+        self._sel = set(int(i) for i in idx)
+        self._sel_oid = id(o) if o is not None else None
+        self._sel_ref = weakref.ref(o.anchors) if (o is not None and o.anchors is not None) else None
+        self._refresh_selection()
+
+    def click_select(self, point, toggle: bool = False) -> None:
+        o = self.edit_target()
+        if o is None:
+            return
+        k = self.pick_support(o, point)
+        cur = set(self.selected_indices())
+        if k is None:
+            if not toggle:
+                cur = set()
+        elif toggle:
+            cur ^= {k}
+        else:
+            cur = {k}
+        self._set_selection(o, cur)
+
+    def select_box(self, rect, add: bool = False, project=None) -> None:
+        """Ekran dikdörtgeni (x0, y0, x1, y1) içinde izdüşen temas noktalarının destekleri seçilir."""
+        o = self.edit_target()
+        if o is None or o.anchors is None:
+            return
+        pts = self.world_anchors(o).points
+        if project is None:
+            vp = self.win.viewport
+            if vp is None:
+                return
+            off = np.array([vp.plate_offset(o.plate), 0.0, 0.0])
+            project = lambda P: vp.project_points(np.asarray(P, float) + off)  # noqa: E731
+        xy = np.asarray(project(pts), float)
+        x0, y0, x1, y1 = rect
+        inside = (xy[:, 0] >= x0) & (xy[:, 0] <= x1) & (xy[:, 1] >= y0) & (xy[:, 1] <= y1)
+        new = set(int(i) for i in np.nonzero(inside)[0])
+        self._set_selection(o, new | set(self.selected_indices()) if add else new)
+
+    def select_all(self) -> None:
+        o = self.edit_target()
+        if o is not None and o.anchors is not None:
+            self._set_selection(o, range(len(o.anchors)))
+
+    def clear_selection(self) -> None:
+        self._sel, self._sel_ref, self._sel_oid = set(), None, None
+        self._refresh_selection()
+
+    def delete_selected(self) -> bool:
+        """Seçili destekleri sil (temas noktaları çıkarılır, destek yeniden kurulur): tek geri-al adımı."""
+        o = self.edit_target()
+        idx = self.selected_indices()
+        if o is None or not idx:
+            return False
+        pts = self.world_anchors(o).points[idx]
+        self.clear_selection()
+        self.queue_edit("remove_pts", pts)
+        return True
+
+    def _refresh_selection(self) -> None:
+        if not hasattr(self, "sel_label"):
+            return
+        idx = self.selected_indices()
+        n = len(idx)
+        o = self.edit_target() if n else None
+        self.sel_label.setText(f"{n} destek seçili" if n else "Seçili destek yok")
+        if n and o is not None:
+            z = self.world_anchors(o).points[idx][:, 2]
+            self.sel_range.setText(f"z {z.min():.1f} mm" if np.ptp(z) < 0.05 else f"z {z.min():.1f}–{z.max():.1f} mm")
+        else:
+            self.sel_range.setText("")
+        self.sel_delete_btn.setEnabled(n > 0)
+        self.sel_clear_btn.setEnabled(n > 0)
+        vp = self.win.viewport
+        if vp is not None:
+            if n and o is not None:
+                lines = self.support_paths(o)
+                vp.show_support_selection([lines[k] for k in idx], o.plate)
+            else:
+                vp.clear_support_selection()
+        if n:
+            self.win.hint.setText(f"{n} destek seçili — Delete: sil (tek geri-al adımı) · Ctrl+tık: seçime ekle/çıkar "
+                                  "· Esc: seçimi bırak · Ctrl+Z: geri al")
 
     # ------------------------------------------------------------ fırça (Lychee support painting)
     _stroke: list | None = None
@@ -593,6 +899,9 @@ class SupportPanel(QWidget):
         from PySide6.QtCore import Qt as _Qt
         from PySide6.QtWidgets import QApplication
         if point is None:
+            return
+        if self.edit_mode == "select":
+            self.click_select(point, toggle=bool(QApplication.keyboardModifiers() & _Qt.ControlModifier))
             return
         if QApplication.keyboardModifiers() & _Qt.ShiftModifier:
             self.queue_edit("remove", point, radius=1.5)

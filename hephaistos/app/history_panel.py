@@ -46,6 +46,10 @@ class HistoryPanel(QWidget):
         self.list.setCurrentRow(pos)
         self.list.scrollToItem(self.list.currentItem())
         self._syncing = False
+        # geri al payı süreç belleğinden ayrı görülebilsin (Aşama 1: Görev Yöneticisi'nde ayrılamıyordu)
+        self.note.setText(f"Bir adıma tıklayın: o ana dönülür (sonraki adımlar yinelenebilir kalır)\n"
+                          f"Geri al belleği: {h.held_bytes / 1e6:.0f} MB / {h.max_bytes / 1e6:.0f} MB "
+                          f"(sınır aşılınca en eski adımlar unutulur)")
 
     def goto(self, n: int) -> None:
         if not self._syncing and n != self.win.history.position:

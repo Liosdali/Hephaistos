@@ -49,8 +49,9 @@ tık kaydır · tekerlek yakınlaştır. Sağ üstteki **görünüm küpünün**
    *Delik/Tuzak* aracıyla kapalı tuzak ve vantuz denetlenir.
 6. **Destek** (`U`) — *Otomatik Destek*. Hesaplama arka planda çalışır (pencere donmaz; düğmede
    *Hesaplanıyor…* ve altta kaçıncı nesnede olduğu yazar; D.va'nın 350 bin üçgenli bir parçası ~2 s).
-   Bittiğinde panel kalan desteksiz adaları **listeler**: birine tıklayınca kamera adaya gider (turuncu işaret), *Buraya destek ekle* oraya temas noktası koyar. Gerekirse *Elle düzenle*: modele tık → nokta ekle,
-   Shift+tık → sil; hızlı tıklamalar sıraya alınır, her biri ayrı geri-al adımıdır. **Fırça:** Ctrl+sürükle geniş bölgeye aralıklı nokta ekler, Ctrl+Shift+sürükle siler (tüm darbe tek geri-al). Birden çok plakadaki tüm modellere tek seferde destek için panelde *Tüm plakalardaki nesneler*'i işaretleyin.
+   Bittiğinde panel kalan desteksiz adaları **listeler**: birine tıklayınca kamera adaya alttan bakar, ada her zaman önde görünen turuncu **ada** etiketiyle işaretlenir; *Buraya destek ekle* oraya temas noktası koyar. Tek tık hazırla'nın bulduğu adalar da bu listeye gelir. Gerekirse *Elle düzenle* (açıkken temas noktaları 3B'de turuncu noktalar olarak görünür; panel kapanınca kip de kapanır). İki kipi var:
+   - **Seç** (varsayılan): desteğe tık → seçilir ve sarı vurgulanır; Ctrl+tık → seçime ekle/çıkar; Shift+sürükle → kutunun içindeki destekler; Ctrl+A → tümü. **Delete** (ya da paneldeki *Seçileni sil*) seçilenleri siler — hepsi tek geri-al adımı; Esc seçimi bırakır (ikinci Esc paneli kapatır). Panelde kaç destek seçili olduğu ve yükseklikleri yazar.
+   - **Nokta ekle**: modele tık → nokta ekle, Shift+tık → sil; hesaplama sürerken yapılan tıklamalar birikir ve tek hesaplamada, tek geri-al adımıyla uygulanır. **Fırça** (*Nokta ekle* kipinde): Ctrl+sürükle geniş bölgeye aralıklı nokta ekler, Ctrl+Shift+sürükle siler (tüm darbe tek geri-al). Birden çok plakadaki tüm modellere tek seferde destek için panelde *Tüm plakalardaki nesneler*'i işaretleyin.
 7. **Dilimle** (`Ctrl+E`) — katmanları kaydırıcıyla inceleyin. **Kırmızı** bölgeler desteksiz başlayan
    adalardır; ani alan artışı uyarılarına dikkat edin.
 8. **Dışa aktar** — `.goo` dosyasını USB belleğe kopyalayıp yazıcıda açın. Birden çok dolu plaka varsa
@@ -83,7 +84,7 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | ● Uygunluk rozeti | — | sol altta bilgi kaplamasının üstünde: 'Baskıya uygun ✓' ya da 'N uyarı'; tıklayınca liste, satıra tık ilgili araca götürür |
 | Kesit kaydırıcısı | — | 3B görünümün sağındaki dikey kaydırıcı: aşağı çekince modelin (ve desteklerin) üstü gizlenir, boşaltılmış parçanın içi, dolgu ve drenaj delikleri görünür; en üstte kapalı |
 | ▶ Oynat (DİLİMLEME) | — | katmanları baskı sırasıyla oynatır; hız 1×–50× katman/kare |
-| Kilitle (nesne listesi sağ tık) | — | kilitli model taşınmaz/döndürülmez/ölçeklenmez/yönlendirilmez; Diz ve Tek tık hazırla onu yerinde bırakıp çevresine dizer |
+| Kilitle (nesne listesi sağ tık) | — | kilitli model taşınmaz/döndürülmez/ölçeklenmez/yönlendirilmez; Diz ve Tek tık hazırla onu yerinde bırakıp çevresine dizer, desteğini de yeniden üretmez. Listede adın başında 🔒. Sağ tık, seçimde olmayan satıra yapılırsa yalnız o nesne seçilir; menü kaç nesneye uygulanacağını yazar (ör. *Kilitle (3 nesne)*) |
 | İnce yerleri göster (Onar paneli) | — | yerel kalınlığı eşikten (varsayılan 0.4 mm) az yüzler vurgu renginde; panelde ince alan ve en ince ölçü — ölçeklenen figürde kırılgan yerleri bulmak için |
 | ◫ Dik izdüşüm | `V` | perspektifsiz görünüm (ölçüler ve hizalar bozulmaz); tekrar basınca perspektif |
 | Dilimle | `Ctrl+E` | DİLİMLEME sekmesi |
@@ -129,7 +130,7 @@ Pozlamayı 0.2–0.3 s adımlarla değiştirip tekrar basın; iyi değeri *Profi
 ### Pozlama merdiveni (tek baskıda doğru pozlama)
 
 Plaka Tanımları → reçineyi seçin → **Pozlama merdiveni…** (ya da
-`hephaistos calibration --ladder --resin siraya_fast -o merdiven.goo`). 20 mm'lik bir kule .goo olarak kaydedilir.
+`hephaistos calibration --ladder --resin siraya_fast -o merdiven.goo`). Plaka Tanımları penceresi açık kalır; merdiven o an seçili yazıcı ve reçineyle yazılır. 20 mm'lik bir kule .goo olarak kaydedilir; bant tablosu ayrı bir pencerede gösterilir ve dosyanın yanına aynı adla `.txt` olarak kaydedilir.
 Kulenin her **3 mm'lik bandı farklı pozlamayla** basılır. Pozlamalar reçinenin önerilen aralığından
 otomatik seçilir ve **alttan üste azalır**; kendi değerlerinizi `--exposures 3.2,2.9,2.6` ile verebilirsiniz.
 Bant numarası, sol yüzdeki küçük çıkıntıların sayısıdır.

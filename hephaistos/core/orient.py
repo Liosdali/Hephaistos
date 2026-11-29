@@ -94,7 +94,7 @@ def evaluate(mesh: trimesh.Trimesh, rot: np.ndarray, s: OrientSettings) -> dict:
 
 
 def candidates(mesh: trimesh.Trimesh, s: OrientSettings | None = None, top: int = 3,
-               protect_faces=None, protect_weight: float = 5.0) -> list[Candidate]:
+               protect_faces=None, protect_weight: float = 5.0, should_stop=None) -> list[Candidate]:
     """En iyi `top` yönlendirmeyi döner (en iyi başta). Mesh yerel koordinatlarında değerlendirilir.
 
     protect_faces: görünür/korunacak yüzler (bool maske ya da indeks). Bir aday yönde bu yüzlerin
@@ -116,6 +116,8 @@ def candidates(mesh: trimesh.Trimesh, s: OrientSettings | None = None, top: int 
     center = m.bounds.mean(axis=0)
     cands = []
     for d in dirs:
+        if should_stop is not None:      # Tek tık hazırla: Durdur büyük modelde saniyelerce beklemesin
+            should_stop()
         r = rotation_down(d)
         rot = tf.translation_matrix(center) @ r @ tf.translation_matrix(-center)
         met = evaluate(m, rot, s)

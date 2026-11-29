@@ -113,6 +113,9 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     pts, pins = [], []
     if s.connector == "pin":
         pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)
+        if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
+            raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
+                             "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")
         r_hole = s.pin_d / 2 + s.tolerance
         for p in pts:
             hole = _cyl(p, n, r_hole, 2 * (s.pin_depth + s.tolerance))

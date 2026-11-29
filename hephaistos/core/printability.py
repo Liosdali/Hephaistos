@@ -21,7 +21,9 @@ class Check:
 
 
 def run_checks(objs, fits: list[bool], islands: int | None, slice_report: dict | None,
-               thin_mm: float = 0.4, cancel=None) -> list[Check]:
+               thin_mm: float = 0.4, cancel=None, unverified: int = 0) -> list[Check]:
+    """`islands`: doğrulanmış nesnelerdeki kalan ada sayısı (destekli nesne yoksa None); `unverified`: adaları
+    hiç hesaplanmamış destekli nesne sayısı (ör. Tango'dan gelen destek) — bunlar için "ada yok" denmez."""
     from .analysis import thin_faces
     from .holes import find_traps
     out: list[Check] = []
@@ -31,8 +33,13 @@ def run_checks(objs, fits: list[bool], islands: int | None, slice_report: dict |
     out.append(Check("support", not bare, "Tüm nesneler destekli" if not bare else
                      f"Desteksiz nesne: {len(bare)} ({', '.join(bare[:2])}{'…' if len(bare) > 2 else ''})", "support"))
     if islands is not None:
-        out.append(Check("islands", islands == 0, "Desteksiz ada yok" if islands == 0 else
-                         f"Kalan desteksiz ada: {islands}", "support"))
+        tail = f" · {unverified} nesne doğrulanmadı" if unverified else ""
+        if islands:
+            out.append(Check("islands", False, f"Kalan desteksiz ada: {islands}{tail}", "support"))
+        elif unverified:
+            out.append(Check("islands", None, f"Kalan ada: {unverified} nesnede doğrulanmadı → Destek", "support"))
+        else:
+            out.append(Check("islands", True, "Desteksiz ada yok", "support"))
     n_traps = 0
     thin_area = 0.0
     for o in objs:

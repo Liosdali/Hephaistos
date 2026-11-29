@@ -60,6 +60,16 @@ class Bar:
         return float(self.tip_bottom[2] - self.end[2])
 
 
+def bar_paths(structure: "SupportStructure") -> list[tuple[np.ndarray, np.ndarray]]:
+    """Her çubuğun yolu (temas noktası, çoklu çizgi uç → uç altı → dirsek → gövde sonu), dünya koordinatında.
+    Elle düzenlemede tıklanan desteği temas noktasına eşlemek ve seçili desteği vurgulamak için."""
+    out = []
+    for b in structure.bars:
+        pts = [b.anchor, b.tip_bottom] + ([b.knee] if b.knee is not None else []) + [b.end]
+        out.append((np.asarray(b.anchor, float).copy(), np.asarray(pts, float)))
+    return out
+
+
 @dataclass
 class SupportStructure:
     bars: list[Bar] = field(default_factory=list)

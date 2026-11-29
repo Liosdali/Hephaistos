@@ -34,7 +34,7 @@ def test_locked_object_stays_put(app, tmp_path):
     a, b = w.scene.objects
     w.obj_list.item(0).setSelected(True)
     w.toggle_locked()
-    assert a.locked and not b.locked and "(kilitli)" in w.obj_list.item(0).text()
+    assert a.locked and not b.locked and w.obj_list.item(0).text().startswith("🔒")
     m = a.matrix.copy()
     w.arrange_plate()
     w.auto_orient()

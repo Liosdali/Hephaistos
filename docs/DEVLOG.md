@@ -559,3 +559,42 @@ Kullanıcı: "Otomatik destek atarken çöküyor" → "hızlandırmak ve oto des
 - **19.16 Çapraz bağlantılar** — İlk denemede 30×20 mm'lik levhada 102 çubuğa 592 çapraz çıktı ve kafes duvarına döndü; çubuklar 2 mm aralıklı olduğu için her komşu çifti bağlanıyordu. Gövdeler en uzunlar önce, ≥ 5 mm aralıkla seyreltilince 29 çapraz kaldı (görsel denetim). Çaprazlar 45° (adım = komşu mesafesi) ve ayağın 1 mm üstünden ucun 1 mm altına kadar uzanıyor. Ağaç biçiminde yalnız kalan düz çubuklar arasında kuruluyor.
 
 - **18.2 / 18.3** — Geri-al yığınına bellek bütçesi eklendi: komutların tuttuğu mesh/dizi belleği tahmin ediliyor, 1.5 GB ya da 200 adım aşılınca en eski adımlar unutuluyor. Paket yeniden üretildi (815 MB). İlk derleme selftest'e eklenen Faz 19 kodunu toplamadan bitti; ikinci derlemede paketlenmiş exe 'selftest faz19 OK'. 309 test geçiyor.
+
+## 2026-11-29 — Faz 20: Aşama 1 ekran denemesi düzeltmeleri
+Kullanıcının D.va ile ekranda yaptığı denemede (Hata Düzeltme Listesi) 6 hata ve 13 küçük kusur çıktı.
+- **Hazırla adaları** — İşlem hattı kalan adaları yalnız sayıyordu; artık `PrepareResult.islands` nesne başına liste
+  (destek adımı çalışmadıysa `None`) ve panel bunları Destek panelinin ada gezginine verip rozeti yeniden denetliyor.
+  Rozetteki asıl yanlışlık daha genişti: adası hiç hesaplanmamış destekli nesneler (Tango'dan gelenler) "Desteksiz
+  ada yok" sayılıyordu. Destek paneli artık hangi temas noktası kümesi için doğrulama yaptığını (zayıf başvuru)
+  tutuyor; destek yeniden üretilince ya da geri alınınca doğrulama geçersiz → rozet "doğrulanmadı" diyor.
+- **Kesme pimi** — `pin_points` 2 mm'lik duvar halkasında boş dönüyor, kesme pimsiz sürüyordu. Pim istenip
+  hiçbiri sığmazsa artık `ValueError` (panelde gösterilir, sahne değişmez).
+- **Kilit** — Hazırla dizme adımında tüm nesnelerin desteğini siliyor, destek adımında kilitliye de üretiyordu.
+  Kilitli: yönlendirme/dizme/destek atlanır, desteği varken boşaltılmaz (drenaj deliği temas noktasını bozabilir).
+  Sağ tık Qt listesinde seçimi değiştirmediği için menü görünmez bir çoklu seçime uygulanıyordu → dosya gezgini
+  davranışı (seçim dışı satır tek başına seçilir).
+- **Donma** — Diz ana iş parçacığındaydı; artık kopyalar üzerinde arka planda, sonuç nesneler değişmediyse
+  uygulanıyor (Hazırla ile aynı desen). Ekransız testlerde (`use_3d=False`) eşzamanlı kalıyor. Elle düzenlemede her
+  sıradaki tıklama ayrı yeniden kurma + ayrı çizimdi; biriken tıklamalar tek hesaplamada birleşiyor.
+- **Geri-al belleği** — `command_bytes` yalnız köşe/yüz diziliyordu; büyük modelde trimesh önbellekleri (normaller,
+  komşuluk, kenarlar) ham veriden büyük. Artık sayılıyor, yinele yığını da bütçede; son 2 adımdan eskilerin
+  önbellekleri boşaltılıyor (gerekirse yeniden hesaplanır). Süreç belleğinin kalanı (VTK, ışın/dilim önbellekleri)
+  geri-al değil; Geçmiş paneli geri-al payını ayrıca gösteriyor.
+- Açık: pozlamaları arayüzden seçme yeni bir arayüz parçası → tasarım onayı bekliyor. Ctrl+sürükle fırça ve rozetin
+  0.7 s takılması yeniden ekranda denenmeli.
+
+## 2026-11-29 — 20.9 Destek seçip silme (tasarım A)
+Kullanıcı sorusu: "otomatik destek attıktan sonra destekleri tek tek elle seçip silme imkânım var mı?" Önceden yalnız
+Shift+tık (1.5 mm içindeki temas noktası, görmeden) ve fırçayla silme vardı. Üç seçenek (A tıkla-seç-Delete, B + türe
+göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
+- **Desteği bulmak** — Destek tek mesh; hangi çubuğun tıklandığı bilinmiyor. `geometry.bar_paths` her çubuğun yolunu
+  (temas noktası → uç altı → dirsek → gövde sonu) verir; üretim ve elle düzenleme sonuçlarıyla nesnenin YEREL
+  koordinatında saklanır (Diz ile taşınınca geçerli kalır), temas noktası kümesine zayıf başvuruyla bağlı (yeniden
+  üretim/geri alma eskisini geçersiz kılar). Tık → en yakın yol (≤ 1.5 mm). Yolu olmayan destek (ağaç gövdeleri,
+  Tango'dan gelen, Hazırla) için temas noktasından plakaya dikey çizgi yaklaşık yol.
+- **Silme** — Seçim indeksle tutulur ama silme işlemi KONUMLA (`remove_pts`): sırada bekleyen düzenlemeler indeksleri
+  kaydırsa da doğru noktalar gider. Tek geri-al adımı "destek sil (N)".
+- **Kutu** — Görünümde Shift+sürükle `QRubberBand`; temas noktaları `Viewport.project_points` (screen_ray'in tersi,
+  dik izdüşümde de) ile ekrana izdüşürülür. Döner tablanın Shift 15° adımı Seç kipinde kutu seçimine bırakıldı.
+- Davranış değişikliği: Elle düzenle artık *Seç* kipinde açılır; tıkla-ekle *Nokta ekle* kipinde (fırça da orada).
+  335 test geçiyor. Gerçek pencerede ve D.va'da elle denenmedi.

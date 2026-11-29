@@ -200,6 +200,7 @@ class PreparePanel(QWidget):
         self.run_btn.setEnabled(False)
         for key, cb in self.checks.items():
             self._set_status(key, "sırada" if cb.isChecked() else "atla", theme.MUTED)
+        self.info.setText("Çalışıyor… Durdur sahneyi değiştirmez.")       # önceki özet kalmasın
         self._update_run_text()
         volume, pc, active, cancel = w.printer.build_volume, w.scene.plate_count, w.current_plate, self._cancel
 
@@ -266,6 +267,9 @@ class PreparePanel(QWidget):
         self.last_result = res
         w = self.win
         if res is None:
+            for key in self._steps:          # yarım kalan adımın "3 / 7" ilerlemesi ekranda kalmasın
+                if not self.status[key].text().startswith("✓"):
+                    self._set_status(key, "durdu" if error == "iptal" else "—", theme.MUTED)
             msg = "Durduruldu — sahne değişmedi" if error == "iptal" else f"Hata: {error} — sahne değişmedi"
             self.info.setText(f"<span style='color:{theme.ACCENT}'>{msg}</span>")
             w.hint.setText(msg)
@@ -281,6 +285,7 @@ class PreparePanel(QWidget):
             return
         objs = [o for o, _, _ in self._jobs]
         w.history.push(SetObjectStates(objs, res.states, "tek tık hazırla"))
+        self._publish_islands(objs, res)
         if res.plate_count > w.scene.plate_count:
             cur = w.current_plate
             while w.scene.plate_count < res.plate_count:
@@ -296,6 +301,20 @@ class PreparePanel(QWidget):
         if self._settings_used.slice:
             self._set_status("slice", "✓ açıldı", OK)
             w._module_changed(1)
+
+    def _publish_islands(self, objs, res: PR.PrepareResult) -> None:
+        """Kalan desteksiz adalar → Destek paneli (ada gezgini + doğrulama metni) ve uygunluk rozeti."""
+        sp = getattr(self.win, "support_panel", None)
+        isl_all = [(o, isl) for o, isl in zip(objs, res.islands or []) if isl is not None]
+        if sp is None or not isl_all:
+            return
+        for o, isl in isl_all:
+            sp._set_islands(o, isl)
+        flat = sorted((i for _, isl in isl_all for i in isl), key=lambda i: i.z)
+        sp._last = f"Tek tık hazırla: {res.notes.get('support', '')}<br>" + sp._verify_text(flat)
+        sp.sync()
+        if hasattr(self.win, "_fit_timer"):
+            self.win._fit_timer.start()        # rozet yeni ada bilgisiyle yeniden denetlesin
 
     def _save_settings(self, s: PR.PrepareSettings) -> None:
         from ..core import settings as S

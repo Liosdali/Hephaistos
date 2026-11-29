@@ -5,11 +5,13 @@ import numpy as np
 import pyvista as pv
 import trimesh
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
-from PySide6.QtWidgets import QToolButton
+from PySide6.QtCore import QRect, QSize
+from PySide6.QtWidgets import QRubberBand, QToolButton
 from pyvistaqt import QtInteractor
 from vtkmodules.vtkInteractionStyle import vtkInteractorStyleUser
 
 from . import theme
+from .theme import SUPPORT_SELECTED
 from .camera_rig import Turntable, smoothstep, tween
 from .view_cube import ViewCube
 
@@ -149,6 +151,45 @@ class Viewport(QtInteractor):
         d = fwd + right * nx * t * (w / h) + up * ny * t
         return pos, d / np.linalg.norm(d)
 
+    def project_points(self, pts) -> np.ndarray:
+        """Dünya noktaları → ekran (mantıksal piksel, sol üst köken); screen_ray'in tersi. Dik izdüşümde de."""
+        cam = self.renderer.GetActiveCamera()
+        pos, focal = np.array(cam.GetPosition()), np.array(cam.GetFocalPoint())
+        fwd = (focal - pos) / np.linalg.norm(focal - pos)
+        up = np.array(cam.GetViewUp())
+        right = np.cross(fwd, up)
+        right /= np.linalg.norm(right)
+        up = np.cross(right, fwd)
+        w, h = max(1, self.width()), max(1, self.height())
+        v = np.asarray(pts, float).reshape(-1, 3) - pos
+        if cam.GetParallelProjection():
+            s = cam.GetParallelScale()
+            nx, ny = (v @ right) / (s * w / h), (v @ up) / s
+        else:
+            t = np.tan(np.radians(cam.GetViewAngle()) / 2)
+            z = np.maximum(v @ fwd, 1e-9)
+            nx, ny = (v @ right) / (z * t * (w / h)), (v @ up) / (z * t)
+        return np.column_stack([(nx + 1) / 2 * w, (1 - ny) / 2 * h])
+
+    def show_support_selection(self, lines, plate: int = 0) -> None:
+        """Seçili destekler (plaka koordinatında çoklu çizgiler) sarı kalın çizgi + uçta küre olarak."""
+        self.clear_support_selection(render=False)
+        off = np.array([self.plate_offset(plate), 0.0, 0.0])
+        lines = [np.asarray(ln, float) + off for ln in lines if len(ln) >= 2]
+        if lines:
+            poly = pv.merge([pv.MultipleLines(ln) for ln in lines]) if len(lines) > 1 else pv.MultipleLines(lines[0])
+            self.add_mesh(poly, color=SUPPORT_SELECTED, line_width=6, render_lines_as_tubes=True, pickable=False,
+                          name="sup_sel", reset_camera=False)
+            self.add_points(np.array([ln[0] for ln in lines]), color=SUPPORT_SELECTED, point_size=11,
+                            render_points_as_spheres=True, pickable=False, name="sup_sel_tips", reset_camera=False)
+        self.render()
+
+    def clear_support_selection(self, render: bool = True) -> None:
+        for name in ("sup_sel", "sup_sel_tips"):
+            self.remove_actor(name, render=False)
+        if render:
+            self.render()
+
     def pick_surface(self, xy) -> np.ndarray | None:
         """Ekran noktasının altındaki en yakın model/destek yüzey noktası (plaka hariç)."""
         from ..core.supports.raycast import caster
@@ -175,6 +216,10 @@ class Viewport(QtInteractor):
     # fırça (destek boyama): brush_cb(nokta_plaka|None, sil: bool, bitti: bool) — Ctrl+sürükle, Ctrl+Shift = sil
     brush_cb = None
     _brush = None
+    # destek seçimi (tasarım A): Shift+sürükle kutu → box_cb((x0, y0, x1, y1), ekle: bool); tuşlar → key_cb
+    box_cb = None
+    key_cb = None
+    _box = None
 
     def _brush_at(self, pos) -> None:
         p = self.pick_surface((pos.x(), pos.y()))
@@ -189,6 +234,13 @@ class Viewport(QtInteractor):
             self._brush = {"erase": bool(ev.modifiers() & Qt.ShiftModifier)}
             self._brush_at(ev.position())
             return                      # yörünge/nokta seçimi yok
+        if self.box_cb is not None and ev.button() == Qt.LeftButton and ev.modifiers() & Qt.ShiftModifier:
+            start = ev.position().toPoint()
+            band = QRubberBand(QRubberBand.Rectangle, self)
+            band.setGeometry(QRect(start, QSize()))
+            band.show()
+            self._box = {"start": start, "band": band, "add": bool(ev.modifiers() & Qt.ControlModifier)}
+            return                      # kutu seçimi: yörünge yok
         if ev.button() in (Qt.LeftButton, Qt.RightButton, Qt.MiddleButton):
             self._drag = {"btn": ev.button(), "pos": ev.position(), "start": ev.position(), "rig": self.rig()}
         super().mousePressEvent(ev)   # seçim/nokta seçme gözlemcileri
@@ -196,6 +248,9 @@ class Viewport(QtInteractor):
     def mouseMoveEvent(self, ev) -> None:
         if self._brush is not None:
             self._brush_at(ev.position())
+            return
+        if self._box is not None:
+            self._box["band"].setGeometry(QRect(self._box["start"], ev.position().toPoint()).normalized())
             return
         d = self._drag
         if d is not None:
@@ -214,12 +269,27 @@ class Viewport(QtInteractor):
             erase, self._brush = self._brush["erase"], None
             self.brush_cb(None, erase, True)
             return
+        if self._box is not None:
+            box, self._box = self._box, None
+            r = QRect(box["start"], ev.position().toPoint()).normalized()
+            box["band"].hide()
+            box["band"].deleteLater()
+            if r.width() + r.height() >= CLICK_PX and self.box_cb is not None:
+                self.box_cb((r.left(), r.top(), r.right(), r.bottom()), box["add"])
+            return
         d, self._drag = self._drag, None
         super().mouseReleaseEvent(ev)
         if d is not None and d["btn"] == Qt.LeftButton:
             p, s = ev.position(), d["start"]
             if abs(p.x() - s.x()) + abs(p.y() - s.y()) < CLICK_PX:
                 self._floor_click((p.x(), p.y()))
+
+    def keyPressEvent(self, ev) -> None:
+        """Destek seçiminde Delete / Ctrl+A (görünüm odaktayken); diğer tuşlar VTK'ya."""
+        if self.key_cb is not None and self.key_cb(ev.key(), ev.modifiers()):
+            ev.accept()
+            return
+        super().keyPressEvent(ev)
 
     def _floor_click(self, xy) -> None:
         """Sürüklemesiz tık bir nesneye değil de başka bir plakanın zeminine geldiyse o plakayı bildir."""
@@ -336,13 +406,35 @@ class Viewport(QtInteractor):
         """Kamerayı plaka koordinatındaki noktaya yaklaştır (ada gezgini) ve vurgu işaretçisi koy."""
         w = np.asarray(p, float) + (self.plate_offset(plate), 0.0, 0.0)
         cur = self.rig()
-        self.remove_actor("focus_marker", render=False)
+        self.clear_marker(render=False)
         self.add_mesh(pv.Sphere(radius=0.6, center=w), color=theme.ACCENT, pickable=False, name="focus_marker",
                       reset_camera=False)
-        self._go(Turntable(w, cur.az, cur.el, min(cur.dist, 60.0)), animate)
+        # küre desteklerin/modelin arkasında kalabiliyordu: etiket her zaman önde çizilir
+        self.add_point_labels(np.array([w]), ["ada"], always_visible=True, point_color=theme.ACCENT, point_size=10,
+                              render_points_as_spheres=True, text_color="white", shape_color=theme.ACCENT,
+                              shape_opacity=0.85, font_size=11, name="focus_label", pickable=False,
+                              reset_camera=False)
+        # ada aşağı bakan yüzün ilk katmanıdır: alttan bakılınca görünür (üstten modelin arkasında kalıyordu)
+        self._go(Turntable(w, cur.az, min(cur.el, -np.radians(25.0)), min(cur.dist, 60.0)), animate)
 
-    def clear_marker(self) -> None:
-        self.remove_actor("focus_marker")
+    def clear_marker(self, render: bool = True) -> None:
+        # pyvista nokta etiketi iki aktör üretir: "<ad>-labels" ve "<ad>-points"
+        for name in ("focus_marker", "focus_label-labels", "focus_label-points"):
+            self.remove_actor(name, render=False)
+        if render:
+            self.render()
+
+    def show_anchor_points(self, points, plate: int = 0) -> None:
+        """Elle düzenlemede temas noktaları (plaka koordinatında)."""
+        self.remove_actor("anchor_pts", render=False)
+        pts = np.asarray(points, float).reshape(-1, 3)
+        if len(pts):
+            self.add_points(pts + (self.plate_offset(plate), 0.0, 0.0), color=theme.ACCENT, point_size=7,
+                            render_points_as_spheres=True, name="anchor_pts", pickable=False, reset_camera=False)
+        self.render()
+
+    def clear_anchor_points(self) -> None:
+        self.remove_actor("anchor_pts")
 
     def show_plane(self, center, normal, size: float, plate: int = 0) -> None:
         """Kes aracı önizlemesi: yarı saydam vurgu renkli kare düzlem (plaka koordinatında merkez)."""
@@ -415,6 +507,8 @@ class Viewport(QtInteractor):
         a = acts[0]
         if not (a.mapper is not None and a.mapper.scalar_visibility):
             a.prop.color = (theme.MODEL_SELECTED if oid in self._selected else theme.MODEL) if on else theme.MODEL_DIM
+        # seçili nesne renk farkıyla zor seçiliyordu: ışık payı da artar (çıkıntı boyalıda da çalışır)
+        a.prop.ambient = 0.35 if (on and oid in self._selected) else 0.0
         a.prop.opacity = op
         for s in acts[1:]:
             s.prop.color = theme.SUPPORT if on else theme.SUPPORT_DIM

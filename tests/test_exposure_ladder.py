@@ -53,9 +53,11 @@ def test_ladder_from_app_and_cli(tmp_path, monkeypatch):
     w.export_ladder(tmp_path / "l.goo", block=True)
     app.processEvents()
     assert (tmp_path / "l.goo").exists() and "bant 6" in w.hint.text()
+    asked = []
+    monkeypatch.setattr(w, "export_ladder_dialog", lambda *a: asked.append(a))
     d = PlateSettingsDialog(w, w.printer, w.resin)
-    d.ladder_btn.click()
-    assert d.ladder_requested and d.result() == PlateSettingsDialog.Accepted
+    d.ladder_btn.click()          # pencere açık kalır; merdiven o an seçili profillerle istenir
+    assert d.ladder_requested and asked and d.result() != PlateSettingsDialog.Accepted
     from hephaistos import cli
     rc = cli.main(["calibration", "--ladder", "--exposures", "3,2.5", "-o", str(tmp_path / "c.goo")])
     assert rc == 0 and [l.params["exposure_time"] for l in goo.GooFile.read(tmp_path / "c.goo").layers][-1] == 2.5
