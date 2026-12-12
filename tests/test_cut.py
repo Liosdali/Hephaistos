@@ -144,3 +144,22 @@ def test_cut_panel_plug_hex_makes_no_pin_objects(tmp_path):
     assert (s.connector, s.pin_shape, s.cut_gap) == ("plug", "hex", 0.0)
     new = cp.run()
     assert len(new) == 2 and not any("pim" in o.name for o in w.scene.objects)
+
+
+@pytest.mark.parametrize("conn,side,gap", [("plug", "b", 1.0), ("plug", "a", 1.0), ("plug", "a", 0.0),
+                                           ("dovetail", "b", 1.0)])
+def test_male_connector_is_fused_to_its_part(conn, side, gap):
+    box = trimesh.creation.box((60, 20, 60))
+    box.apply_translation((100, 60, 30))
+    r = cut(box, CutSettings(axis="z", offset=30.0, connector=conn, plug_side=side, cut_gap=gap, max_pins=1,
+                             lay_flat=False))
+    for part in r.parts:
+        assert len(part.split(only_watertight=False)) == 1
+
+
+def test_tapered_hole_keeps_full_clearance_at_tip():
+    from hephaistos.core.cut import _hole_radius, _hole_taper
+    for shape in ("circle", "hex"):
+        rh = _hole_radius(1.5, 0.15, shape)
+        tip_gap = (rh * _hole_taper(1.5, 0.15, shape, 0.5) - 1.5 * 0.5) * np.cos(np.pi / (32 if shape == "circle" else 6))
+        assert tip_gap == pytest.approx(0.15)

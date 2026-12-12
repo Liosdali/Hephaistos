@@ -101,6 +101,11 @@ def _hole_radius(r: float, tol: float, shape: str) -> float:
     return r + tol / np.cos(np.pi / SEGMENTS[shape])
 
 
+def _hole_taper(r: float, tol: float, shape: str, taper: float) -> float:
+    """Konik yuvanın oranı: uçta da pim ucundan tam `tol` (düz kenara göre) geniş kalsın."""
+    return (r * taper + tol / np.cos(np.pi / SEGMENTS[shape])) / _hole_radius(r, tol, shape)
+
+
 def _prism(center, normal, radius: float, length: float, shape: str = "circle", taper: float = 1.0):
     """Kesit düzleminde (center) yarıçapı `radius`, iki ucunda radius·taper olan, normal boyunca simetrik pim."""
     import manifold3d as mf
@@ -117,9 +122,13 @@ def _half(m, n, off: float, side: int):
     return a if side > 0 else b
 
 
-def _move_material(src, dst, shape, clearance_shape):
-    """Erkek çıkıntı: `shape ∩ src` hedefe eklenir, kaynaktan toleranslı `clearance_shape` çıkarılır."""
-    return src - clearance_shape, dst + (shape ^ src)
+FUSE = 0.05     # çıkıntı hedef parçaya bu kadar gömülür: eş düzlemli yüzler kaynaşmayıp ayrı kabuk kalmasın
+
+
+def _move_material(src, dst, shape, clearance_shape, solid):
+    """Erkek çıkıntı: `shape ∩ solid` (kesilmemiş model; boşluk dilimi dahil) hedefe eklenir,
+    kaynaktan toleranslı `clearance_shape` çıkarılır."""
+    return src - clearance_shape, dst + (shape ^ solid)
 
 
 def _dovetail_shape(mesh, n, o, width: float, depth: float, angle: float, side: int, grow: float = 0.0):
@@ -142,7 +151,7 @@ def _dovetail_shape(mesh, n, o, width: float, depth: float, angle: float, side: 
     w = n * side
     u = np.cross(w, v)                                  # sağ el: X=u, Y=w, Z=v
     c = trimesh.transform_points([[poly.centroid.x, poly.centroid.y, 0.0]], to_3d)[0]
-    lo, hb, ht = -0.01 if grow else 0.0, width / 2 + grow, width / 2 + flare + grow
+    lo, hb, ht = -FUSE, width / 2 + grow, width / 2 + flare + grow
     xs = mf.CrossSection([[(-hb, lo), (hb, lo), (ht, depth + grow), (-ht, depth + grow)]])
     rail = mf.Manifold.extrude(xs, L).translate((0, 0, -L / 2))
     M = np.eye(4)
@@ -175,6 +184,7 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
             raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
                              "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")
         r_hole = _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape)
+        h_taper = _hole_taper(s.pin_d / 2, s.tolerance, s.pin_shape, s.taper)
     side = 1 if s.plug_side == "b" else -1          # b'nin çıkıntısı a tarafına (normal yönü) uzanır
     males = []                                      # (çıkıntı, toleranslı boşluk)
     sh = -side * g / 2                              # çıkıntı hedef parçanın yüzünden başlar
@@ -182,20 +192,20 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
         for p in pts:
             c = p + n * sh
             males.append((_half(_prism(c, n, s.pin_d / 2, 2 * (s.pin_depth + g), s.pin_shape, s.taper),
-                                n, off + sh, side),
-                          _half(_prism(c, n, r_hole, 2 * (s.pin_depth + g + s.tolerance), s.pin_shape, s.taper),
-                                n, off + sh, side)))
+                                n, off + sh - side * FUSE, side),
+                          _half(_prism(c, n, r_hole, 2 * (s.pin_depth + g + s.tolerance), s.pin_shape, h_taper),
+                                n, off + sh - side * FUSE, side)))   # yuva da yüzü delip geçsin (eş düzlem kalmasın)
     elif s.connector == "dovetail":
         args = (mesh, n, o + n * sh, s.dovetail_width, s.dovetail_depth + g, s.dovetail_angle, side)
         males.append((_dovetail_shape(*args), _dovetail_shape(*args, grow=s.tolerance)))
     for peg, clr in males:
         if side > 0:
-            pos, neg = _move_material(pos, neg, peg, clr)
+            pos, neg = _move_material(pos, neg, peg, clr, man)
         else:
-            neg, pos = _move_material(neg, pos, peg, clr)
+            neg, pos = _move_material(neg, pos, peg, clr, man)
     if s.connector == "pin":
         for p in pts:
-            hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, s.taper)
+            hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, h_taper)
             pos, neg = pos - hole, neg - hole
             pins.append(_from_manifold(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper)))
     a, b = _from_manifold(pos), _from_manifold(neg)
