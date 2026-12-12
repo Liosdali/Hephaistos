@@ -308,6 +308,7 @@ class CutPanel(QWidget):
         lay.addWidget(self.info)
         self._sync_lock = False
         self.connector.idClicked.connect(lambda _i: self._connector_changed())
+        self.pin_shape.currentIndexChanged.connect(lambda _i: self._shape_changed())
         self._connector_changed()
         self.axis.idClicked.connect(lambda _i: self._axis_changed())
         self.pos.valueChanged.connect(self._slider_moved)
@@ -321,6 +322,11 @@ class CutPanel(QWidget):
         "plug": "Pim ikinci parçaya bağlı çıkıntı olur; çıkıntılı parça kesik yüzü yukarı bakacak şekilde yatırılır.",
         "dovetail": "Kırlangıç ray kesitin uzun ekseni boyunca uzanır; raylı parça kesik yüzü yukarı yatırılır.",
     }
+
+    def _shape_changed(self) -> None:
+        # köşeli pimde Ø çevrel çaptır (Ø3 kare ≈ 2.1 mm kenar)
+        poly = self.pin_shape.currentData() != "circle"
+        self._conn_form.labelForField(self.pin_d).setText("Pim Ø (köşeden köşe)" if poly else "Pim Ø")
 
     def _connector_changed(self) -> None:
         conn = self.connector.checkedButton().property("conn")
@@ -422,6 +428,8 @@ class CutPanel(QWidget):
             w._ensure_plate_tabs()
             w._history_changed()
         msg = f"{o.name} 2 parçaya kesildi" + (f" · {len(res.pins)} pim (Ø{self.pin_d.value():g} mm)" if res.pins else "")
+        if res.note:
+            msg += f" · {res.note}"
         self.info.setText(msg)
         w.hint.setText(msg)
         self.sync()

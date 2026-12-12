@@ -46,6 +46,7 @@ class CutResult:
     pin_points: list[np.ndarray] = field(default_factory=list)
     normal: np.ndarray = None
     origin: np.ndarray = None
+    note: str = ""                                   # kullanıcıya bilgi (ör. ray birden çok bölgeden geçiyor)
 
 
 def plane(s: CutSettings) -> tuple[np.ndarray, np.ndarray]:
@@ -131,13 +132,26 @@ def _move_material(src, dst, shape, clearance_shape, solid):
     return src - clearance_shape, dst + (shape ^ solid)
 
 
+def _dovetail_profile(width: float, depth: float, angle: float, grow: float = 0.0) -> list[tuple[float, float]]:
+    """Ray kesiti (u, w): her kenar `grow` kadar dışa ötelenir; eğik kanatta yatay pay grow/cos(açı)."""
+    t, k = np.tan(np.radians(angle)), grow / np.cos(np.radians(angle))
+    x = lambda y: width / 2 + k + y * t
+    top = depth + grow
+    return [(-x(-FUSE), -FUSE), (x(-FUSE), -FUSE), (x(top), top), (-x(top), top)]
+
+
 def _dovetail_shape(mesh, n, o, width: float, depth: float, angle: float, side: int, grow: float = 0.0):
-    """Kesitin uzun ekseni boyunca, ağırlık merkezinden geçen yamuk ray; düzlemden `side` yönüne `depth` uzanır."""
+    """Kesitin uzun ekseni boyunca, ağırlık merkezinden geçen yamuk ray; düzlemden `side` yönüne `depth` uzanır.
+    (ray manifold'u, rayın kesitte geçtiği ayrı bölge sayısı) döndürür."""
     import manifold3d as mf
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
     sec = mesh.section(plane_origin=o, plane_normal=n)
     if sec is None:
         raise ValueError("Kesme düzlemi modeli kesmiyor")
     planar, to_3d = sec.to_2D()
+    if not len(planar.polygons_full):
+        raise ValueError("Kesit kapalı bir alan oluşturmuyor (model kapalı değil). Önce modeli onarın.")
     poly = max(planar.polygons_full, key=lambda q: q.area)
     flare = depth * np.tan(np.radians(angle))
     if poly.buffer(-(width / 2 + flare + grow)).is_empty:
@@ -150,13 +164,15 @@ def _dovetail_shape(mesh, n, o, width: float, depth: float, angle: float, side: 
     v = to_3d[:3, :2] @ (d2 / np.linalg.norm(d2))
     w = n * side
     u = np.cross(w, v)                                  # sağ el: X=u, Y=w, Z=v
-    c = trimesh.transform_points([[poly.centroid.x, poly.centroid.y, 0.0]], to_3d)[0]
-    lo, hb, ht = -FUSE, width / 2 + grow, width / 2 + flare + grow
-    xs = mf.CrossSection([[(-hb, lo), (hb, lo), (ht, depth + grow), (-ht, depth + grow)]])
+    c2 = np.array([poly.centroid.x, poly.centroid.y])
+    c = trimesh.transform_points([[c2[0], c2[1], 0.0]], to_3d)[0]
+    xs = mf.CrossSection([_dovetail_profile(width, depth, angle, grow)])
     rail = mf.Manifold.extrude(xs, L).translate((0, 0, -L / 2))
     M = np.eye(4)
     M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = u, w, v, c
-    return rail.transform(M[:3, :].tolist())
+    dn = d2 / np.linalg.norm(d2) * L
+    hit = LineString([c2 - dn, c2 + dn]).intersection(unary_union(list(planar.polygons_full)))
+    return rail.transform(M[:3, :].tolist()), len(getattr(hit, "geoms", [hit]))
 
 
 def _lay_flat(part: trimesh.Trimesh, face_dir) -> trimesh.Trimesh:
@@ -177,7 +193,7 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     neg = man.split_by_plane(n.tolist(), off - g / 2)[1]
     if pos.is_empty() or neg.is_empty():
         raise ValueError("Kesme düzlemi modeli kesmiyor")
-    pts, pins = [], []
+    pts, pins, note = [], [], ""
     if s.connector in ("pin", "plug"):
         pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
@@ -197,7 +213,11 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
                                 n, off + sh - side * FUSE, side)))   # yuva da yüzü delip geçsin (eş düzlem kalmasın)
     elif s.connector == "dovetail":
         args = (mesh, n, o + n * sh, s.dovetail_width, s.dovetail_depth + g, s.dovetail_angle, side)
-        males.append((_dovetail_shape(*args), _dovetail_shape(*args, grow=s.tolerance)))
+        rail, regions = _dovetail_shape(*args)
+        males.append((rail, _dovetail_shape(*args, grow=s.tolerance)[0]))
+        if regions > 1:
+            note = (f"Ray kesitte {regions} ayrı bölgeden geçiyor (ör. içi boş parça); her bölgede ayrı oyuk "
+                    "ve çıkıntı açılır.")
     for peg, clr in males:
         if side > 0:
             pos, neg = _move_material(pos, neg, peg, clr, man)
@@ -221,4 +241,4 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
             q.apply_translation((0, 0, -q.bounds[0][2]))
             laid.append(q)
         pins = laid
-    return CutResult([a, b], pins, pts, n, o)
+    return CutResult([a, b], pins, pts, n, o, note)

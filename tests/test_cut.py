@@ -191,3 +191,38 @@ def test_cut_panel_plug_side_choice(tmp_path):
     assert cp.settings().plug_side == "a"
     _pick_conn(cp, "pin")
     assert not cp._conn_form.isRowVisible(cp.plug_side)
+
+
+def test_dovetail_flank_clearance_is_full_tolerance():
+    from hephaistos.core.cut import _dovetail_profile
+    a, b = np.array(_dovetail_profile(6.0, 3.0, 15.0, 0.0)), np.array(_dovetail_profile(6.0, 3.0, 15.0, 0.15))
+    p0, p1 = a[1], a[2]                                   # sağ kanat
+    d = p1 - p0
+    nrm = np.array([d[1], -d[0]]) / np.linalg.norm(d)     # dışa dik
+    assert abs(np.dot(b[2] - p0, nrm)) == pytest.approx(0.15, abs=1e-9)
+    assert b[2][1] - a[2][1] == pytest.approx(0.15)       # tepe de tol kadar
+
+
+def test_dovetail_open_section_raises_turkish():
+    from hephaistos.core.cut import _dovetail_shape
+    sheet = trimesh.Trimesh(vertices=[[0, 0, -1], [10, 0, -1], [0, 0, 1]], faces=[[0, 1, 2]], process=False)
+    with pytest.raises(ValueError, match="kapalı"):
+        _dovetail_shape(sheet, np.array([0, 0, 1.0]), np.zeros(3), 6.0, 3.0, 15.0, 1)
+
+
+def test_dovetail_across_hollow_section_reports_note():
+    outer = trimesh.creation.cylinder(radius=20, height=40)
+    inner = trimesh.creation.cylinder(radius=12, height=50)
+    tube = outer.difference(inner)
+    r = cut(tube, CutSettings(axis="z", offset=0.0, connector="dovetail", lay_flat=False))
+    assert "2 ayrı" in r.note
+    solid = cut(_cyl(), CutSettings(axis="z", offset=30.0, connector="dovetail", lay_flat=False))
+    assert solid.note == ""
+
+
+def test_cut_panel_polygon_pin_label_says_corner(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+    lbl = cp._conn_form.labelForField(cp.pin_d)
+    assert lbl.text() == "Pim Ø"
+    cp.pin_shape.setCurrentIndex(cp.pin_shape.findData("square"))
+    assert "köşe" in lbl.text()
