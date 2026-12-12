@@ -163,3 +163,31 @@ def test_tapered_hole_keeps_full_clearance_at_tip():
         rh = _hole_radius(1.5, 0.15, shape)
         tip_gap = (rh * _hole_taper(1.5, 0.15, shape, 0.5) - 1.5 * 0.5) * np.cos(np.pi / (32 if shape == "circle" else 6))
         assert tip_gap == pytest.approx(0.15)
+
+
+def _cut_panel(tmp_path):
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from hephaistos.app.main_window import MainWindow
+    p = tmp_path / "c.stl"
+    trimesh.creation.cylinder(radius=10, height=40).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    w.on_tool("cut")
+    return w, w.cut_panel
+
+
+def _pick_conn(cp, conn):
+    b = next(b for b in cp.connector.buttons() if b.property("conn") == conn)
+    b.setChecked(True)
+    cp._connector_changed()
+
+
+def test_cut_panel_plug_side_choice(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+    _pick_conn(cp, "plug")
+    assert cp._conn_form.isRowVisible(cp.plug_side)
+    cp.plug_side.setCurrentIndex(cp.plug_side.findData("a"))
+    assert cp.settings().plug_side == "a"
+    _pick_conn(cp, "pin")
+    assert not cp._conn_form.isRowVisible(cp.plug_side)

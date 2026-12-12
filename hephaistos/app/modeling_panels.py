@@ -281,6 +281,9 @@ class CutPanel(QWidget):
         self.dovetail_depth = _spin(1.0, 15.0, 3.0, 1, " mm")
         self.dovetail_angle = _spin(5.0, 30.0, 15.0, 0, " °")
         self.cut_gap = _spin(0.0, 2.0, 0.0, 2, " mm")
+        self.plug_side = QComboBox()
+        for k, t in (("b", "Parça 2"), ("a", "Parça 1")):
+            self.plug_side.addItem(t, k)
         g.addRow("Pim Ø", self.pin_d)
         g.addRow("Pim şekli", self.pin_shape)
         g.addRow("Koniklik", self.taper)
@@ -288,6 +291,7 @@ class CutPanel(QWidget):
         g.addRow("Ray genişliği", self.dovetail_width)
         g.addRow("Ray derinliği", self.dovetail_depth)
         g.addRow("Ray açısı", self.dovetail_angle)
+        g.addRow("Çıkıntı", self.plug_side)
         g.addRow("Tolerans", self.tol)
         g.addRow("Yüz boşluğu", self.cut_gap)
         self._conn_form = g
@@ -323,7 +327,7 @@ class CutPanel(QWidget):
         pin, rail = conn in ("pin", "plug"), conn == "dovetail"
         for w, vis in ((self.pin_d, pin), (self.pin_shape, pin), (self.taper, pin), (self.pin_depth, pin),
                        (self.dovetail_width, rail), (self.dovetail_depth, rail), (self.dovetail_angle, rail),
-                       (self.tol, conn != "none")):
+                       (self.tol, conn != "none"), (self.plug_side, conn in ("plug", "dovetail"))):
             self._conn_form.setRowVisible(w, vis)
         self.info.setText(self.CONN_INFO[conn])
 
@@ -340,7 +344,7 @@ class CutPanel(QWidget):
                            lay_flat=self.lay_flat.isChecked(), pin_shape=self.pin_shape.currentData(),
                            taper=self.taper.value(), cut_gap=self.cut_gap.value(),
                            dovetail_width=self.dovetail_width.value(), dovetail_depth=self.dovetail_depth.value(),
-                           dovetail_angle=self.dovetail_angle.value())
+                           dovetail_angle=self.dovetail_angle.value(), plug_side=self.plug_side.currentData())
 
     def _range(self):
         objs = self.objects()
