@@ -690,3 +690,14 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   eder. Shift+tık (sil) ve Ctrl+sürükle (fırça) değişmedi. Formware'in *Surface* dizisinin karşılığı fırça.
 - **Sınır** — Ara noktalar uzayda doğru/yay üzerinde, en yakın yüzeye oturtulur: oyuk yüzeyde yanlış yüze
   düşebilir (fırçadaki durumla aynı). 3B önizleme yok (tıklar işaretlenmiyor). Gerçek pencerede elle denenmedi.
+
+## 2026-12-12 — Formware karşılaştırması 9: gerçek şekle göre dizme
+- **Ne** — `arrange.nest`: nesnenin üçgen izdüşümü 1 mm ızgarada (aşağı bakan üçgenler yeter: kapalı mesh'te
+  izdüşüm aynı, iş yarıya iner), aralığın yarısı + taban payı kadar genişletilir. Büyükten küçüğe, desteksizler
+  0/90/180/270° denenerek plakada sol-alttan ilk boş yere konur (`cv2.matchTemplate` ile çakışma = 0; en alçak
+  üst kenar, sonra en sol). Sığmayan yeni plakaya; her plaka ortalanır. Formware `NestAlgoritm.Irregular`.
+- **Bağlantı** — Diz (tüm plaka) `nest`; kısmi Diz ve Tek tık hazırla `place_new(nest_shapes=True)` (boş plakaya
+  düşenler nest ile; dolu plakadaki boş yer araması hâlâ dikdörtgen). `arrange` (raf) değişmedi.
+- **Bedel** — 327k yüzlü nesne başına ~0.9 s (4 döndürme); Diz arka planda çalışır.
+- **Sınır** — 1 mm ızgara: aralık ±1 mm yuvarlanır. `overlaps()` sınır kutusuna baktığı için iç içe dizilmiş
+  (halka + içindeki parça) nesneleri çakışık sayar (yalnız testlerde kullanılıyor). Destekli nesne döndürülmez.

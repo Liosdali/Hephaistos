@@ -785,10 +785,10 @@ class MainWindow(QMainWindow):
         def compute():
             index = {id(c): i for i, c in enumerate(clones)}
             if partial:      # kilitliler yerinde kalır: serbestler çevrelerine yerleşir
-                pl, _count = A.place_new(clones, fixed, pc, cur, vol, base_margin=2.5)
+                pl, _count = A.place_new(clones, fixed, pc, cur, vol, base_margin=2.5, nest_shapes=True)
                 plates = [p.plate for p in pl]
             else:
-                pl = A.arrange(clones, vol, base_margin=2.5, first_plate=cur)
+                pl = A.nest(clones, vol, base_margin=2.5, first_plate=cur)   # gerçek şekle göre (Formware nest)
                 # yeni plaka numaralarını mevcutların sonuna kaydır
                 extra = sorted({p.plate for p in pl if p.plate != cur})
                 remap = {p: pc + i for i, p in enumerate(extra)}

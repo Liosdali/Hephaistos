@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 import trimesh
 
@@ -124,3 +125,51 @@ def test_place_new_rotates_long_model_to_fit():
     new[0].matrix = trimesh.transformations.rotation_matrix(1.5707963, [0, 0, 1]) @ new[0].matrix
     _place(s, new)
     assert new[0].plate == 0 and s.fits(new[0]) and _clear(a, new[0])
+
+
+def _true_overlap(a, b, cell=0.25) -> bool:
+    """İki nesnenin gerçek XY izleri (pay yok) kesişiyor mu?"""
+    from hephaistos.core.arrange import _footprint_mask
+    ma, oa = _footprint_mask(a.mesh, a.matrix, cell, 0.0)
+    mb, ob = _footprint_mask(b.mesh, b.matrix, cell, 0.0)
+    lo = np.minimum(oa, ob)
+    hi = np.maximum(oa + np.array(ma.shape[::-1]) * cell, ob + np.array(mb.shape[::-1]) * cell)
+    n = np.ceil((hi - lo) / cell).astype(int) + 2
+    A, B = np.zeros(n[::-1], np.uint8), np.zeros(n[::-1], np.uint8)
+    ca, cb = np.round((oa - lo) / cell).astype(int), np.round((ob - lo) / cell).astype(int)
+    A[ca[1]:ca[1] + ma.shape[0], ca[0]:ca[0] + ma.shape[1]] = ma
+    B[cb[1]:cb[1] + mb.shape[0], cb[0]:cb[0] + mb.shape[1]] = mb
+    return bool((A & B).any())
+
+
+def test_nest_puts_small_part_inside_ring_hole():
+    from hephaistos.core.arrange import nest
+    ring = trimesh.creation.annulus(r_min=16, r_max=20, height=3)
+    cube = trimesh.creation.box((8, 8, 8))
+    vol = (46, 46, 100)
+    s = Scene()
+    s.add("halka", ring)
+    s.add("küp", cube)
+    assert max(p.plate for p in arrange(s.objects, vol, base_margin=2.5)) == 1   # raf dizme: 2 plaka
+    pl = nest(s.objects, vol, base_margin=2.5)
+    assert {p.plate for p in pl} == {0}                                         # şekle göre: tek plaka
+    apply(pl)
+    r, c = s.objects
+    assert not _true_overlap(r, c)
+    for o in s.objects:
+        lo, hi = o.world_bounds()
+        assert lo[0] >= 2.5 - 1.01 and lo[1] >= 2.5 - 1.01 and hi[0] <= 46 - 2.5 + 1.01 and hi[1] <= 46 - 2.5 + 1.01
+    cc = c.world_bounds().mean(axis=0)[:2]
+    assert np.linalg.norm(cc - r.world_bounds().mean(axis=0)[:2]) < 16 - 4         # küp deliğin içinde
+
+
+def test_nest_many_boxes_no_overlap_and_overflow():
+    from hephaistos.core.arrange import nest
+    s = Scene()
+    for i in range(12):
+        s.add(f"k{i}", trimesh.creation.box((20, 12, 5)))
+    pl = nest(s.objects, VOL, base_margin=2.5)
+    apply(pl)
+    for p in range(max(q.plate for q in pl) + 1):
+        on = [o for o, q in zip(s.objects, pl) if q.plate == p]
+        assert all(not _true_overlap(a, b) for i, a in enumerate(on) for b in on[i + 1:])

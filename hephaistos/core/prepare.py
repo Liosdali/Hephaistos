@@ -178,7 +178,8 @@ def run(objs: list[SceneObject], others: list[SceneObject], volume, plate_count:
                         _strip_supports(w)
             movable = [w for w in work if not w.locked]          # kilitliler yerinde kalır, engel sayılır
             fixed = others + [w for w in work if w.locked]
-            pl, count = (A.place_new(movable, fixed, count, active_plate, volume, base_margin=BASE_MARGIN)
+            pl, count = (A.place_new(movable, fixed, count, active_plate, volume, base_margin=BASE_MARGIN,
+                                     nest_shapes=True)
                          if movable else ([], count))
             for p in pl:
                 w = p.obj

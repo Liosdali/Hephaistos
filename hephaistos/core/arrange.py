@@ -71,6 +71,95 @@ def arrange(objs: list[SceneObject], volume, spacing: float = 3.0, base_margin: 
     return out
 
 
+def _footprint_mask(mesh, m: np.ndarray, cell: float, pad: float) -> tuple[np.ndarray, np.ndarray]:
+    """Mesh'in `m` ile dönüştürülmüş XY izi (üçgenlerin izdüşümü), `pad` mm genişletilmiş. Döner: (maske, sol-alt xy)."""
+    import cv2
+    v = _xform(mesh.vertices, m)[:, :2]
+    origin = v.min(axis=0) - pad - cell
+    size = np.ceil((v.max(axis=0) - origin + pad + cell) / cell).astype(int) + 1
+    mask = np.zeros((size[1], size[0]), np.uint8)
+    faces = mesh.faces
+    nz = (mesh.face_normals @ m[:3, :3].T)[:, 2] if len(faces) else np.zeros(0)
+    if (nz < 0).any():        # kapalı mesh: izdüşüm = aşağı bakan üçgenlerin izdüşümü (yarı iş)
+        faces = faces[nz < 0]
+    tri = np.round((v[faces] - origin) / cell).astype(np.int32)
+    cv2.fillPoly(mask, tri, 1)
+    r = int(np.ceil(pad / cell))
+    if r:
+        mask = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+    return mask, origin
+
+
+def _xform(pts, m):
+    return pts @ m[:3, :3].T + m[:3, 3]
+
+
+def nest(objs: list[SceneObject], volume, spacing: float = 3.0, base_margin: float = 0.0,
+         allow_rotate: bool = True, first_plate: int = 0, cell: float = 1.0) -> list[Placement]:
+    """Gerçek şekle göre yerleştirme (Formware NestAlgoritm.Irregular): her nesnenin üçgen izdüşümü `cell` mm
+    ızgarada, aralığın yarısı + taban payı kadar genişletilir; büyükten küçüğe, 0/90/180/270° (desteksizler)
+    denenerek plakada sol-alttan ilk boş yere (matchTemplate ile çakışma sayısı 0) konur; sığmayan yeni plakaya.
+    Böylece halkanın deliğine ya da L'nin boş köşesine küçük parça girer. Her plaka sonunda ortalanır."""
+    import cv2
+    W, H = float(volume[0]), float(volume[1])
+    half = spacing / 2
+    gw, gh = int(np.floor((W + spacing) / cell)), int(np.floor((H + spacing) / cell))
+    pad = half + base_margin
+    order = sorted(objs, key=lambda o: -float(np.prod(T.size(o)[:2])))
+    plates: list[np.ndarray] = []
+    placed: list[list] = []                          # plaka başına [(nesne, matris, (r0, c0, r1, c1))]
+    for o in order:
+        angles = (0, 90, 180, 270) if allow_rotate and o.supports is None else (0,)
+        opts = []
+        for a in angles:
+            m = T.rotate(o, "z", a) if a else o.matrix
+            mask, origin = _footprint_mask(o.mesh, m, cell, pad)
+            if mask.shape[0] <= gh and mask.shape[1] <= gw:
+                opts.append((m, mask, origin))
+        if not opts:                                 # plakadan büyük: tek başına yeni plakaya (raf dizmedeki gibi)
+            plates.append(np.zeros((gh, gw), np.uint8))
+            placed.append([(o, o.matrix, None)])
+            continue
+        best = None
+        for pi in range(len(plates) + 1):
+            occ = plates[pi] if pi < len(plates) else np.zeros((gh, gw), np.uint8)
+            for m, mask, origin in opts:
+                res = cv2.matchTemplate(occ.astype(np.float32), mask.astype(np.float32), cv2.TM_CCORR)
+                free = np.argwhere(res < 0.5)        # satır = y (önce), sütun = x
+                if len(free):
+                    r, c = free[0]
+                    key = (r + mask.shape[0], c)     # en alçak üst kenar, sonra en sol
+                    if best is None or key < best[0]:
+                        best = (key, pi, m, mask, origin, r, c)
+            if best is not None:
+                break
+        _, pi, m, mask, origin, r, c = best
+        if pi == len(plates):
+            plates.append(np.zeros((gh, gw), np.uint8))
+            placed.append([])
+        plates[pi][r:r + mask.shape[0], c:c + mask.shape[1]] |= mask
+        x, y = -half + c * cell, -half + r * cell
+        placed[pi].append((o, tf.translation_matrix((x - origin[0], y - origin[1], 0)) @ m,
+                           (r, c, r + mask.shape[0], c + mask.shape[1])))
+    out: list[Placement] = []
+    for pi, items in enumerate(placed):
+        boxes = [b for _, _, b in items if b is not None]
+        if boxes:                                    # kullanılan bölgeyi plaka ortasına kaydır
+            r0, c0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+            r1, c1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+            dx = (gw - (c1 - c0)) / 2 * cell - c0 * cell
+            dy = (gh - (r1 - r0)) / 2 * cell - r0 * cell
+            shift = tf.translation_matrix((dx, dy, 0))
+        for o, m, b in items:
+            if b is None:                            # büyük nesne: plaka ortasına
+                lo, hi = SceneObject(o.name, o.mesh, m).world_bounds()
+                m = tf.translation_matrix((W / 2 - (lo[0] + hi[0]) / 2, H / 2 - (lo[1] + hi[1]) / 2, 0)) @ m
+            else:
+                m = shift @ m
+            out.append(Placement(o, m, first_plate + pi))
+    return out
+
+
 def _occupied_rect(o: SceneObject, margin: float) -> tuple[float, float, float, float]:
     """Nesnenin (destekleri dahil) XY izi, her yanda `margin` taban payıyla."""
     lo, hi = o.world_bounds()
@@ -109,10 +198,11 @@ def _find_spot(o: SceneObject, rects: list, W: float, H: float, spacing: float, 
 
 
 def place_new(new: list[SceneObject], existing: list[SceneObject], plate_count: int, active: int, volume,
-              spacing: float = 3.0, base_margin: float = 2.5) -> tuple[list[Placement], int]:
+              spacing: float = 3.0, base_margin: float = 2.5, nest_shapes: bool = False
+              ) -> tuple[list[Placement], int]:
     """Yeni modelleri mevcutları oynatmadan yerleştir (docs/superpowers/specs/2026-11-28-coklu-plaka-y2-design.md).
 
-    Etkin plaka boşsa yeni modeller `arrange` ile ortalanır. Doluysa önce etkin plakanın, sonra diğer dolu
+    Etkin plaka boşsa yeni modeller `arrange` (nest_shapes: gerçek şekle göre `nest`) ile ortalanır. Doluysa önce etkin plakanın, sonra diğer dolu
     plakaların boş yerleri; kalanlar boş ve yeni plakalara `arrange` ile. Döner: (yerleşimler, plaka sayısı)."""
     W, H = float(volume[0]), float(volume[1])
     count = max(1, plate_count)
@@ -135,7 +225,7 @@ def place_new(new: list[SceneObject], existing: list[SceneObject], plate_count: 
                 rest.append(o)
         left = rest
     if left:
-        pl = arrange(left, volume, spacing=spacing, base_margin=base_margin)
+        pl = (nest if nest_shapes else arrange)(left, volume, spacing=spacing, base_margin=base_margin)
         k = max(p.plate for p in pl) + 1
         empties = [p for p in order if not occ.get(p)]
         targets = empties[:k] + list(range(count, count + max(0, k - len(empties))))

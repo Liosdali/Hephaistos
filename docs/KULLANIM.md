@@ -74,7 +74,7 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | Çoğalt | `Ctrl+D` (listede) | seçili nesneleri kopyala |
 | Plakaya | — | nesneleri plakaya indir |
 | Yönlendir | `O` | en iyi baskı yönü (destek, çıkıntı, ayrılma kuvveti, ada sayısı) |
-| Diz | `A` | plakaya yerleştir, sığmayanları yeni plakaya |
+| Diz | `A` | plakaya gerçek şekline göre yerleştir (halka deliğine, L köşesine parça girer; desteksizler 90° adımlarla döndürülür), sığmayanları yeni plakaya |
 | Boşalt / Delik / Petek | `B` | duvar kalınlığı, gyroid / bal peteği dolgu, drenaj |
 | Etiket | — | kabartma/oyma yazı |
 | Boolean | — | iki nesne: birleşim / fark / kesişim |
