@@ -39,6 +39,9 @@ class CutSettings:
     manual_pins: list | None = None  # elle pim yerleri (dünya; düzleme izdüşürülür); None → otomatik
     snap_bulge: float = 0.2      # snap ok başı: uç yarıçapı r·(1+bulge)
     snap_slit: float = 0.6       # snap yarık genişliği (mm)
+    path: list | None = None     # çizgi kesim: kesme düzlemindeki noktalar (dünya); None → düz kesim
+    path_closed: bool = False    # kapalı şekil: içi parça 1 olur (göz, ağız gibi bölgeyi çıkarma)
+    path_smooth: bool = False    # köşeleri yumuşat (eğri kesim)
     cut_gap: float = 0.0         # kesik yüzler arası boşluk (yapıştırıcı payı); bağlantılar bu kadar uzar
 
 
@@ -270,6 +273,8 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
 def connector_preview(mesh: trimesh.Trimesh, s: CutSettings) -> list[trimesh.Trimesh]:
     """Kesmeden önce gösterilecek pim/çıkıntı/ray şekilleri (dünya koordinatı, modelle kırpılmış).
     Önizleme hata vermez: geçersiz ayarda boş liste (hata mesajı Kes'e basınca gösterilir)."""
+    if s.path or s.connector == "none":          # çizgi kesimde bağlantı yok
+        return []
     try:
         n, o = plane(s)
         man = _manifold_or_repair(mesh)
@@ -280,8 +285,76 @@ def connector_preview(mesh: trimesh.Trimesh, s: CutSettings) -> list[trimesh.Tri
         return []
 
 
+def chaikin(pts: np.ndarray, closed: bool, iters: int = 3) -> np.ndarray:
+    """Köşe kesme yumuşatması; açık çizgide uç noktalar korunur."""
+    for _ in range(iters):
+        p = np.vstack([pts, pts[:1]]) if closed else pts
+        q = np.empty((2 * (len(p) - 1), p.shape[1]))
+        q[0::2], q[1::2] = 0.75 * p[:-1] + 0.25 * p[1:], 0.25 * p[:-1] + 0.75 * p[1:]
+        pts = q if closed else np.vstack([pts[:1], q, pts[-1:]])
+    return pts
+
+
+def _path_region(q2: np.ndarray, closed: bool, R: float):
+    """Düzlem 2B çerçevesinde parça 1 bölgesi: kapalı çizginin içi ya da açık çizginin solu (uçları uzatılmış)."""
+    from shapely.geometry import LineString, Polygon, Point, box
+    from shapely.ops import split
+    if closed:
+        poly = Polygon(q2).buffer(0)
+        if poly.is_empty:
+            raise ValueError("Kapalı şekil alan oluşturmuyor (noktalar aynı çizgide).")
+        return poly
+    d0, d1 = q2[1] - q2[0], q2[-1] - q2[-2]
+    ext = np.vstack([q2[0] - d0 / np.linalg.norm(d0) * 3 * R, q2, q2[-1] + d1 / np.linalg.norm(d1) * 3 * R])  # kareyi aşar
+    pieces = list(split(box(-R, -R, R, R), LineString(ext)).geoms)
+    if len(pieces) < 2:
+        raise ValueError("Çizgi kesme alanını ikiye bölmüyor (kendini kesiyor olabilir).")
+    left = Point(*((q2[0] + q2[1]) / 2 + np.array([-d0[1], d0[0]]) / np.linalg.norm(d0) * 1e-3))
+    return next((g for g in pieces if g.contains(left)), pieces[0])
+
+
+def _extrude_region(region, u, v, n, o, R: float):
+    """2B bölgeyi düzlem normali boyunca ±R ekstrüde eder (dünya)."""
+    import manifold3d as mf
+    if region.is_empty:
+        return mf.Manifold()
+    polys = getattr(region, "geoms", [region])
+    loops = [np.asarray(ring.coords)[:-1].tolist() for g in polys for ring in [g.exterior, *g.interiors]]
+    m = mf.Manifold.extrude(mf.CrossSection(loops, mf.FillRule.EvenOdd), 2 * R).translate((0, 0, -R))
+    M = np.eye(4)
+    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = u, v, n, o
+    return m.transform(M[:3, :].tolist())
+
+
+def _path_cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
+    """Çizgi / kapalı şekil kesim: düzlemdeki çizgi normal boyunca modelin tamamını geçen bir perde olur."""
+    pts = np.asarray(s.path, float)
+    if len(pts) < (3 if s.path_closed else 2):
+        raise ValueError(f"Çizgi kesim için en az {3 if s.path_closed else 2} nokta gerekli.")
+    n, o = plane(s)
+    u = np.cross(n, [0.0, 0.0, 1.0] if abs(n[2]) < 0.9 else [1.0, 0.0, 0.0])
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    q2 = np.c_[(pts - o) @ u, (pts - o) @ v]
+    q2 = q2[np.r_[True, np.linalg.norm(np.diff(q2, axis=0), axis=1) > 1e-6]]   # çift tıkları at
+    if s.path_smooth and len(q2) >= 3:
+        q2 = chaikin(q2, s.path_closed)
+    man = _manifold_or_repair(mesh)
+    R = 2 * (float(np.linalg.norm(mesh.extents)) + float(np.abs(q2).max()) + float(np.linalg.norm(mesh.centroid - o)))
+    region = _path_region(q2, s.path_closed, R)
+    g = s.cut_gap
+    a = man ^ _extrude_region(region.buffer(-g / 2) if g else region, u, v, n, o, R)
+    b = man - _extrude_region(region.buffer(g / 2) if g else region, u, v, n, o, R)
+    if a.is_empty() or b.is_empty():
+        raise ValueError("Çizgi modeli kesmiyor")
+    note = "Çizgiyle kesimde bağlantı eklenmez." if s.connector != "none" else ""
+    return CutResult([_from_manifold(a), _from_manifold(b)], [], [], n, o, note)
+
+
 def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     """Dünya koordinatındaki mesh'i keser. Parçalardan biri boşsa (düzlem modeli kesmiyor) ValueError."""
+    if s.path:
+        return _path_cut(mesh, s)
     n, o = plane(s)
     man = _manifold_or_repair(mesh)
     off = float(np.dot(n, o))

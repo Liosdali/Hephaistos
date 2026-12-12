@@ -327,3 +327,43 @@ def test_cut_panel_manual_pin_picking(tmp_path):
     assert w.viewport.picking is None
     cp.clear_pins.click()
     assert cp.settings().manual_pins is None
+
+
+def _path_cut(path, **kw):
+    kw.setdefault("connector", "none")
+    return cut(_cyl(), CutSettings(axis="z", offset=30.0, path=path, **kw))
+
+
+def test_open_path_splits_model_even_if_short():
+    c = _cyl()
+    r = _path_cut([(95.0, 60.0, 30.0), (105.0, 60.0, 30.0)])             # model içinde kısa çizgi: uçlar uzatılır
+    a, b = r.parts
+    assert a.is_watertight and b.is_watertight
+    assert a.volume == pytest.approx(c.volume / 2, rel=0.01) and b.volume == pytest.approx(c.volume / 2, rel=0.01)
+    assert (a.bounds[0][1] >= 60 - 1e-6) != (b.bounds[0][1] >= 60 - 1e-6)  # bir taraf y>60, öbürü y<60
+
+
+def test_zigzag_path_keeps_volume():
+    c = _cyl()
+    r = _path_cut([(85.0, 55.0, 30.0), (100.0, 65.0, 30.0), (115.0, 55.0, 30.0)])
+    assert sum(p.volume for p in r.parts) == pytest.approx(c.volume, rel=1e-3)
+
+
+def test_closed_path_cuts_out_region_and_smoothing_rounds_it():
+    sq = [(95.0, 55.0, 30.0), (105.0, 55.0, 30.0), (105.0, 65.0, 30.0), (95.0, 65.0, 30.0)]
+    r = _path_cut(sq, path_closed=True)
+    assert r.parts[0].volume == pytest.approx(10 * 10 * 60, rel=1e-3)
+    assert r.parts[1].volume == pytest.approx(_cyl().volume - 6000, rel=1e-3)
+    sm = _path_cut(sq, path_closed=True, path_smooth=True)
+    assert 3000 < sm.parts[0].volume < 6000 * 0.97
+
+
+def test_path_cut_gap_note_and_errors():
+    sq = [(95.0, 55.0, 30.0), (105.0, 55.0, 30.0), (105.0, 65.0, 30.0), (95.0, 65.0, 30.0)]
+    r = _path_cut(sq, path_closed=True, cut_gap=1.0, connector="pin")
+    assert sum(p.volume for p in r.parts) < _cyl().volume - 40 * 60 * 0.9
+    assert "bağlantı" in r.note
+    with pytest.raises(ValueError, match="kesmiyor"):
+        _path_cut([(p[0] + 200, p[1], p[2]) for p in sq], path_closed=True)
+    with pytest.raises(ValueError, match="nokta"):
+        _path_cut([(95.0, 55.0, 30.0)])
