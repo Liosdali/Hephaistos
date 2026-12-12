@@ -386,6 +386,10 @@ class SliceView(QWidget):
         if ext == ".zip":
             from ..core.formats.zip_png import export_zip
             return path, export_zip(mesh, path, printer, resin, progress=progress)
+        if ext in (".svg", ".cli"):               # vektör dilimler (konturlar)
+            from ..core.formats import vector_slices as V
+            fn = V.export_svg if ext == ".svg" else V.export_cli
+            return path, fn(mesh, path, printer, resin, progress=progress)
         goo_path = path.with_suffix(".goo")
         out = export_goo(mesh, goo_path, printer, resin, progress=progress, slice_result=sr, preview_meshes=parts)
         if ext in ("", ".goo"):
@@ -489,9 +493,10 @@ class SliceView(QWidget):
         """Kaydet penceresi süzgeçleri: yazıcının kendi biçimi önce (goo değilse 'UVtools ile' notuyla)."""
         ext = self.export_ext()
         goo, png = "ELEGOO GOO (*.goo)", "PNG katmanları (*.zip)"
+        vec = "SVG dilimler (*.svg);;CLI dilimler (*.cli)"
         if ext == "goo":
-            return f"{goo};;{png}"
-        return f"{self.win.printer['name']} (*.{ext}) — UVtools ile;;{goo};;{png}"
+            return f"{goo};;{png};;{vec}"
+        return f"{self.win.printer['name']} (*.{ext}) — UVtools ile;;{goo};;{png};;{vec}"
 
     def export_current_dialog(self) -> None:
         self._ask_and_export("Yalnızca bu plakayı dışa aktar", only_current=True)

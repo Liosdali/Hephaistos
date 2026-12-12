@@ -738,3 +738,15 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   geri-al adımı ("… (+N kopya)"). Varsayılan kapalı: kopyanın kendi desteğinin üzerine yazar. Formware `FLinkedCopy`.
 - **Sınır** — Kopyaların ada doğrulaması yapılmaz (asılın adaları dünya konumunda): kopyalar *doğrulanmadı* görünür.
   Döndürülmüş kopya bağlı sayılmaz. Otomatik Destek (toplu) her nesneyi ayrı hesaplar, bağlantı kullanmaz.
+
+## 2026-12-12 — ZIP katman hattı ortak; 14: SVG/CLI vektör dilimler
+- **Ortak hat** — `export_goo.render_layers(sr, printer, resin, encode)`: rasterleme (AA), XY telafisi, Z-bleed,
+  fil ayağı, piksel karartma, ışık maskesi, paralel parçalar. .goo, .zip ve vektör çıktılar bunu kullanır.
+- **Düzeltme** — PNG .zip çıktısı AA, XY telafisi, fil ayağı, Z-bleed, karartma ve ışık maskesini uygulamıyordu
+  (aynı ayarla .goo ile farklı parça basardı). Artık katmanlar .goo ile bit bit aynı (test); başlıkta antiAliasing
+  gerçek seviye. Not: PNG'ler artık yazılmadan önce bellekte toplanır (.goo gibi).
+- **SVG / CLI (14)** — `formats/vector_slices`: konturlar aynı hattın bitmap'lerinden `cv2.findContours`
+  (RETR_CCOMP: dış + delik), mm, piksel merkezi. SVG: tek dosya, katman başına `<g z=…>`, evenodd yol.
+  CLI ASCII: `$$UNITS/0.001`, `$$LAYER/z`, `$$POLYLINE/1,yön,n,…` (1 dış, 0 delik, kapalı). Dışa aktar
+  penceresinde ve komut satırında (.svg/.cli). Formware ExportSvg/ExportCli/ExportSlc karşılığı; SLC (ikili) yok.
+- **Sınır** — Çözünürlük piksel boyutu (19×24 µm); kenar yumuşatma grisi > 0 dolu sayılır. Görünüm PNG'leri yok.

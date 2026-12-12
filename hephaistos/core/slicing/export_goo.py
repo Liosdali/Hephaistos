@@ -178,35 +178,15 @@ def _preview(footprint: np.ndarray, size: tuple[int, int]) -> bytes:
     return goo.rgb_to_preview(rgb)
 
 
-def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printer | None = None,
-               resin: profiles.Resin | None = None, progress: Callable[[int, int], None] | None = None,
-               threads: int = 8, slice_result: SliceResult | None = None,
-               preview_meshes: tuple | None = None,
-               exposure_bands: list[tuple[float, float, float]] | None = None) -> goo.GooFile:
-    """`preview_meshes=(model, destek|None)` verilirse yazıcı ekranı önizlemesi 3B işlenir (model lavanta,
-    destek mercan); verilmezse tüm mesh model renginde işlenir.
-    `exposure_bands=[(z0, z1, pozlama s), …]`: kesit düzlemi bu aralıktaki normal katmanlar o pozlamayla basılır
-    (pozlama merdiveni; alt ve geçiş katmanlarına dokunulmaz — GOO katman başına pozlama)."""
-    printer = printer or profiles.printer()
-    resin = resin or profiles.resin()
+def render_layers(sr: SliceResult, printer: profiles.Printer, resin: profiles.Resin, encode: Callable,
+                  threads: int = 8, progress: Callable[[int, int], None] | None = None):
+    """Dilimden basılacak katmanlar: rasterleme (AA), XY telafisi, Z-bleed, fil ayağı, piksel karartma, ışık
+    maskesi; parçalar halinde paralel. `encode(bitmap) → bytes` biçime özgü (GOO RLE, PNG…).
+    Döner: (katman verileri, katman başına yanan piksel, kaba ayak izi).
+    """
     lh = resin["layer_thickness_mm"]
-    scaled = shrinkage_scaled(mesh, resin)
-    if scaled is not None:  # önizleme dilimi ölçeksiz → yeniden dilimle
-        mesh, slice_result = scaled, None
-    sr = slice_result or slice_mesh(mesh, lh)
     res, px = printer.resolution, printer.pixel_mm
     aa = int(resin.get("anti_aliasing_level", 1) or 1) if resin.get("anti_aliasing") else 1
-    exposures = layer_exposures(sr.n_layers, resin)
-    if exposure_bands:
-        first = resin["bottom_layers"] + resin.get("transition_layers", 0)
-        for i in range(first, sr.n_layers):
-            zc = (i + 0.5) * lh
-            for z0, z1, e in exposure_bands:
-                if z0 <= zc < z1:
-                    exposures[i] = float(e)
-                    break
-    params = [_layer_params(i, (i + 1) * lh, exposures[i], resin) for i in range(sr.n_layers)]
-
     # ayak izi (önizleme) için kaba ızgara
     fw, fh = res[0] // 16, res[1] // 16
     footprint = np.zeros((fh, fw), bool)
@@ -246,7 +226,7 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
         on_pixels[i] = int(np.count_nonzero(bm))
         if i % 4 == 0:
             footprint[:] |= cv2.resize(bm, (fw, fh), interpolation=cv2.INTER_AREA) > 0
-        return goo.encode_layer(bm)
+        return encode(bm)
 
     def chunk(span: tuple[int, int]) -> list[bytes]:
         """[lo, hi) katmanları sırayla; Z-bleed için ±zk komşu katman bit paketli önbellekte tutulur."""
@@ -285,6 +265,39 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
             if progress:
                 progress(len(datas), n)
 
+    return datas, on_pixels, footprint
+
+
+def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printer | None = None,
+               resin: profiles.Resin | None = None, progress: Callable[[int, int], None] | None = None,
+               threads: int = 8, slice_result: SliceResult | None = None,
+               preview_meshes: tuple | None = None,
+               exposure_bands: list[tuple[float, float, float]] | None = None) -> goo.GooFile:
+    """`preview_meshes=(model, destek|None)` verilirse yazıcı ekranı önizlemesi 3B işlenir (model lavanta,
+    destek mercan); verilmezse tüm mesh model renginde işlenir.
+    `exposure_bands=[(z0, z1, pozlama s), …]`: kesit düzlemi bu aralıktaki normal katmanlar o pozlamayla basılır
+    (pozlama merdiveni; alt ve geçiş katmanlarına dokunulmaz — GOO katman başına pozlama)."""
+    printer = printer or profiles.printer()
+    resin = resin or profiles.resin()
+    lh = resin["layer_thickness_mm"]
+    scaled = shrinkage_scaled(mesh, resin)
+    if scaled is not None:  # önizleme dilimi ölçeksiz → yeniden dilimle
+        mesh, slice_result = scaled, None
+    sr = slice_result or slice_mesh(mesh, lh)
+    res, px = printer.resolution, printer.pixel_mm
+    aa = int(resin.get("anti_aliasing_level", 1) or 1) if resin.get("anti_aliasing") else 1
+    exposures = layer_exposures(sr.n_layers, resin)
+    if exposure_bands:
+        first = resin["bottom_layers"] + resin.get("transition_layers", 0)
+        for i in range(first, sr.n_layers):
+            zc = (i + 0.5) * lh
+            for z0, z1, e in exposure_bands:
+                if z0 <= zc < z1:
+                    exposures[i] = float(e)
+                    break
+    params = [_layer_params(i, (i + 1) * lh, exposures[i], resin) for i in range(sr.n_layers)]
+
+    datas, on_pixels, footprint = render_layers(sr, printer, resin, goo.encode_layer, threads, progress)
     areas = on_pixels * px[0] * px[1]
     report = analyze_layers(areas, lh)
     adaptive = resin.get("adaptive_lift") or {}

@@ -136,6 +136,11 @@ def cmd_slice(a) -> int:
         n = export_zip(mesh, out, printer, resin, progress=progress)
         print(f"{out}: {n} katman PNG arşivi · {time.time() - t0:.1f} s")
         return 0
+    if ext in (".svg", ".cli"):
+        from .core.formats import vector_slices as V
+        n = (V.export_svg if ext == ".svg" else V.export_cli)(mesh, out, printer, resin, progress=progress)
+        print(f"{out}: {n} katman vektör dilim · {time.time() - t0:.1f} s")
+        return 0
     goo_path = out if ext == ".goo" else out.with_suffix(".goo")
     g = export_goo(mesh, goo_path, printer, resin, progress=progress)
     p = g.params
@@ -208,6 +213,7 @@ def cmd_printers(a) -> int:
         fmt = "goo" if fmt == "goo" else f"{fmt}*"
         print(f"{p['id']:20} {p['name']:30} {rx}x{ry}  {x:g}x{y:g}x{z:g} mm  .{fmt:6}{flag}")
     print("* .goo dışındaki biçimler UVtools ile dönüştürülür (çıktı uzantısını o biçimle verin, ör. baski.pwsz)")
+    print("  Doğrudan: .goo · .zip (PNG katmanları) · .svg / .cli (vektör dilimler) · .stl/.3mf/.obj/.ply (model)")
     return 0
 
 

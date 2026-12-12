@@ -14,11 +14,12 @@ import numpy as np
 import trimesh
 
 from .. import profiles
-from ..slicing.export_goo import _layer_params, estimate_time, layer_exposures
-from ..slicing.slicer import rasterize, slice_mesh
+from ..slicing.export_goo import _layer_params, estimate_time, layer_exposures, render_layers, shrinkage_scaled
+from ..slicing.slicer import slice_mesh
 
 
-def _gcode_header(n: int, printer: profiles.Printer, resin: profiles.Resin, volume_ml: float, seconds: float) -> str:
+def _gcode_header(n: int, printer: profiles.Printer, resin: profiles.Resin, volume_ml: float, seconds: float,
+                  aa: int = 0) -> str:
     rx, ry = printer.resolution
     sx, sy, sz = printer.build_volume
     b, nm = resin["bottom"], resin["normal"]
@@ -31,7 +32,7 @@ def _gcode_header(n: int, printer: profiles.Printer, resin: profiles.Resin, volu
         "bottomLayerLiftHeight": b["lift"][0][0], "bottomLayerLiftSpeed": b["lift"][0][1],
         "normalLayerLiftHeight": nm["lift"][0][0], "normalLayerLiftSpeed": nm["lift"][0][1],
         "normalDropSpeed": nm["retract"][0][1], "lightOffTime": resin.get("light_off_s", 0.0),
-        "transitionLayerCount": resin.get("transition_layers", 0), "antiAliasing": 0,
+        "transitionLayerCount": resin.get("transition_layers", 0), "antiAliasing": aa,
     }
     return "".join(f";{k}:{v}\n" for k, v in lines.items()) + ";START_GCODE_BEGIN\n;START_GCODE_END\n"
 
@@ -41,29 +42,25 @@ def export_zip(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     printer = printer or profiles.printer()
     resin = resin or profiles.resin()
     lh = resin["layer_thickness_mm"]
-    from ..slicing.export_goo import shrinkage_scaled
     scaled = shrinkage_scaled(mesh, resin)
     sr = slice_mesh(mesh if scaled is None else scaled, lh)
-    res, px = printer.resolution, printer.pixel_mm
-    buf = np.zeros((res[1], res[0]), np.uint8)
-    on = 0
-    footprint = np.zeros((res[1] // 16, res[0] // 16), np.uint8)
+    px = printer.pixel_mm
+
+    def png(bm: np.ndarray) -> bytes:
+        return cv2.imencode(".png", bm, [cv2.IMWRITE_PNG_COMPRESSION, 3])[1].tobytes()
+
+    # .goo ile aynı katman hattı: AA, XY telafisi, Z-bleed, fil ayağı, piksel karartma, ışık maskesi
+    datas, on_pixels, footprint = render_layers(sr, printer, resin, png, progress=progress)
+    aa = int(resin.get("anti_aliasing_level", 1) or 1) if resin.get("anti_aliasing") else 1
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:  # PNG zaten sıkıştırılmış
-        for i in range(sr.n_layers):
-            bm = rasterize(sr.layer_segments(i), res, px, out=buf)
-            on += int(np.count_nonzero(bm))
-            if i % 8 == 0:
-                footprint |= cv2.resize(bm, footprint.shape[::-1], interpolation=cv2.INTER_AREA)
-            _, png = cv2.imencode(".png", bm, [cv2.IMWRITE_PNG_COMPRESSION, 3])
-            z.writestr(f"{i + 1}.png", png.tobytes())
-            if progress:
-                progress(i + 1, sr.n_layers)
+        for i, data in enumerate(datas):
+            z.writestr(f"{i + 1}.png", data)
         ex = layer_exposures(sr.n_layers, resin)
         secs = estimate_time([_layer_params(i, (i + 1) * lh, ex[i], resin) for i in range(sr.n_layers)],
                              printer.data.get("layer_overhead_s", 2.5))
-        ml = on * px[0] * px[1] * lh / 1000.0
-        z.writestr("run.gcode", _gcode_header(sr.n_layers, printer, resin, ml, secs))
-        _, prev = cv2.imencode(".png", np.where(footprint > 0, 255, 0).astype(np.uint8))
+        ml = float(on_pixels.sum()) * px[0] * px[1] * lh / 1000.0
+        z.writestr("run.gcode", _gcode_header(sr.n_layers, printer, resin, ml, secs, aa if aa > 1 else 0))
+        _, prev = cv2.imencode(".png", np.where(footprint, 255, 0).astype(np.uint8))
         z.writestr("preview.png", prev.tobytes())
     return sr.n_layers
 
