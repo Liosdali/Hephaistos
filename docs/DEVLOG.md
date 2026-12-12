@@ -796,3 +796,16 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Oturma testi** — `calibration.connector_fit_test` / `export_connector_test`, `calibration --connectors`:
   6 kupon (ayrı pim, geçme 0.10/0.15/0.20, altıgen, kırlangıç), numara = yan yüzdeki çentik sayısı.
 - **Sınır** — Gerçek baskıyla denenmedi.
+
+## 2026-12-13 — Kes Faz 2: snap, elle pim yeri, çizgi ve kapalı şekil kesim
+- **Plan** — `docs/superpowers/plans/2026-12-13-kesme-faz2.md`.
+- **Snap** — `connector="snap"`: gövde + ok başı (`snap_bulge`), ortadan yarık (`snap_slit`); yuvada ok başı kadar
+  kilit boşluğu. Oturma testinde 7. kupon.
+- **Elle pim yeri** — `manual_pins` + `cut.check_pins` (kesit içi, kenardan pay). `Viewport.start_picking(cb,
+  plane=…)`: tık model yüzeyine değil kesme düzlemine düşer (`ray_plane`).
+- **Çizgi / kapalı şekil** — `path`, `path_closed`, `path_smooth`: düzlem çerçevesinde açık çizgi uçları uzatılıp
+  kareyi ikiye böler (shapely `split`), kapalı çizgi poligondur; normal boyunca ekstrüde edilip `model ∩ K` /
+  `model − K`. Chaikin yumuşatma, `cut_gap` için `buffer(∓g/2)`. Bu kipte bağlantı ve yatırma yok.
+  Panel: *Kesim* Düz/Çizgi/Kapalı şekil, *Çiz*, *Son noktayı sil*, *Temizle*, çizgi önizlemesi (model yarı saydam).
+- **Sınır** — Gerçek baskıyla denenmedi; snap reçinede kırılabilir.
+

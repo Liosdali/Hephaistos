@@ -81,7 +81,7 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | Ölç | `D` | 3B'de iki noktaya tıkla → mesafe ve ΔX/ΔY/ΔZ |
 | Destek Modülü | `U` | **Betik** listesi (Figür · Tango kalibre, Minyatür · hafif iz, Büyük parça · ağır, Ağaç · organik/minyatür; *Kaydet* ile kendi betiğiniz), çubuk/ağaç destek, taban, elle düzenleme |
 | Hazırla | `P` | **Tek tık hazırla**: işaretli adımlar sırayla (Onar → Yönlendir → Boşalt → Diz → Destek → Dilimle), arka planda; Durdur sahneyi değiştirmez; bitince tek Ctrl+Z ile hepsi geri alınır |
-| Kes | `K` | seçili modeli düzlemle ikiye böler (eksen + konum + eğim, 3B önizleme); Bağlantı: **Pim** iki parçaya yuva açar, pimler ayrı basılır (Ø3 mm, tolerans 0.15 mm varsayılan); **Geçme** pimi ikinci parçaya bağlı çıkıntı yapar; **Kırlangıç** kesitin uzun ekseni boyunca kayan ray açar (çıkıntılı parça kesik yüzü yukarı yatırılır). Pim şekli Daire/Altıgen/Kare (köşeli pim dönmez), Koniklik <1 uçları daraltır, Yüz boşluğu kesik yüzler arasında yapıştırıcı payı bırakır |
+| Kes | `K` | seçili modeli düzlemle ikiye böler (eksen + konum + eğim, 3B önizleme); Bağlantı: **Pim** iki parçaya yuva açar, pimler ayrı basılır (Ø3 mm, tolerans 0.15 mm varsayılan); **Geçme** pimi ikinci parçaya bağlı çıkıntı yapar; **Kırlangıç** kesitin uzun ekseni boyunca kayan ray açar (çıkıntılı parça kesik yüzü yukarı yatırılır). Pim şekli Daire/Altıgen/Kare (köşeli pim dönmez), Koniklik <1 uçları daraltır, Yüz boşluğu kesik yüzler arasında yapıştırıcı payı bırakır. **Snap** yarıklı, ok başlı pim takılınca kilitlenir (reçinede önce oturma testi). *Pim yeri → Tıkla ekle*: pimler kesme düzleminde tıklanan yerlere konur. **Kesim: Çizgi / Kapalı şekil**: *Çiz* açıkken kesme düzleminde tıklayarak çizgi çizilir; çizgi modeli ikiye böler (uçlar kendiliğinden uzatılır), kapalı şeklin içi ayrı parça olur (göz, ağız gibi bölgeleri çıkarma); *Köşeleri yumuşat* eğri yapar; bu kipte bağlantı eklenmez |
 | ● Uygunluk rozeti | — | sol altta bilgi kaplamasının üstünde: 'Baskıya uygun ✓' ya da 'N uyarı'; tıklayınca liste, satıra tık ilgili araca götürür |
 | Kesit kaydırıcısı | — | 3B görünümün sağındaki dikey kaydırıcı: aşağı çekince modelin (ve desteklerin) üstü gizlenir, boşaltılmış parçanın içi, dolgu ve drenaj delikleri görünür; en üstte kapalı |
 | ▶ Oynat (DİLİMLEME) | — | katmanları baskı sırasıyla oynatır; hız 1×–50× katman/kare |
@@ -140,8 +140,8 @@ telafili basıp (`--compensated`) doğrulayın — ölçüler tasarıma ±0.05 m
 
 ### Kes bağlantıları oturma testi
 
-`hephaistos calibration --connectors -o baglanti.goo`: altı küçük blok ortasından kesilip plakaya yatırılır — ayrı
-pim, geçme pim (tolerans 0.10 / 0.15 / 0.20 mm), altıgen geçme, kırlangıç ray. Kupon numarası bloğun yan yüzündeki
+`hephaistos calibration --connectors -o baglanti.goo`: yedi küçük blok ortasından kesilip plakaya yatırılır — ayrı
+pim, geçme pim (tolerans 0.10 / 0.15 / 0.20 mm), altıgen geçme, kırlangıç ray, snap pim. Kupon numarası bloğun yan yüzündeki
 çentik sayısıdır. Yıkayıp kürledikten sonra elle birleştirin; zorlamadan oturan ve sallanmayan toleransı Kes
 panelindeki *Tolerans* alanına girin. Kılavuz .txt olarak yanına yazılır.
 
