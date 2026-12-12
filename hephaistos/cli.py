@@ -232,9 +232,17 @@ def cmd_calibration(a) -> int:
     from .core import calibration as C
     from .core import profiles
     from .core.calibration import calibration_part, describe
+    printer = profiles.printer(a.printer or "saturn3ultra")
+    resin = profiles.resin(a.resin or "normal", printer=printer["id"])
+    if a.dimensions:
+        out = a.output if a.output.lower().endswith(".goo") else "olcu_testi.goo"
+        g, _ = C.export_dimension_test(out, printer, resin, compensated=a.compensated)
+        Path(out).with_suffix(".txt").write_text(f"{Path(out).name} — {printer['name']} · {resin['name']}\n\n"
+                                                 + C.DIM_GUIDE + "\n", encoding="utf-8")
+        print(f"{out}: ölçü testi · {g.params['total_layers']} katman · {g.params['total_volume'] / 1000:.1f} ml · "
+              f"telafi {'açık' if a.compensated else 'kapalı'} · kılavuz {Path(out).with_suffix('.txt').name}")
+        return 0
     if a.ladder:
-        printer = profiles.printer(a.printer or "saturn3ultra")
-        resin = profiles.resin(a.resin or "normal", printer=printer["id"])
         ex = [float(v) for v in a.exposures.split(",")] if a.exposures else C.default_ladder_exposures(resin)
         from .core.slicing.export_goo import PER_LAYER_RISK
         print(f"UYARI: {PER_LAYER_RISK}", file=sys.stderr)
@@ -283,6 +291,9 @@ def main(argv: list[str] | None = None) -> int:
                                              "merdiveni (.goo, bant başına farklı pozlama) üret")
     cal.add_argument("-o", "--output", default="kalibrasyon.stl")
     cal.add_argument("--ladder", action="store_true", help="pozlama merdiveni .goo (her 3 mm bant ayrı pozlama)")
+    cal.add_argument("--dimensions", action="store_true", help="ölçü kalibrasyonu testi .goo (iki blok + köprü; "
+                                                                "telafiler kapalı) + ölçüm kılavuzu .txt")
+    cal.add_argument("--compensated", action="store_true", help="--dimensions: profildeki telafilerle (doğrulama)")
     cal.add_argument("--exposures", help="bant pozlamaları, alttan üste (ör. 3.2,2.9,2.6,2.3); yoksa reçineden")
     cal.add_argument("--printer", default=None, help="yazıcı profili (varsayılan saturn3ultra)")
     cal.add_argument("--resin", default=None, help="reçine profili (varsayılan normal)")

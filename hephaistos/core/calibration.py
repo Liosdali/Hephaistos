@@ -125,3 +125,133 @@ def describe(features: dict) -> str:
             "Delikler Ø " + ", ".join(f"{d:g}" for d, _ in features["holes"]) + " mm · "
             "Duvarlar " + ", ".join(f"{t:g}" for t, _ in features["walls"]) + " mm · "
             "Çıkıntılar " + ", ".join(f"{L:g}" for L, _ in features["ledges"]) + " mm")
+
+
+# ---------------------------------------------------------------- ölçü kalibrasyonu (özgün tasarım)
+# Yöntem (UVtools "XYZ Accuracy" fikri, AmeraLabs'ın "pozlamayı değil telafiyi ayarla" önerisi): aynı özelliği
+# İKİ boyutta basınca orantılı büzülme (ölçek) ile sabit kenar sapması (fazla kürlenme) ayrılır:
+#   ölçülen = s·tasarım + 2·sapma  →  iki denklemden s ve sapma.
+DIM_BLOCKS = {"A": (10.0, 10.0, 4.0), "B": (25.0, 20.0, 17.0)}   # (kenar, yükseklik, kare delik kenarı) mm
+DIM_BRIDGE = (1.0, 8.0, 5.0)                                       # (köprü kalınlığı, açıklık, köprü altı z) mm
+COMPENSATION_KEYS = ("xy_compensation", "shrinkage_pct", "z_bleed", "elephant_foot", "pixel_dimming")
+
+
+def dimension_test() -> tuple[trimesh.Trimesh, dict]:
+    """Ölçü testi: A ve B kare blokları (ortada kare delik) + 3 köprü. Tümü plakaya doğrudan oturur (desteksiz,
+    tabansız): fil ayağı B'nin alt kenarında ölçülür, diğer ölçüler blok ortasından alınır."""
+    import manifold3d as mf
+    parts = []
+    x = 0.0
+    for name in ("A", "B"):
+        side, h, hole = DIM_BLOCKS[name]
+        blk = mf.Manifold.cube((side, side, h)) - mf.Manifold.cube((hole, hole, h + 2)).translate(
+            ((side - hole) / 2, (side - hole) / 2, -1))
+        parts.append(blk.translate((x, 0, 0)))
+        x += side + 6.0
+    t, gap, z = DIM_BRIDGE
+    y = 0.0
+    for k in range(3):                         # 3 köprü: ölçüm ortalaması
+        for px in (x, x + 3.0 + gap):
+            parts.append(mf.Manifold.cube((3.0, 5.0, z + t)).translate((px, y, 0)))
+        parts.append(mf.Manifold.cube((gap + 6.0, 5.0, t)).translate((x, y, z)))
+        y += 8.0
+    body = parts[0]
+    for q in parts[1:]:
+        body = body + q
+    feats = {"blocks": DIM_BLOCKS, "bridge": DIM_BRIDGE}
+    return _from_manifold(body), feats
+
+
+def uncompensated(resin):
+    """Telafileri (XY, büzülme, Z sızma, fil ayağı, karartma) kapalı kopya: ölçüm ham davranışı göstersin."""
+    from . import profiles
+    return profiles.Resin({k: v for k, v in resin.data.items() if k not in COMPENSATION_KEYS})
+
+
+def export_dimension_test(path, printer, resin, progress=None, compensated: bool = False):
+    """Ölçü testini plaka ortasına koyup .goo yazar. Varsayılan telafisiz (kalibrasyon için); `compensated=True`
+    profildeki telafilerle (doğrulama baskısı). Katman başına ayar kullanmaz."""
+    from .slicing.export_goo import export_goo
+    mesh, feats = dimension_test()
+    W, H, _ = printer.build_volume
+    lo, hi = mesh.bounds
+    mesh.apply_translation((W / 2 - (lo[0] + hi[0]) / 2, H / 2 - (lo[1] + hi[1]) / 2, -lo[2]))
+    g = export_goo(mesh, path, printer, resin if compensated else uncompensated(resin), progress=progress)
+    return g, feats
+
+
+DIM_GUIDE = """Ölçü kalibrasyonu — nasıl ölçülür
+Baskı telafiler KAPALI basılır (XY, büzülme, Z sızma, fil ayağı, karartma): ölçüm reçinenin ham davranışıdır.
+Yıka, tam kürle, oda sıcaklığına gelince kumpasla ölç (her ölçüyü 2-3 kez alıp ortalamasını gir).
+  A: küçük blok (10×10×10 mm, ortada 4×4 kare delik)  ·  B: büyük blok (25×25×20 mm, ortada 17×17 kare delik)
+  - A/B dış X ve Y: bloğun ORTA yüksekliğinden (tabandaki taşmayı katmadan)
+  - A/B kare delik: deliğin içinden, orta yükseklikte (kumpasın iç çeneleri)
+  - A/B yükseklik: plakaya değen yüzden üst yüze
+  - B taban kenarı X: bloğun EN ALT 0.5 mm'sinden dış X (fil ayağı)
+  - Köprü kalınlığı: iki direk arasındaki 1.0 mm köprünün ortasından (3 köprünün ortalaması)
+Hephaistos → Plaka Tanımları → Ölçümleri gir… ile değerleri girin; telafiler hesaplanıp alanlara yazılır.
+Sonra aynı testi telafili basıp (doğrulama) tekrar ölçün; tasarım ölçülerine ±0.05 mm yaklaşmalı."""
+
+
+MEASURE_FIELDS = (                        # (anahtar, etiket) — kumpasla, kürleme sonrası
+    ("a_x", "A dış X"), ("a_y", "A dış Y"), ("a_hole", "A kare delik"), ("a_z", "A yükseklik"),
+    ("b_x", "B dış X"), ("b_y", "B dış Y"), ("b_hole", "B kare delik"), ("b_z", "B yükseklik"),
+    ("b_foot", "B taban kenarı X (en alt)"), ("bridge", "Köprü kalınlığı (ortası)"),
+)
+
+
+def compute_compensation(m: dict, printer=None, bottom_layers: int = 4) -> tuple[dict, list[str]]:
+    """Ölçümlerden (mm) reçine profili telafileri. Eksik/0 ölçüm ilgili ayarı atlar. Döner: (profil alanları, notlar).
+
+    XY: s = (B−A)/(25−10), sapma = (A − s·10)/2 → shrinkage_pct = (1−s)·100, outer_mm = −sapma.
+    Delik: deliğin kenar başına daralması (s·tasarım − ölçülen)/2 → hole_mm (iki deliğin ortalaması).
+    Z: sz = (Bz−Az)/(20−10) → z yüzdesi. Köprü: fazla kalınlık → z_bleed.depth_mm.
+    Fil ayağı: (taban − orta)/2 → piksel; ilk `bottom_layers` katman."""
+    (sa, ha, da), (sb, hb, db) = DIM_BLOCKS["A"], DIM_BLOCKS["B"]
+    out: dict = {}
+    notes: list[str] = []
+    g = lambda k: float(m.get(k) or 0.0)
+    s_axes, offs = [], []
+    for ax in "xy":
+        A, B = g(f"a_{ax}"), g(f"b_{ax}")
+        if A > 0 and B > 0:
+            s = (B - A) / (sb - sa)
+            s_axes.append(s)
+            offs.append((A - s * sa) / 2)
+    if s_axes:
+        sx = s_axes[0]
+        sy = s_axes[-1]
+        out["shrinkage_pct"] = {"x": round((1 - sx) * 100, 3), "y": round((1 - sy) * 100, 3)}
+        off = sum(offs) / len(offs)
+        out["xy_compensation"] = {"outer_mm": round(-off, 3), "hole_mm": 0.0}
+        notes.append(f"XY ölçek {sx:.4f}/{sy:.4f}, kenar sapması {off:+.3f} mm")
+        s = sum(s_axes) / len(s_axes)
+        holes = [(s * d - g(k)) / 2 for k, d in (("a_hole", da), ("b_hole", db)) if g(k) > 0]
+        if holes:
+            out["xy_compensation"]["hole_mm"] = round(sum(holes) / len(holes), 3)
+            notes.append(f"delik kenar başına {sum(holes) / len(holes):+.3f} mm daralmış")
+    if g("a_z") > 0 and g("b_z") > 0:
+        sz = (g("b_z") - g("a_z")) / (hb - ha)
+        out.setdefault("shrinkage_pct", {})["z"] = round((1 - sz) * 100, 3)
+        notes.append(f"Z ölçek {sz:.4f}")
+    if g("bridge") > 0:
+        extra = g("bridge") - DIM_BRIDGE[0]
+        out["z_bleed"] = {"depth_mm": round(max(0.0, extra), 3)}
+        notes.append(f"köprü {extra:+.3f} mm kalın")
+    if g("b_foot") > 0 and g("b_x") > 0:
+        flare = (g("b_foot") - g("b_x")) / 2
+        px = printer.pixel_mm[0] if printer is not None else 0.019
+        n = max(0, int(round(flare / px)))
+        if n:
+            out["elephant_foot"] = {"layers": int(bottom_layers), "pixels": n}
+        notes.append(f"fil ayağı kenar başına {flare:+.3f} mm ({n} px)")
+    return out, notes
+
+
+def apply_compensation(resin, comp: dict):
+    """Hesaplanan alanları reçine profiline yazar (iç içe sözlükler birleştirilir). Yeni Resin döner."""
+    from . import profiles
+    data = dict(resin.data)
+    for k, v in comp.items():
+        data[k] = {**(data.get(k) or {}), **v} if isinstance(v, dict) else v
+    return profiles.Resin(data)

@@ -760,3 +760,18 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   profilden yüklerken sorulmaz. Pozlama merdiveni: kaydet penceresinden önce aynı onay. Komut satırı: `--ladder`
   ve profilde `adaptive_lift.enabled` iken stderr'e UYARI. Doğrulanmamış reçine önerisi artık önce Kalibrasyon
   parçasını gösteriyor, merdiveni deneysel diye anıyor. Madde 4 (adaptif katman) aynı nedenle uygulanmayacak.
+
+## 2026-12-13 — Ölçü kalibrasyonu: test + ölçümden telafi hesabı
+- **Neden** — XY/büzülme/Z sızma/fil ayağı için hazır değer yok (Formware varsayılanları kapalı; internetteki
+  değerler başka reçine). UVtools *XYZ Accuracy* fikri: aynı özelliği iki boyutta basınca orantılı büzülme ile
+  sabit kenar sapması ayrılır (ölçülen = s·tasarım + 2·sapma). AmeraLabs: pozlamayı değil telafiyi ayarla.
+- **Test** — `calibration.dimension_test` (özgün): A 10×10×10 (4×4 kare delik), B 25×25×20 (17×17), 3 köprü
+  (1.0 mm, 8 mm açıklık, z 5). Plakaya doğrudan, ~8 ml. `export_dimension_test` telafileri kapatır
+  (`uncompensated`); `compensated=True` doğrulama baskısı. Kare delik: kumpas düz yüzden ölçer.
+- **Hesap** — `compute_compensation`: XY ölçek ve dış sapma (iki blok), delik daralması, Z ölçek (iki yükseklik),
+  köprü fazlası → z_bleed, B taban − orta → fil ayağı pikseli (ilk alt katmanlar). `apply_compensation`.
+- **Arayüz** — Plaka Tanımları: *Ölçü testi…* (.goo + ölçüm kılavuzu .txt, arka planda) ve *Ölçümleri gir…*
+  (10 ölçü; boş bırakılan atlanır; alanlara yazar, fil ayağı profile eklenir; reçine değişince bekleyen sıfırlanır).
+  Komut satırı: `calibration --dimensions [--compensated]`. Katman başına ayar kullanmaz.
+- **Sınır** — Kumpas doğruluğu (±0.02 mm) küçük blokta ölçeği ±%0.13 belirsiz yapar; 2-3 ölçüm ortalaması
+  önerilir. Gerçek baskıyla denenmedi.

@@ -93,6 +93,42 @@ def confirm_per_layer_risk(parent, title: str) -> bool:
     return r == QMessageBox.Yes
 
 
+class MeasureDialog(QDialog):
+    """Ölçü testinin kumpas ölçümleri (mm); boş (0) bırakılan ölçü ilgili ayarı değiştirmez."""
+
+    def __init__(self, parent=None):
+        from ..core.calibration import DIM_GUIDE, MEASURE_FIELDS
+        super().__init__(parent)
+        self.setWindowTitle("Ölçümleri gir")
+        guide = QLabel(DIM_GUIDE)
+        guide.setWordWrap(True)
+        guide.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
+        form = QFormLayout()
+        self.inputs: dict[str, QDoubleSpinBox] = {}
+        for key, label in MEASURE_FIELDS:
+            w = QDoubleSpinBox()
+            w.setRange(0, 100)
+            w.setDecimals(3)
+            w.setSuffix(" mm")
+            w.setSpecialValueText("—")
+            self.inputs[key] = w
+            form.addRow(label, w)
+        ok, cancel = QPushButton("Hesapla", objectName="accent"), QPushButton("İptal")
+        ok.clicked.connect(self.accept)
+        cancel.clicked.connect(self.reject)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(cancel)
+        row.addWidget(ok)
+        lay = QVBoxLayout(self)
+        lay.addWidget(guide)
+        lay.addLayout(form)
+        lay.addLayout(row)
+
+    def values(self) -> dict:
+        return {k: w.value() for k, w in self.inputs.items() if w.value() > 0}
+
+
 class PlateSettingsDialog(QDialog):
     _filling = False
     def __init__(self, parent: QWidget | None, printer: profiles.Printer, resin: profiles.Resin):
@@ -175,6 +211,7 @@ class PlateSettingsDialog(QDialog):
         self.apply_btn = QPushButton("Uygula", objectName="accent")
         self.apply_btn.setMinimumWidth(110)
         self.apply_btn.clicked.connect(self.accept)
+        self._extra: dict = {}
         self.calibration_requested = False
         self.cal_btn = QPushButton("Kalibrasyon parçası ekle")
         self.cal_btn.setToolTip("Seçili reçine/yazıcı ile pozlama testi için pim, delik, duvar ve çıkıntı içeren "
@@ -188,6 +225,15 @@ class PlateSettingsDialog(QDialog):
         bottom = QHBoxLayout()
         bottom.addWidget(self.cal_btn)
         bottom.addWidget(self.ladder_btn)
+        self.dim_btn = QPushButton("Ölçü testi…")
+        self.dim_btn.setToolTip("XY/Z büzülme, delik ve dış telafisi, Z sızma ve fil ayağını ölçmek için iki blok + "
+                                "köprü testi (.goo, telafiler kapalı) ve ölçüm kılavuzu kaydeder")
+        self.dim_btn.clicked.connect(self._dimension_test)
+        self.measure_btn = QPushButton("Ölçümleri gir…")
+        self.measure_btn.setToolTip("Ölçü testinin kumpas ölçümlerinden telafileri hesaplayıp alanlara yazar")
+        self.measure_btn.clicked.connect(self._enter_measurements)
+        bottom.addWidget(self.dim_btn)
+        bottom.addWidget(self.measure_btn)
         bottom.addWidget(self.save_name, 1)
         bottom.addWidget(self.save_btn)
         bottom.addStretch(1)
@@ -213,6 +259,31 @@ class PlateSettingsDialog(QDialog):
             self.adaptive.blockSignals(True)
             self.adaptive.setChecked(False)
             self.adaptive.blockSignals(False)
+
+    def _dimension_test(self) -> None:
+        win = self.parent()
+        if hasattr(win, "export_dimension_dialog"):
+            win.export_dimension_dialog(*self.result_profiles())
+
+    def _enter_measurements(self) -> None:
+        dlg = MeasureDialog(self)
+        if dlg.exec() == QDialog.Accepted:
+            self.apply_measurements(dlg.values())
+
+    def apply_measurements(self, m: dict) -> list[str]:
+        """Ölçümlerden telafileri hesaplar, alanlara yazar (fil ayağı profile eklenir). Döner: notlar."""
+        from ..core.calibration import compute_compensation
+        printer = profiles.printer(self._pid())
+        comp, notes = compute_compensation(m, printer, int(self.fields[("bottom_layers",)].value()))
+        for (k1, k2), w in ((p, w) for p, w in self.fields.items() if len(p) == 2):
+            if k1 in comp and k2 in comp[k1] and k1 != "elephant_foot":
+                w.setValue(comp[k1][k2])
+        if "elephant_foot" in comp:
+            self._extra["elephant_foot"] = comp["elephant_foot"]
+        if notes and self.isVisible():
+            QMessageBox.information(self, "Hesaplanan telafiler", "\n".join(notes)
+                                    + "\n\nUygula ile profile yazılır; doğrulama için testi telafili tekrar basın.")
+        return notes
 
     def _ladder(self) -> None:
         """Pencere kapanmaz: merdiven o an seçili yazıcı + reçine (kaydedilmemiş düzenlemeler dahil) ile yazılır."""
@@ -250,6 +321,7 @@ class PlateSettingsDialog(QDialog):
 
     def _show_resin(self) -> None:
         data = profiles.resin(self._rid(), printer=self._pid()).data
+        self._extra = {}                       # başka reçine: bekleyen ölçüm telafisi ona yazılmasın
         self.resin_info.setText(resin_summary(data))
         self._fill(data)
 
@@ -281,6 +353,7 @@ class PlateSettingsDialog(QDialog):
             _set(data, path, w.value())
         lvl = int(self.aa.currentData())
         data["anti_aliasing"], data["anti_aliasing_level"] = lvl > 1, lvl
+        data.update(self._extra)                       # ölçümden gelen (alanı olmayan) telafiler: fil ayağı
         if self.adaptive.isChecked() or data.get("adaptive_lift"):
             data["adaptive_lift"] = dict(data.get("adaptive_lift") or {}, enabled=self.adaptive.isChecked())
         return p, profiles.Resin(data)

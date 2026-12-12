@@ -100,3 +100,67 @@ def test_per_layer_features_warn_before_enabling(tmp_path, monkeypatch, capsys):
     assert cli.main(["calibration", "--ladder", "--exposures", "3,2.5", "-o", str(tmp_path / "c.goo")]) == 0
     err = capsys.readouterr().err
     assert "UYARI" in err and "#838" in err
+
+
+def test_dimension_test_geometry_and_uncompensated_export(tmp_path):
+    p, r = profiles.printer(), profiles.resin()
+    mesh, feats = C.dimension_test()
+    assert mesh.is_watertight and mesh.bounds[0][2] == pytest.approx(0) and mesh.volume < 10_000   # < 10 ml
+    r.data["xy_compensation"] = {"outer_mm": -0.1, "hole_mm": 0.1}
+    r.data["shrinkage_pct"] = {"z": 5.0}
+    plain = C.uncompensated(r)
+    assert "xy_compensation" not in plain.data and "shrinkage_pct" not in plain.data
+    g, _ = C.export_dimension_test(tmp_path / "d.goo", p, r)
+    assert g.params["total_layers"] == round(20 / r["layer_thickness_mm"])    # büzülme uygulanmadı (Z 20 mm)
+    g2, _ = C.export_dimension_test(tmp_path / "d2.goo", p, r, compensated=True)
+    assert g2.params["total_layers"] > g.params["total_layers"]                # doğrulama baskısı telafili
+
+
+def test_compute_compensation_recovers_known_errors():
+    s, off, hole, sz, bleed = 0.992, 0.03, 0.02, 0.998, 0.08
+    m = {"a_x": 10 * s + 2 * off, "a_y": 10 * s + 2 * off, "b_x": 25 * s + 2 * off, "b_y": 25 * s + 2 * off,
+         "a_hole": 4 * s - 2 * hole, "b_hole": 17 * s - 2 * hole, "a_z": 10 * sz + 0.1, "b_z": 20 * sz + 0.1,
+         "bridge": 1.0 + bleed}
+    m["b_foot"] = m["b_x"] + 2 * 0.095
+    comp, notes = C.compute_compensation(m, profiles.printer(), bottom_layers=4)
+    assert comp["shrinkage_pct"] == pytest.approx({"x": 0.8, "y": 0.8, "z": 0.2}, abs=1e-3)
+    assert comp["xy_compensation"] == pytest.approx({"outer_mm": -0.03, "hole_mm": 0.02}, abs=1e-3)
+    assert comp["z_bleed"]["depth_mm"] == pytest.approx(0.08, abs=1e-3)
+    assert comp["elephant_foot"] == {"layers": 4, "pixels": 5} and len(notes) == 5
+    r = C.apply_compensation(profiles.resin(), comp)
+    assert r["xy_compensation"]["hole_mm"] == pytest.approx(0.02) and r["shrinkage_pct"]["z"] == pytest.approx(0.2)
+    assert C.compute_compensation({}, None) == ({}, [])                 # ölçüm yok → değişiklik yok
+
+
+def test_measurements_dialog_fills_fields_and_dimension_export(tmp_path, monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "data"))
+    from hephaistos.app.main_window import MainWindow
+    from hephaistos.app.plate_settings import MeasureDialog, PlateSettingsDialog
+    w = MainWindow(use_3d=False)
+    d = PlateSettingsDialog(w, w.printer, w.resin)
+    m = {"a_x": 9.98, "b_x": 24.86, "a_hole": 3.928, "b_hole": 16.824, "a_z": 10.08, "b_z": 20.06,
+         "bridge": 1.08, "b_foot": 25.05}
+    notes = d.apply_measurements(m)
+    assert notes and d.fields[("shrinkage_pct", "x")].value() == pytest.approx(0.8, abs=0.01)
+    assert d.fields[("xy_compensation", "hole_mm")].value() == pytest.approx(0.02, abs=0.001)
+    assert d.fields[("z_bleed", "depth_mm")].value() == pytest.approx(0.08, abs=0.001)
+    r = d.result_profiles()[1]
+    assert r["elephant_foot"]["pixels"] == 5 and r["shrinkage_pct"]["z"] == pytest.approx(0.2, abs=0.01)
+    md = MeasureDialog(d)
+    md.inputs["a_x"].setValue(9.9)
+    assert md.values() == {"a_x": 9.9}                                  # boş alanlar gönderilmez
+    w.export_dimension_test(tmp_path / "o.goo", block=True)
+    QApplication.processEvents()
+    assert (tmp_path / "o.goo").exists() and "kumpas" in (tmp_path / "o.txt").read_text("utf-8")
+    assert w.hint.text().startswith("Ölçü testi o.goo")
+
+
+def test_cli_dimension_test(tmp_path):
+    from hephaistos import cli
+    out = tmp_path / "olcu.goo"
+    assert cli.main(["calibration", "--dimensions", "-o", str(out)]) == 0
+    assert out.exists() and out.with_suffix(".txt").exists()

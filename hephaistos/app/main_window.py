@@ -102,6 +102,7 @@ class FloatingPanel(QFrame):
 
 class MainWindow(QMainWindow):
     _ladder_done = Signal(str)      # pozlama merdiveni arka plan işi bitti → ipucu metni
+    _dim_done = Signal(str)         # ölçü testi arka plan işi bitti
     _fit_done = Signal(int, object)  # uygunluk denetimi bitti (nesil, denetimler)
     _arrange_done = Signal(int, object)  # Diz arka plan işi bitti (nesil, sonuç | hata metni)
 
@@ -158,6 +159,7 @@ class MainWindow(QMainWindow):
             self.viewport.on_plate_clicked = self.switch_plate   # başka plakanın zeminine tık
         self._build_shortcuts()
         self._ladder_done.connect(self._on_ladder_done)
+        self._dim_done.connect(self._on_dim_done)
         self._fit_timer.start()        # boş açılışta da rozet denetlensin ("Denetleniyor…" takılı kalmasın)
         from PySide6.QtCore import QTimer
         self._autosave_timer = QTimer(self)
@@ -1028,6 +1030,52 @@ class MainWindow(QMainWindow):
             box.setModal(False)
             box.show()
             self._ladder_box = box
+
+    def export_dimension_dialog(self, printer=None, resin=None) -> None:
+        """Ölçü kalibrasyonu testini kaydet (telafisiz .goo + yanında ölçüm kılavuzu .txt)."""
+        from PySide6.QtWidgets import QFileDialog
+        fn, _ = QFileDialog.getSaveFileName(self, "Ölçü testini kaydet", "olcu_testi.goo", "ELEGOO GOO (*.goo)")
+        if fn:
+            self.export_dimension_test(fn, printer=printer, resin=resin)
+
+    def _on_dim_done(self, msg: str) -> None:
+        from PySide6.QtWidgets import QApplication
+        self.hint.setText(msg.splitlines()[0])
+        job, self._dim_job = getattr(self, "_dim_job", None), None
+        if job is not None:
+            self.jobs.finish(job, "Ölçü testi yazıldı" if msg.startswith("Ölçü testi ") else "Ölçü testi yazılamadı")
+        if msg.startswith("Ölçü testi "):
+            box = QMessageBox(QMessageBox.Information, "Ölçü testi", msg, QMessageBox.Ok,
+                              QApplication.activeModalWidget() or self)
+            box.setModal(False)
+            box.show()
+            self._dim_box = box
+
+    def export_dimension_test(self, path, block: bool = False, printer=None, resin=None) -> None:
+        """Ölçü testi .goo (telafiler kapalı) + ölçüm kılavuzu .txt — arka planda."""
+        from ..core import calibration as C
+        printer, resin = printer or self.printer, resin or self.resin
+
+        def work():
+            try:
+                p = Path(path).with_suffix(".goo")
+                g, _ = C.export_dimension_test(p, printer, resin)
+                p.with_suffix(".txt").write_text(f"{p.name} — {printer['name']} · {resin['name']}\n\n"
+                                                 + C.DIM_GUIDE + "\n", encoding="utf-8")
+                msg = (f"Ölçü testi {p.name}: {g.params['total_layers']} katman, "
+                       f"{g.params['total_volume'] / 1000:.1f} ml — ölçüm kılavuzu {p.with_suffix('.txt').name}"
+                       "\n\n" + C.DIM_GUIDE)
+            except Exception as e:  # noqa: BLE001 — kullanıcıya göster
+                msg = f"Ölçü testi yazılamadı: {e}"
+            self._dim_done.emit(msg)
+
+        self.hint.setText("Ölçü testi hazırlanıyor…")
+        self._dim_job = self.jobs.start("Ölçü testi") if hasattr(self, "jobs") and not block else None
+        if block:
+            work()
+        else:
+            import threading
+            threading.Thread(target=work, daemon=True).start()
 
     def export_ladder(self, path, block: bool = False, printer=None, resin=None) -> None:
         """Pozlama merdiveni (seçili yazıcı + reçine) — arka planda. Bant tablosu ipucu satırında, ayrı pencerede

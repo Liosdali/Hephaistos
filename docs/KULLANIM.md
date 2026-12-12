@@ -130,6 +130,14 @@ Plaka Tanımları → **Kalibrasyon parçası ekle** (veya `hephaistos calibrati
 
 Pozlamayı 0.2–0.3 s adımlarla değiştirip tekrar basın; iyi değeri *Profil olarak kaydet*.
 
+### Ölçü kalibrasyonu (büzülme, XY telafisi, Z sızma, fil ayağı)
+
+Pozlama doğru olduktan sonra: Plaka Tanımları → **Ölçü testi…** (ya da `hephaistos calibration --dimensions -o olcu.goo`).
+İki kare blok (10 ve 25 mm, ortada kare delik) ve üç 1.0 mm köprü telafiler **kapalı** basılır; yanında ölçüm kılavuzu
+(.txt) yazılır. Yıkayıp kürledikten sonra kumpasla ölçün ve **Ölçümleri gir…** ile girin: büzülme X/Y/Z, XY dış ve
+delik telafisi, Z sızma ve fil ayağı hesaplanıp alanlara yazılır. *Uygula* / *Profil olarak kaydet*; sonra testi
+telafili basıp (`--compensated`) doğrulayın — ölçüler tasarıma ±0.05 mm yaklaşmalı.
+
 ### Pozlama merdiveni (tek baskıda doğru pozlama)
 
 Plaka Tanımları → reçineyi seçin → **Pozlama merdiveni…** (ya da
