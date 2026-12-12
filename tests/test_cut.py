@@ -285,3 +285,45 @@ def test_snap_peg_has_slit_head_and_locking_socket():
         from shapely import Polygon
         return sum(Polygon(i).area for poly in s.polygons_full for i in poly.interiors)
     assert hole_area(32.8) > hole_area(31.0) * 1.2                         # yuvada kilit boşluğu (alt kesim)
+
+
+def test_manual_pins_are_used_and_validated():
+    c = _cyl()                                            # merkez (100, 60), r 15
+    r = cut(c, CutSettings(axis="z", offset=30.0, connector="plug", manual_pins=[(105.0, 60.0, 31.0)],
+                           lay_flat=False))
+    assert len(r.pin_points) == 1 and np.allclose(r.pin_points[0], (105.0, 60.0, 30.0))   # düzleme izdüşüm
+    with pytest.raises(ValueError, match="2. pim"):
+        cut(c, CutSettings(axis="z", offset=30.0, manual_pins=[(100.0, 60.0, 30.0), (114.0, 60.0, 30.0)]))
+
+
+def test_ray_plane_hit():
+    from hephaistos.app.viewport import ray_plane
+    p = ray_plane(np.array([0, 0, 10.0]), np.array([0, 0, -1.0]), np.array([0, 0, 2.0]), np.array([0, 0, 1.0]))
+    assert np.allclose(p, (0, 0, 2))
+    assert ray_plane(np.zeros(3), np.array([1.0, 0, 0]), np.array([0, 0, 2.0]), np.array([0, 0, 1.0])) is None
+    assert ray_plane(np.zeros(3), np.array([0, 0, -1.0]), np.array([0, 0, 2.0]), np.array([0, 0, 1.0])) is None
+
+
+def test_cut_panel_manual_pin_picking(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+
+    class VP:
+        picking = None
+        def show_plane(self, *a): pass
+        def clear_plane(self): pass
+        def show_connectors(self, *a, **k): pass
+        def start_picking(self, cb, plane=None): self.picking = (cb, plane)
+        def stop_picking(self): self.picking = None
+    w.viewport = VP()
+    _pick_conn(cp, "plug")
+    assert cp._conn_form.isRowVisible(cp.pick_pins)
+    cp.pick_pins.setChecked(True)
+    cb, plane = w.viewport.picking
+    o, n, plate = plane
+    lo, hi = w.scene.objects[0].world_bounds()
+    cb(np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, o[2]]))
+    assert len(cp.settings().manual_pins) == 1 and "1" in cp.pick_pins.text()
+    cp.pick_pins.setChecked(False)
+    assert w.viewport.picking is None
+    cp.clear_pins.click()
+    assert cp.settings().manual_pins is None

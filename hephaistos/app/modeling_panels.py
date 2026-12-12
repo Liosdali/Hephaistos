@@ -283,6 +283,11 @@ class CutPanel(QWidget):
         self.dovetail_depth = _spin(1.0, 15.0, 3.0, 1, " mm")
         self.dovetail_angle = _spin(5.0, 30.0, 15.0, 0, " °")
         self.cut_gap = _spin(0.0, 2.0, 0.0, 2, " mm")
+        self._manual: list = []                   # elle pim yerleri (dünya, plaka koordinatı)
+        self.pick_pins = QPushButton(checkable=True)
+        self.pick_pins.toggled.connect(self._pin_pick_toggled)
+        self.clear_pins = QPushButton("Otomatiğe dön")
+        self.clear_pins.clicked.connect(self._clear_manual)
         self.plug_side = QComboBox()
         for k, t in (("b", "Parça 2"), ("a", "Parça 1")):
             self.plug_side.addItem(t, k)
@@ -294,6 +299,9 @@ class CutPanel(QWidget):
         g.addRow("Ray derinliği", self.dovetail_depth)
         g.addRow("Ray açısı", self.dovetail_angle)
         g.addRow("Çıkıntı", self.plug_side)
+        g.addRow("Pim yeri", self.pick_pins)
+        g.addRow("", self.clear_pins)
+        self._update_pin_text()
         g.addRow("Tolerans", self.tol)
         g.addRow("Yüz boşluğu", self.cut_gap)
         self._conn_form = g
@@ -335,6 +343,41 @@ class CutPanel(QWidget):
         "dovetail": "Kırlangıç ray kesitin uzun ekseni boyunca uzanır; raylı parça kesik yüzü yukarı yatırılır.",
     }
 
+    def _update_pin_text(self) -> None:
+        n = len(self._manual)
+        self.pick_pins.setText(f"Tıkla: {n} pim (elle)" if n else "Tıkla ekle (şu an otomatik)")
+        self.clear_pins.setEnabled(bool(n))
+
+    def _pin_plane(self):
+        from ..core.cut import plane
+        objs = self.objects()
+        if not objs:
+            return None
+        n, o = plane(self.settings())
+        return o, n, objs[0].plate
+
+    def _pin_pick_toggled(self, on: bool) -> None:
+        vp = self.win.viewport
+        if not vp:
+            return
+        pl = self._pin_plane() if on else None
+        if pl is not None:
+            vp.start_picking(self._picked_pin, plane=pl)      # tık kesme düzlemine düşer
+        else:
+            vp.stop_picking()
+
+    def _picked_pin(self, point) -> None:
+        if point is None:
+            return
+        self._manual.append(tuple(float(v) for v in point))
+        self._update_pin_text()
+        self._preview()
+
+    def _clear_manual(self) -> None:
+        self._manual = []
+        self._update_pin_text()
+        self._preview()
+
     def _shape_changed(self) -> None:
         # köşeli pimde Ø çevrel çaptır (Ø3 kare ≈ 2.1 mm kenar)
         poly = self.pin_shape.currentData() != "circle"
@@ -346,9 +389,11 @@ class CutPanel(QWidget):
         shaped = conn in ("pin", "plug")                  # snap yalnız daire
         for w, vis in ((self.pin_d, pin), (self.pin_shape, shaped), (self.taper, shaped), (self.pin_depth, pin),
                        (self.dovetail_width, rail), (self.dovetail_depth, rail), (self.dovetail_angle, rail),
-                       (self.tol, conn != "none"), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
+                       (self.tol, conn != "none"), (self.pick_pins, pin), (self.clear_pins, pin), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
             self._conn_form.setRowVisible(w, vis)
         self.info.setText(self.CONN_INFO[conn])
+        if not pin:
+            self.pick_pins.setChecked(False)
 
     # ------------------------------------------------------------ durum
     def objects(self):
@@ -363,7 +408,8 @@ class CutPanel(QWidget):
                            lay_flat=self.lay_flat.isChecked(), pin_shape=self.pin_shape.currentData(),
                            taper=self.taper.value(), cut_gap=self.cut_gap.value(),
                            dovetail_width=self.dovetail_width.value(), dovetail_depth=self.dovetail_depth.value(),
-                           dovetail_angle=self.dovetail_angle.value(), plug_side=self.plug_side.currentData())
+                           dovetail_angle=self.dovetail_angle.value(), plug_side=self.plug_side.currentData(),
+                           manual_pins=list(self._manual) or None)
 
     def _range(self):
         objs = self.objects()
@@ -406,6 +452,8 @@ class CutPanel(QWidget):
         c = c - np.dot(c - o, n) * n                     # nesne merkezinin düzleme izdüşümü
         vp.show_plane(c, n, float(np.linalg.norm(hi - lo)) * 1.2, objs[0].plate)
         self._conn_timer.start()
+        if self.pick_pins.isChecked():           # düzlem değişti: tıklama yeni düzleme düşsün
+            self._pin_pick_toggled(True)
 
     def _preview_connectors(self) -> None:
         vp, objs = self.win.viewport, self.objects()
@@ -415,6 +463,7 @@ class CutPanel(QWidget):
         vp.show_connectors(connector_preview(objs[0].world_mesh(), self.settings()), objs[0].plate, objs[0].id)
 
     def hideEvent(self, e) -> None:
+        self.pick_pins.setChecked(False)
         if self.win.viewport:
             self.win.viewport.clear_plane()
         super().hideEvent(e)
@@ -453,5 +502,8 @@ class CutPanel(QWidget):
             msg += f" · {res.note}"
         self.info.setText(msg)
         w.hint.setText(msg)
+        self.pick_pins.setChecked(False)
+        self._manual = []                        # elle yerler kesilen nesneye aitti
+        self._update_pin_text()
         self.sync()
         return new

@@ -36,6 +36,7 @@ class CutSettings:
     dovetail_width: float = 6.0  # rayın kesit düzlemindeki dar tabanı
     dovetail_depth: float = 3.0
     dovetail_angle: float = 15.0 # kanatların normale göre açısı (derece)
+    manual_pins: list | None = None  # elle pim yerleri (dünya; düzleme izdüşürülür); None → otomatik
     snap_bulge: float = 0.2      # snap ok başı: uç yarıçapı r·(1+bulge)
     snap_slit: float = 0.6       # snap yarık genişliği (mm)
     cut_gap: float = 0.0         # kesik yüzler arası boşluk (yapıştırıcı payı); bağlantılar bu kadar uzar
@@ -102,6 +103,28 @@ SEGMENTS = {"circle": 32, "hex": 6, "square": 4}
 def _hole_radius(r: float, tol: float, shape: str) -> float:
     """Çokgen yuvada tolerans çevrel yarıçapa tol/cos(π/n) eklenir → düz kenarda boşluk tam `tol`."""
     return r + tol / np.cos(np.pi / SEGMENTS[shape])
+
+
+def check_pins(mesh: trimesh.Trimesh, normal, origin, points, margin: float) -> list[np.ndarray]:
+    """Elle verilen pim noktaları: düzleme izdüşür, her biri kesit içinde ve kenardan ≥ margin uzakta olmalı."""
+    sec = mesh.section(plane_origin=origin, plane_normal=normal)
+    if sec is None:
+        raise ValueError("Kesme düzlemi modeli kesmiyor")
+    planar, to_3d = sec.to_2D()
+    from shapely import Point
+    from shapely.ops import unary_union
+    inner = unary_union(list(planar.polygons_full)).buffer(-margin)
+    inv = np.linalg.inv(to_3d)
+    out = []
+    for i, q in enumerate(points):
+        q = np.asarray(q, float)
+        q = q - np.dot(q - origin, normal) * normal
+        u = trimesh.transform_points([q], inv)[0]
+        if not inner.contains(Point(u[0], u[1])):
+            raise ValueError(f"{i + 1}. pim kesitin dışında ya da kenara {margin:.2g} mm'den yakın. "
+                             "Pim yerini içeri alın ya da temizleyin.")
+        out.append(q)
+    return out
 
 
 def _hole_taper(r: float, tol: float, shape: str, taper: float) -> float:
@@ -206,7 +229,11 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
     g = s.cut_gap
     pts, holes, note = [], [], ""
     if s.connector in ("pin", "plug", "snap"):
-        pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)
+        if s.manual_pins:
+            margin = s.pin_d / 2 * (1 + s.snap_bulge if s.connector == "snap" else 1) + s.tolerance
+            pts = check_pins(mesh, n, o, s.manual_pins, margin)
+        else:
+            pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
             raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
                              "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")

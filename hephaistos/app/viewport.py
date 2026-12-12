@@ -21,6 +21,15 @@ PICK_MARGIN = 10.0     # tıklanan nokta etkin plakanın bu kadar dışındaysa 
 CLICK_PX = 4.0         # bundan az sürükleme tıklama sayılır
 
 
+def ray_plane(o, d, po, n):
+    """Işın (o + t·d, t > 0) ile düzlemin (po, n) kesişimi; paralel ya da arkadaysa None."""
+    den = float(np.dot(n, d))
+    if abs(den) < 1e-9:
+        return None
+    t = float(np.dot(n, np.asarray(po, float) - o)) / den
+    return o + d * t if t > 0 else None
+
+
 def to_pv(mesh: trimesh.Trimesh) -> pv.PolyData:
     faces = np.hstack([np.full((len(mesh.faces), 1), 3), mesh.faces]).astype(np.int64).ravel()
     return pv.PolyData(np.asarray(mesh.vertices, dtype=np.float64), faces)
@@ -304,6 +313,10 @@ class Viewport(QtInteractor):
         """Sürüklemesiz sol tık: nokta seçimi (elle düzenleme, ölçüm) ya da nesne seçimi ya da plaka zemini."""
         point, oid = self.pick(xy)
         self.last_pick_oid = oid
+        if self._point_cb is not None and self._pick_plane is not None:
+            po, n, plate = self._pick_plane            # Kes: tık model yüzeyine değil kesme düzlemine düşer
+            o, d = self.screen_ray(xy)
+            point = ray_plane(o, d, np.asarray(po, float) + (self.plate_offset(plate), 0.0, 0.0), n)
         if self._point_cb is not None:
             self._point_cb(point)
             return
@@ -587,13 +600,18 @@ class Viewport(QtInteractor):
                 callback(local)
         return cb
 
-    def start_picking(self, callback) -> None:
-        """Sol tıkla yüzey noktası seçimi (destek elle düzenleme, ölçüm); nokta etkin plakanın koordinatında."""
+    _pick_plane = None
+
+    def start_picking(self, callback, plane=None) -> None:
+        """Sol tıkla yüzey noktası seçimi (destek elle düzenleme, ölçüm); nokta etkin plakanın koordinatında.
+        `plane=(nokta, normal, plaka)` verilirse tık o düzleme düşer (Kes: elle pim yeri, çizgi kesim)."""
         self.disable_picking()
+        self._pick_plane = plane
         self._point_cb = self._wrap_pick(callback)
 
     def stop_picking(self) -> None:
         self._point_cb = None
+        self._pick_plane = None
         self.disable_picking()
         if self._select_cb is not None:
             self.enable_selection(self._select_cb)
