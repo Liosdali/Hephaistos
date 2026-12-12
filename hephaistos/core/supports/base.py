@@ -31,6 +31,38 @@ class BaseSettings:
     hole_diameter: float = 1.2
     hole_spacing: float = 3.0
     hole_keepout: float = 1.6     # ayak merkezine en yakın delik mesafesi
+    feet_connect: str = "none"    # tabansızken ayak bağlantısı: none | minimal (en kısa ağ) | grid (üçgen ağ)
+    feet_max_len: float = 12.0    # bundan uzun ayak rayı atılır (mm)
+
+
+FEET_CONNECT = ("none", "minimal", "grid")
+
+
+def feet_connectors(feet_xy: np.ndarray, s: BaseSettings, z: float) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Tabansız destekte ayakları plaka seviyesinde raylarla bağlar (Formware FeetConnector Minimal/Grid).
+
+    grid: Delaunay üçgenleme kenarları; minimal: onların en kısa yayılan ağacı. `feet_max_len`'den uzun
+    kenarlar atılır (ağ ormana bölünebilir). Döner: [(p0, p1)] — z yüksekliğinde yatay raylar.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import minimum_spanning_tree
+    from scipy.spatial import Delaunay, QhullError
+    xy = np.unique(np.asarray(feet_xy, float).reshape(-1, 2), axis=0)
+    if s.kind != "none" or s.feet_connect == "none" or len(xy) < 2:
+        return []
+    try:
+        tri = Delaunay(xy).simplices
+        e = np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [0, 2]]]), axis=1)
+        e = np.unique(e, axis=0)
+    except (QhullError, ValueError):       # 2 nokta ya da hepsi aynı doğruda: sıralı zincir
+        order = np.lexsort((xy[:, 1], xy[:, 0]))
+        e = np.c_[order[:-1], order[1:]]
+    L = np.linalg.norm(xy[e[:, 0]] - xy[e[:, 1]], axis=1)
+    e, L = e[L <= s.feet_max_len], L[L <= s.feet_max_len]
+    if s.feet_connect == "minimal" and len(e):
+        g = minimum_spanning_tree(coo_matrix((L, (e[:, 0], e[:, 1])), shape=(len(xy), len(xy)))).tocoo()
+        e = np.c_[g.row, g.col]
+    return [(np.array([*xy[i], z]), np.array([*xy[j], z])) for i, j in e]
 
 
 @dataclass
@@ -170,10 +202,11 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None,
         feet = [f[0][:2] for f in tree.feet] + [b.end[:2] for b in st.bars if not b.on_model]
     else:
         feet = [b.end[:2] for b in st.bars if not b.on_model]
-    if bar_s.braces:                 # çapraz bağlantılar (ağaçta kalan düz çubuklar arasında da)
+    if bar_s.braces or bar_s.lattice:  # çapraz bağlantı / kafes (ağaçta kalan düz çubuklar arasında da)
         from .geometry import brace_segments
         st.braces = brace_segments(st.bars, bar_s, m)
     feet = np.array(feet).reshape(-1, 2)
+    st.braces = st.braces + feet_connectors(feet, s.base, z=bar_s.brace_width / 2)  # ray plakaya oturur
     outline = base_outline(feet, s.base)
     res = SupportResult(lift, anchors, st, base_mesh(outline, s.base), outline, tree)
     if verify:

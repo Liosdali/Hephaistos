@@ -34,6 +34,7 @@ from ..core.supports.points import transform_anchors  # noqa: E402,F401 — çek
 
 
 BASES = [("projected", "İzdüşüm"), ("convex", "Dışbükey"), ("none", "Yok")]
+FEET_LINKS = [("none", "Yok"), ("minimal", "En kısa ağ"), ("grid", "Üçgen ağ")]
 
 
 class _Stopped(Exception):
@@ -111,19 +112,29 @@ class SupportPanel(QWidget):
         for key, text in BASES:
             self.base_kind.addItem(text, key)
         self.base_thick = _spin(0.2, 3.0, base.thickness, 2, " mm")
+        self.feet_link = QComboBox()
+        self.feet_link.setFixedWidth(104)
+        for key, text in FEET_LINKS:
+            self.feet_link.addItem(text, key)
+        self.feet_link.setToolTip("Taban Yok iken çubuk ayaklarını plakada raylarla bağlar: En kısa ağ (az reçine) / "
+                                  "Üçgen ağ (rijit). 12 mm'den uzun ray atılır (Formware feet connector).")
         self.flat_factor = _spin(0.3, 1.0, a.critical_spacing_factor, 2, " ×")
         self.flat_factor.setToolTip(f"Neredeyse düz tavanlarda (yataydan < {a.critical_flat_angle:.0f}°) ankraj aralığı "
                                     "bu çarpanla küçülür → daha sık destek. 1 = ayrım yok.")
         for label, w in [("Ankraj aralığı", self.spacing), ("Tavan sıklığı", self.flat_factor),
                          ("Kritik açı", self.angle), ("Uç genişliği", self.tip),
                          ("Gövde genişliği", self.body), ("Z kaldırma", self.lift), ("Taban", self.base_kind),
-                         ("Taban kalınlığı", self.base_thick)]:
+                         ("Taban kalınlığı", self.base_thick), ("Ayak bağlantısı", self.feet_link)]:
             form.addRow(label, w)
         lay.addLayout(form)
         self.braces = QCheckBox("Çapraz bağlantı (≥ 10 mm uzun çubuklar)")
         self.braces.setToolTip("Uzun dikey çubukları komşularına zikzak çaprazla bağlar; ayrılma sırasında eğilme ve "
                                "kopmayı azaltır (Lychee bracing)")
         lay.addWidget(self.braces)
+        self.lattice = QCheckBox("Kafes (tüm gövdeler sık bağlı)")
+        self.lattice.setToolTip("≥ 3 mm dikey gövdeleri 6 mm içindeki komşularına (gövde başına en çok 4) zikzakla "
+                                "bağlar; büyük düz parçalarda rijit iskele (Formware Lattice). Reçine tüketimi artar.")
+        lay.addWidget(self.lattice)
         self.creases = QCheckBox("Keskin alt kenarlar (bıçak sırtı)")
         self.creases.setChecked(a.creases)
         self.creases.setToolTip("Yan yüzleri dik olduğu için çıkıntı sayılmayan, aşağı bakan keskin sırtlar boyunca "
@@ -191,8 +202,8 @@ class SupportPanel(QWidget):
         return {"style": self.style_group.checkedButton().property("style"), "spacing": self.spacing.value(),
                 "critical_angle": self.angle.value(), "tip_top_width": self.tip.value(),
                 "body_width": self.body.value(), "z_lift": self.lift.value(),
-                "base_kind": self.base_kind.currentData(), "base_thickness": self.base_thick.value(),
-                "braces": self.braces.isChecked(), "creases": self.creases.isChecked(),
+                "base_kind": self.base_kind.currentData(), "base_thickness": self.base_thick.value(), "feet_connect": self.feet_link.currentData(),
+                "braces": self.braces.isChecked(), "lattice": self.lattice.isChecked(), "creases": self.creases.isChecked(),
                 "critical_spacing_factor": self.flat_factor.value()}
 
     def apply_preset(self, pid: str) -> None:
@@ -208,6 +219,8 @@ class SupportPanel(QWidget):
         self.base_kind.setCurrentIndex(max(0, self.base_kind.findData(d["base_kind"])))
         self.base_thick.setValue(d["base_thickness"])
         self.braces.setChecked(bool(d.get("braces", False)))
+        self.lattice.setChecked(bool(d.get("lattice", False)))
+        self.feet_link.setCurrentIndex(max(0, self.feet_link.findData(d.get("feet_connect", "none"))))
         self.creases.setChecked(bool(d.get("creases", AnchorSettings.creases)))
         self.flat_factor.setValue(float(d.get("critical_spacing_factor", AnchorSettings.critical_spacing_factor)))
         self.script.setCurrentIndex(max(0, self.script.findData(pid)))
@@ -243,8 +256,9 @@ class SupportPanel(QWidget):
                                    creases=self.creases.isChecked(),
                                    critical_spacing_factor=self.flat_factor.value()),
             bars=BarSettings(tip_top_width=self.tip.value(), body_width=self.body.value(),
-                             braces=self.braces.isChecked()),
-            base=BaseSettings(kind=self.base_kind.currentData(), thickness=self.base_thick.value()))
+                             braces=self.braces.isChecked(), lattice=self.lattice.isChecked()),
+            base=BaseSettings(kind=self.base_kind.currentData(), thickness=self.base_thick.value(),
+                              feet_connect=self.feet_link.currentData()))
 
     def sync(self) -> None:
         if self._busy:  # hesaplama sürerken düğmeler kapalı, ilerleme metni korunur

@@ -13,11 +13,14 @@ import re
 from dataclasses import replace
 
 from .. import profiles
-from .base import BaseSettings, SupportSettings
+from .base import FEET_CONNECT, BaseSettings, SupportSettings
 from .geometry import BarSettings
 from .points import AnchorSettings
 
 KEYS = ("style", "spacing", "critical_angle", "tip_top_width", "body_width", "z_lift", "base_kind", "base_thickness")
+# isteğe bağlı anahtarlar ve varsayılanları (eski betiklerde yok; kaydederken tip korunur)
+OPTIONAL = {"braces": False, "lattice": False, "creases": True, "critical_spacing_factor": 1.0,
+            "feet_connect": "none"}
 STYLES = ("bar", "tree")
 BASE_KINDS = ("projected", "convex", "none")
 
@@ -49,6 +52,8 @@ def validate(d: dict) -> None:
         raise ValueError("değer panel sınırlarının dışında")
     if not 0.3 <= float(d.get("critical_spacing_factor", 1.0)) <= 1.0:
         raise ValueError("tavan sıklığı 0.3–1 olmalı")
+    if d.get("feet_connect", "none") not in FEET_CONNECT:
+        raise ValueError("ayak bağlantısı none|minimal|grid olmalı")
 
 
 def presets() -> list[dict]:
@@ -75,7 +80,7 @@ def get(pid: str) -> dict:
 
 
 def save_user(d: dict):
-    d = {**{k: d[k] for k in ("id", "name", *KEYS)}, "braces": bool(d.get("braces", False))}
+    d = {**{k: d[k] for k in ("id", "name", *KEYS)}, **{k: type(v)(d.get(k, v)) for k, v in OPTIONAL.items()}}
     validate(d)
     folder = profiles.user_dir("supports")
     folder.mkdir(parents=True, exist_ok=True)
@@ -103,5 +108,6 @@ def to_settings(d: dict, base: SupportSettings | None = None) -> SupportSettings
                                    critical_spacing_factor=float(d.get("critical_spacing_factor",
                                                                        s.anchors.critical_spacing_factor))),
                    bars=replace(s.bars, tip_top_width=d["tip_top_width"], body_width=d["body_width"],
-                                braces=bool(d.get("braces", False))),
-                   base=replace(s.base, kind=d["base_kind"], thickness=d["base_thickness"]))
+                                braces=bool(d.get("braces", False)), lattice=bool(d.get("lattice", False))),
+                   base=replace(s.base, kind=d["base_kind"], thickness=d["base_thickness"],
+                                feet_connect=d.get("feet_connect", s.base.feet_connect)))

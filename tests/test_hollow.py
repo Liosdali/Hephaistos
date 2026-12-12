@@ -82,3 +82,16 @@ def test_honeycomb_infill_creates_closed_cells():
 def test_unknown_infill():
     with pytest.raises(ValueError):
         hollow(trimesh.creation.box((20, 20, 20)), HollowSettings(voxel=0.5, infill="kare"))
+
+
+def test_hollow_ceiling_gets_internal_supports_on_cavity_floor():
+    """İç destek (Formware InternalSupports): boşluk tavanındaki ankrajlar plakaya değil boşluğun tabanına oturur."""
+    from hephaistos.core.supports.base import SupportSettings, auto_support
+    b = trimesh.creation.box((20, 20, 14))
+    b.apply_translation((60, 40, 7))
+    h = hollow(b, HollowSettings(wall=2.0))
+    m, res = auto_support(h.mesh, SupportSettings(z_lift=5.0))
+    lo, hi = m.bounds[0][2], m.bounds[1][2]
+    inner = [x for x in res.structure.bars if lo + 3 < x.anchor[2] < hi - 0.5]   # tavan: tabandan yukarıda
+    assert inner and all(x.on_model and x.end[2] > lo + 1 for x in inner)
+    assert not res.islands

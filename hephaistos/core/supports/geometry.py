@@ -43,6 +43,10 @@ class BarSettings:
     brace_min_len: float = 10.0    # bu dikey uzunluktan kısa gövdeler bağlanmaz
     brace_max_dist: float = 10.0   # komşu gövdeler arası en büyük XY mesafe
     brace_width: float = 0.6       # çapraz çubuk çapı
+    lattice: bool = False          # kafes: tüm dikey gövdeler komşularına sık bağlanır (Formware Lattice)
+    lattice_min_len: float = 3.0   # kafeste bağlanacak en kısa dikey gövde
+    lattice_max_dist: float = 6.0  # kafeste komşu gövdeler arası en büyük XY mesafe
+    lattice_degree: int = 4        # kafeste gövde başına en çok bağlantı (ızgara)
 
 
 @dataclass
@@ -126,8 +130,13 @@ def brace_segments(bars: list[Bar], s: BarSettings, mesh: trimesh.Trimesh | None
                    min_dist: float = 5.0, max_degree: int = 2) -> list[tuple[np.ndarray, np.ndarray]]:
     """Çapraz bağlantılar: tabana inen, dikey gövdesi ≥ brace_min_len olan çubuklar en yakın komşularına
     (min_dist…brace_max_dist, çubuk başına en çok max_degree) 45° zikzakla bağlanır. Modelin içinden geçen
-    parça atılır (ışın testi). Uzun çubuklar ayrılma (peel) sırasında eğilmesin/kopmasın diye."""
+    parça atılır (ışın testi). Uzun çubuklar ayrılma (peel) sırasında eğilmesin/kopmasın diye.
+    `s.lattice`: kafes — kısa gövdeler de, daha yakın komşular ve gövde başına daha çok bağlantıyla."""
     from scipy.spatial import cKDTree
+    min_len, max_dist = s.brace_min_len, s.brace_max_dist
+    if s.lattice:
+        min_len, max_dist = s.lattice_min_len, s.lattice_max_dist
+        min_dist, max_degree = min(min_dist, 1.5), max(max_degree, s.lattice_degree)
     cols = []
     for b in bars:
         if b.on_model:
@@ -137,7 +146,7 @@ def brace_segments(bars: list[Bar], s: BarSettings, mesh: trimesh.Trimesh | None
             continue                                   # dikey olmayan gövde
         z0 = b.end[2] + s.foot_height + 1.0
         z1 = top[2] - 1.0
-        if top[2] - b.end[2] >= s.brace_min_len and z1 > z0:
+        if top[2] - b.end[2] >= min_len and z1 > z0:
             cols.append((np.asarray(b.end[:2], float), z0, z1))
     # seyrelt: en uzun gövdeler önce, birbirine min_dist'ten yakın olanlar atlanır (kafes duvarı olmasın)
     cols.sort(key=lambda c: -(c[2] - c[1]))
@@ -149,7 +158,7 @@ def brace_segments(bars: list[Bar], s: BarSettings, mesh: trimesh.Trimesh | None
     if len(cols) < 2:
         return []
     xy = np.array([c[0] for c in cols])
-    pairs = sorted(cKDTree(xy).query_pairs(s.brace_max_dist), key=lambda p: np.linalg.norm(xy[p[0]] - xy[p[1]]))
+    pairs = sorted(cKDTree(xy).query_pairs(max_dist), key=lambda p: np.linalg.norm(xy[p[0]] - xy[p[1]]))
     deg = np.zeros(len(cols), int)
     segs: list[tuple[np.ndarray, np.ndarray]] = []
     for i, j in pairs:
@@ -163,6 +172,9 @@ def brace_segments(bars: list[Bar], s: BarSettings, mesh: trimesh.Trimesh | None
             mine.append((np.array([*xy[a], z]), np.array([*xy[b], z + d])))
             z += d
             flip = not flip
+        if not mine and s.lattice and hi > lo:  # zikzak sığmıyor (kısa gövde): ortadan yatay bağ, iki ucu gövdede
+            zm = (lo + hi) / 2
+            mine.append((np.array([*xy[i], zm]), np.array([*xy[j], zm])))
         if not mine:
             continue
         if mesh is not None and len(mesh.faces):

@@ -664,3 +664,19 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   düzgün aralık veriyor.
 - **Sınır** — Kıvrım açık olduğu için kalibre edilmiş D.va ankraj sayıları keskin sırtlı modellerde artabilir;
   gerçek baskıyla denenmedi.
+
+## 2026-12-12 — Formware karşılaştırması 7: kafes, iç destek, ayak bağlantıları
+- **Kafes (a)** — `BarSettings.lattice`: çapraz bağlantı mekanizması, ≥ 3 mm dikey gövdeler, 6 mm içindeki
+  komşular, gövde başına en çok 4 bağlantı. Zikzak sığmayan kısa gövdeler ortadan yatay bağla birleşir (iki ucu
+  gövdede, ≤ 6 mm köprü). Destek panelinde *Kafes* onayı. Formware `SupportStructureType.Lattice`.
+- **İç destek (b)** — Ek kod gerekmedi: boşaltılmış parçada boşluk tavanı aşağı bakan yüzey olduğundan ankraj
+  alıyor, çubuk boşluk tabanına oturuyor (`on_model`). 30 mm küpte 119 iç çubuk, ada yok. Davranış testle kilitlendi.
+- **Ayak bağlantıları (c)** — `base.feet_connectors`: taban *Yok* iken ayaklar plaka seviyesinde raylarla bağlanır:
+  *En kısa ağ* (Delaunay kenarlarının en kısa yayılan ağacı) ya da *Üçgen ağ* (Delaunay). 12 mm'den uzun ray atılır;
+  aynı doğrudaki ayaklar zincir. Raylar çapraz çubuk geometrisiyle çizilir (r = brace_width/2, plakaya değer).
+  Formware `FeetConnectorType` Minimal/Grid; Spider/Triangulation ayrıca yok.
+- **Düzeltme** — `presets.save_user` yalnız `braces`'i saklıyordu: d036212'deki `creases` ve
+  `critical_spacing_factor` kullanıcı betiğine kaydedilmiyordu. İsteğe bağlı anahtarlar artık `OPTIONAL` sözlüğünde
+  (tip korunur); `lattice`, `feet_connect` de orada. `feet_connect` değeri denetlenir.
+- **Sınır** — Elle düzenleme auto_support'u yeniden çalıştırdığı için bağlantı/raylar her düzenlemede yeniden
+  üretilir. Kafes reçine tüketimini artırır. Gerçek baskıyla denenmedi.
