@@ -261,7 +261,8 @@ class CutPanel(QWidget):
         con = QGridLayout()                       # 4 seçenek tek satıra sığmıyor: 2×2
         con.addWidget(QLabel("Bağlantı"), 0, 0)
         self.connector = QButtonGroup(self)
-        for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim"), ("plug", "Geçme"), ("dovetail", "Kırlangıç")]):
+        for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim"), ("plug", "Geçme"), ("dovetail", "Kırlangıç"),
+                                         ("snap", "Snap")]):
             r = QRadioButton(t)
             r.setProperty("conn", k)
             r.setChecked(k == "pin")
@@ -329,6 +330,8 @@ class CutPanel(QWidget):
         "none": "Parçalar bağlantısız kesilir.",
         "pin": "Pimler ayrı nesne olarak eklenir (yuvalara tolerans payıyla oturur).",
         "plug": "Pim ikinci parçaya bağlı çıkıntı olur; çıkıntılı parça kesik yüzü yukarı bakacak şekilde yatırılır.",
+        "snap": "Yarıklı, ok başlı pim takılınca kilitlenir. Reçine kırılgan: önce oturma testinde "
+                "(calibration --connectors, 7. kupon) deneyin.",
         "dovetail": "Kırlangıç ray kesitin uzun ekseni boyunca uzanır; raylı parça kesik yüzü yukarı yatırılır.",
     }
 
@@ -339,10 +342,11 @@ class CutPanel(QWidget):
 
     def _connector_changed(self) -> None:
         conn = self.connector.checkedButton().property("conn")
-        pin, rail = conn in ("pin", "plug"), conn == "dovetail"
-        for w, vis in ((self.pin_d, pin), (self.pin_shape, pin), (self.taper, pin), (self.pin_depth, pin),
+        pin, rail = conn in ("pin", "plug", "snap"), conn == "dovetail"
+        shaped = conn in ("pin", "plug")                  # snap yalnız daire
+        for w, vis in ((self.pin_d, pin), (self.pin_shape, shaped), (self.taper, shaped), (self.pin_depth, pin),
                        (self.dovetail_width, rail), (self.dovetail_depth, rail), (self.dovetail_angle, rail),
-                       (self.tol, conn != "none"), (self.plug_side, conn in ("plug", "dovetail"))):
+                       (self.tol, conn != "none"), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
             self._conn_form.setRowVisible(w, vis)
         self.info.setText(self.CONN_INFO[conn])
 

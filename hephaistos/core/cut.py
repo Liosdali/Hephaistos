@@ -24,7 +24,7 @@ class CutSettings:
     offset: float = 0.0          # düzlemin eksen boyunca dünya konumu (mm)
     tilt_x: float = 0.0          # derece
     tilt_y: float = 0.0
-    connector: str = "pin"       # none | pin (ayrı dowel) | plug (parçaya bağlı çıkıntı) | dovetail (ray)
+    connector: str = "pin"       # none | pin (ayrı dowel) | plug (parçaya bağlı çıkıntı) | snap (yarıklı, kilitli) | dovetail (ray)
     pin_d: float = 3.0
     pin_depth: float = 4.0       # her parçaya giren derinlik
     tolerance: float = 0.15      # yuva çapı = pin_d + 2·tol, derinlik + tol
@@ -36,6 +36,8 @@ class CutSettings:
     dovetail_width: float = 6.0  # rayın kesit düzlemindeki dar tabanı
     dovetail_depth: float = 3.0
     dovetail_angle: float = 15.0 # kanatların normale göre açısı (derece)
+    snap_bulge: float = 0.2      # snap ok başı: uç yarıçapı r·(1+bulge)
+    snap_slit: float = 0.6       # snap yarık genişliği (mm)
     cut_gap: float = 0.0         # kesik yüzler arası boşluk (yapıştırıcı payı); bağlantılar bu kadar uzar
 
 
@@ -132,6 +134,22 @@ def _move_material(src, dst, shape, clearance_shape, solid):
     return src - clearance_shape, dst + (shape ^ solid)
 
 
+def _snap_shapes(c, w, r: float, depth: float, bulge: float, slit: float, tol: float):
+    """Snap çıkıntısı ve yuvası (c'den w yönüne). Gövde 0–0.6·depth, ok başı r·(1+bulge)'den uca daralır,
+    ortadan yarık esneme sağlar. Yuvada ok başı kadar geniş kilit boşluğu (alt kesim) var."""
+    import manifold3d as mf
+    rb, z1 = r * (1 + bulge), 0.6 * depth
+    shaft = mf.Manifold.cylinder(z1 + FUSE, r, r, 32).translate((0, 0, -FUSE))
+    head = mf.Manifold.cylinder(depth - z1, rb, r * 0.85, 32).translate((0, 0, z1))
+    cut_slit = mf.Manifold.cube((slit, 2 * rb + 1, depth)).translate((-slit / 2, -rb - 0.5, 0.35 * depth + 0.01))
+    peg = (shaft + head) - cut_slit
+    clr = (mf.Manifold.cylinder(z1 + FUSE, r + tol, r + tol, 32).translate((0, 0, -FUSE))
+           + mf.Manifold.cylinder(depth + tol - z1, rb + tol, rb + tol, 32).translate((0, 0, z1)))
+    R = np.asarray(trimesh.geometry.align_vectors([0, 0, 1], w), float)
+    R[:3, 3] = c
+    return peg.transform(R[:3, :].tolist()), clr.transform(R[:3, :].tolist())
+
+
 def _dovetail_profile(width: float, depth: float, angle: float, grow: float = 0.0) -> list[tuple[float, float]]:
     """Ray kesiti (u, w): her kenar `grow` kadar dışa ötelenir; eğik kanatta yatay pay grow/cos(açı)."""
     t, k = np.tan(np.radians(angle)), grow / np.cos(np.radians(angle))
@@ -187,7 +205,7 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
     """Bağlantı geometrisi (manifold): pim noktaları, (çıkıntı, boşluk) çiftleri, (yuva, ayrı pim) çiftleri, bilgi notu."""
     g = s.cut_gap
     pts, holes, note = [], [], ""
-    if s.connector in ("pin", "plug"):
+    if s.connector in ("pin", "plug", "snap"):
         pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
             raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
@@ -204,6 +222,10 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
                                 n, off + sh - side * FUSE, side),
                           _half(_prism(c, n, r_hole, 2 * (s.pin_depth + g + s.tolerance), s.pin_shape, h_taper),
                                 n, off + sh - side * FUSE, side)))   # yuva da yüzü delip geçsin (eş düzlem kalmasın)
+    elif s.connector == "snap":
+        for p in pts:
+            males.append(_snap_shapes(p + n * sh, n * side, s.pin_d / 2, s.pin_depth + g, s.snap_bulge,
+                                      s.snap_slit, s.tolerance))
     elif s.connector == "dovetail":
         args = (mesh, n, o + n * sh, s.dovetail_width, s.dovetail_depth + g, s.dovetail_angle, side)
         rail, regions = _dovetail_shape(*args)
@@ -254,7 +276,7 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     a, b = _from_manifold(pos), _from_manifold(neg)
     if s.lay_flat:
         # çıkıntı taşıyan parça kesik yüzü yukarı yatar (çıkıntı plakaya gömülmesin)
-        male = s.connector in ("plug", "dovetail")
+        male = s.connector in ("plug", "snap", "dovetail")
         up_a, up_b = male and s.plug_side == "a", male and s.plug_side == "b"
         a, b = _lay_flat(a, n if up_a else -n), _lay_flat(b, -n if up_b else n)
         laid = []

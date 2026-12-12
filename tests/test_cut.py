@@ -261,10 +261,27 @@ def test_cut_panel_previews_connectors(tmp_path):
 def test_connector_fit_test_coupons():
     from hephaistos.core.calibration import connector_fit_test
     mesh, coupons = connector_fit_test()
-    assert [c["notches"] for c in coupons] == [1, 2, 3, 4, 5, 6]
-    assert [c["connector"] for c in coupons] == ["pin", "plug", "plug", "plug", "plug", "dovetail"]
-    assert [c["tolerance"] for c in coupons] == [0.15, 0.10, 0.15, 0.20, 0.15, 0.15]
+    assert [c["notches"] for c in coupons] == [1, 2, 3, 4, 5, 6, 7]
+    assert [c["connector"] for c in coupons] == ["pin", "plug", "plug", "plug", "plug", "dovetail", "snap"]
+    assert [c["tolerance"] for c in coupons] == [0.15, 0.10, 0.15, 0.20, 0.15, 0.15, 0.15]
     assert mesh.bounds[0][2] == pytest.approx(0.0, abs=1e-6)
     assert mesh.extents[0] < 200 and mesh.extents[1] < 110            # Saturn 3 Ultra plakasına sığar
     bodies = mesh.split(only_watertight=False)
-    assert len(bodies) == 6 * 2 + sum(c["pins"] for c in coupons) and all(b.is_watertight for b in bodies)
+    assert len(bodies) == 7 * 2 + sum(c["pins"] for c in coupons) and all(b.is_watertight for b in bodies)
+
+
+def test_snap_peg_has_slit_head_and_locking_socket():
+    c = _cyl()
+    r = cut(c, CutSettings(axis="z", offset=30.0, connector="snap", max_pins=1, lay_flat=False))
+    a, b = r.parts
+    assert not r.pins and len(b.split(only_watertight=False)) == 1 and a.is_watertight and b.is_watertight
+    assert b.bounds[1][2] == pytest.approx(34.0, abs=0.05)
+    head = b.section(plane_origin=[0, 0, 32.5], plane_normal=[0, 0, 1]).to_2D()[0]
+    tip = b.section(plane_origin=[0, 0, 33.8], plane_normal=[0, 0, 1]).to_2D()[0]
+    assert max(head.extents) > 3.4                                         # ok başı gövdeden geniş
+    assert len(tip.polygons_full) == 2                                     # yarık ucu ikiye böler
+    def hole_area(z):
+        s = a.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1]).to_2D()[0]
+        from shapely import Polygon
+        return sum(Polygon(i).area for poly in s.polygons_full for i in poly.interiors)
+    assert hole_area(32.8) > hole_area(31.0) * 1.2                         # yuvada kilit boşluğu (alt kesim)

@@ -182,7 +182,7 @@ def export_dimension_test(path, printer, resin, progress=None, compensated: bool
 
 CONNECTOR_COUPONS = (     # (bağlantı, pim şekli, tolerans) — sıra = yan yüzdeki çentik sayısı
     ("pin", "circle", 0.15), ("plug", "circle", 0.10), ("plug", "circle", 0.15), ("plug", "circle", 0.20),
-    ("plug", "hex", 0.15), ("dovetail", "circle", 0.15),
+    ("plug", "hex", 0.15), ("dovetail", "circle", 0.15), ("snap", "circle", 0.15),
 )
 
 
@@ -202,7 +202,7 @@ def connector_fit_test(gap: float = 4.0) -> tuple[trimesh.Trimesh, list[dict]]:
         block.apply_translation((0, 0, 6.0))
         r = cut(block, CutSettings(axis="z", offset=6.0, connector=conn, pin_shape=shape, tolerance=tol))
         coupons.append({"notches": i + 1, "connector": conn, "shape": shape, "tolerance": tol, "pins": len(r.pins)})
-        if i == 3:                                # ikinci sıra
+        if i in (3, 6):                           # yeni sıra
             x, y, row_h = 0.0, y + row_h + gap, 0.0
         for m in [*r.parts, *r.pins]:
             m = m.copy()
@@ -235,6 +235,8 @@ Kupon numarası = bloğun yan yüzündeki dikey çentik sayısı (iki yarıda da
   4 çentik: Geçme, daire Ø3, tolerans 0.20 mm
   5 çentik: Geçme, altıgen Ø3 (köşe), tolerans 0.15 mm
   6 çentik: Kırlangıç ray 6 mm / 3 mm / 15°, tolerans 0.15 mm (yandan kaydırarak takılır)
+  7 çentik: Snap (yarıklı, ok başlı Ø3 pim), tolerans 0.15 mm — takılınca kilitlenmeli; kırılırsa reçine için
+            uygun değil, Geçme kullanın
 Yıka, tam kürle, sonra her kuponu elle birleştir:
   - Zorlamadan, hafif bastırınca oturuyor ve sallanmıyor → doğru tolerans.
   - Girmiyor → tolerans artmalı; boşta sallanıyor → azalmalı.
