@@ -649,3 +649,18 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Bedel** — 82k yüzde 132 aday için ~0.8 s (değerlendirme azaltılmış mesh'te).
 - **Sınır** — Köşe tabanlı: çok ince/gürültülü mesh'te sahte minimumlar sayılabilir; yönlendirme sonuçları değişebilir
   (varsayılan ağırlıklara yeni terim girdi). Gerçek modellerle elle denenmedi.
+
+## 2026-12-12 — Formware karşılaştırması 6: keskin alt kenar ve tavan sıklığı
+- **Kıvrım (crease)** — `points.crease_points`: dışbükey, yüz normalleri arası ≥ 60°, normallerin ortası aşağı
+  (z < −0.5) olan kenarlar = aşağı bakan bıçak sırtı. Yan yüzleri dik olduğu için çıkıntı maskesine girmiyor ve
+  destekten kaçıyordu. Kenar boyunca min_spacing/2 adımla örneklenir, ankraj aralığıyla seyreltilir; tür
+  `KIND_CREASE` (4, "kıvrım"). Varsayılan açık. Formware `SupportProfile.Crease`.
+- **Tavan sıklığı** — `critical_spacing_factor`: yataydan < 20° eğik aşağı yüzeylerde ankraj aralığı bu
+  çarpanla küçülür (Formware CriticalSurfaceDensity / NonCriticalSurfaceDensity). Varsayılan 1 (ayrım yok).
+  `_greedy` nokta başına aralık kabul eder.
+- **Arayüz** — Destek paneli: *Tavan sıklığı* (0.3–1 ×) ve *Keskin alt kenarlar* onayı; destek betiklerine
+  isteğe bağlı `creases`, `critical_spacing_factor` (eski betikler varsayılanla açılır; çarpan 0.3–1 denetlenir).
+- **Atlanan** — Formware'in örnekleme desenleri (ızgara/altıgen/iskelet): rastgele + açgözlü seyreltme zaten
+  düzgün aralık veriyor.
+- **Sınır** — Kıvrım açık olduğu için kalibre edilmiş D.va ankraj sayıları keskin sırtlı modellerde artabilir;
+  gerçek baskıyla denenmedi.

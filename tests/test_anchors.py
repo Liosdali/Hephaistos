@@ -72,3 +72,31 @@ def test_project_up_no_hits_does_not_crash():
     box = trimesh.creation.box((2, 2, 2))
     P, N = _project_up(box, np.array([[50.0, 50.0, 0.0]]))   # modelin dışında: çarpma yok
     assert np.isnan(P).all() and np.isnan(N).all()
+
+
+def _knife(length: float = 12.0, z0: float = 5.0) -> trimesh.Trimesh:
+    """Sırtı aşağıda üçgen prizma: yan yüzler yataydan ~70° (çıkıntı değil), alt kenar keskin sırt."""
+    h, w = 4.0, np.tan(np.radians(20)) * 4.0
+    sec = [(0, z0), (-w, z0 + h), (w, z0 + h)]   # (y, z)
+    pts = [(x, y, z) for x in (0, length) for y, z in sec]
+    return trimesh.convex.convex_hull(np.array(pts, float))
+
+
+def test_crease_anchors_on_knife_edge():
+    from hephaistos.core.supports.points import KIND_CREASE
+    m = _knife()
+    on = generate_anchors(m, AnchorSettings(islands=False))
+    off = generate_anchors(m, AnchorSettings(islands=False, creases=False))
+    assert on.count(KIND_CREASE) >= 3 and off.count(KIND_CREASE) == 0
+    cp = on.points[on.kinds == KIND_CREASE]
+    assert np.allclose(cp[:, 1:], [0, 5.0], atol=1e-6)            # sırtın üzerinde
+    assert (np.diff(np.sort(cp[:, 0])) >= 2.0 - 1e-6).all()         # ankraj aralığı korunur
+    assert (on.normals[on.kinds == KIND_CREASE][:, 2] < -0.9).all()  # aşağı bakar
+
+
+def test_critical_flat_surfaces_denser():
+    box = trimesh.creation.box((20, 20, 4))
+    box.apply_translation((0, 0, 8))
+    base = generate_anchors(box, AnchorSettings(islands=False))
+    dense = generate_anchors(box, AnchorSettings(islands=False, critical_spacing_factor=0.6))
+    assert dense.count(KIND_OVERHANG) > base.count(KIND_OVERHANG) * 1.8   # 1/0.6² ≈ 2.8×

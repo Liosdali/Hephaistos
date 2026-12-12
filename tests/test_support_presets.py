@@ -61,3 +61,12 @@ def test_support_panel_script_fills_and_saves(app, tmp_path, monkeypatch):
     assert sp.script.currentData() == pid and P.get(pid)["body_width"] == pytest.approx(1.7)
     sp.reload_presets()
     assert sp.script.findData(pid) >= 0 and sp.script.currentData() == pid
+
+
+def test_preset_carries_crease_and_flat_factor():
+    d = dict(P.get("tango"), creases=False, critical_spacing_factor=0.5)
+    s = P.to_settings(d)
+    assert s.anchors.creases is False and s.anchors.critical_spacing_factor == 0.5
+    assert P.to_settings(P.get("tango")).anchors.creases is True      # eski betik: varsayılan
+    with pytest.raises(ValueError):
+        P.validate(dict(d, id="x", name="x", critical_spacing_factor=0.1))

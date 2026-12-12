@@ -111,7 +111,11 @@ class SupportPanel(QWidget):
         for key, text in BASES:
             self.base_kind.addItem(text, key)
         self.base_thick = _spin(0.2, 3.0, base.thickness, 2, " mm")
-        for label, w in [("Ankraj aralığı", self.spacing), ("Kritik açı", self.angle), ("Uç genişliği", self.tip),
+        self.flat_factor = _spin(0.3, 1.0, a.critical_spacing_factor, 2, " ×")
+        self.flat_factor.setToolTip(f"Neredeyse düz tavanlarda (yataydan < {a.critical_flat_angle:.0f}°) ankraj aralığı "
+                                    "bu çarpanla küçülür → daha sık destek. 1 = ayrım yok.")
+        for label, w in [("Ankraj aralığı", self.spacing), ("Tavan sıklığı", self.flat_factor),
+                         ("Kritik açı", self.angle), ("Uç genişliği", self.tip),
                          ("Gövde genişliği", self.body), ("Z kaldırma", self.lift), ("Taban", self.base_kind),
                          ("Taban kalınlığı", self.base_thick)]:
             form.addRow(label, w)
@@ -120,6 +124,11 @@ class SupportPanel(QWidget):
         self.braces.setToolTip("Uzun dikey çubukları komşularına zikzak çaprazla bağlar; ayrılma sırasında eğilme ve "
                                "kopmayı azaltır (Lychee bracing)")
         lay.addWidget(self.braces)
+        self.creases = QCheckBox("Keskin alt kenarlar (bıçak sırtı)")
+        self.creases.setChecked(a.creases)
+        self.creases.setToolTip("Yan yüzleri dik olduğu için çıkıntı sayılmayan, aşağı bakan keskin sırtlar boyunca "
+                                "destek ekler (Formware 'crease')")
+        lay.addWidget(self.creases)
         self.all_plates = QCheckBox("Tüm plakalardaki nesneler (toplu destek)")
         self.all_plates.setToolTip("Otomatik Destek seçim yerine tüm plakalardaki görünür nesnelere uygulanır")
         self.all_plates.toggled.connect(lambda _on: self.sync())
@@ -183,7 +192,8 @@ class SupportPanel(QWidget):
                 "critical_angle": self.angle.value(), "tip_top_width": self.tip.value(),
                 "body_width": self.body.value(), "z_lift": self.lift.value(),
                 "base_kind": self.base_kind.currentData(), "base_thickness": self.base_thick.value(),
-                "braces": self.braces.isChecked()}
+                "braces": self.braces.isChecked(), "creases": self.creases.isChecked(),
+                "critical_spacing_factor": self.flat_factor.value()}
 
     def apply_preset(self, pid: str) -> None:
         from ..core.supports import presets as P
@@ -198,6 +208,8 @@ class SupportPanel(QWidget):
         self.base_kind.setCurrentIndex(max(0, self.base_kind.findData(d["base_kind"])))
         self.base_thick.setValue(d["base_thickness"])
         self.braces.setChecked(bool(d.get("braces", False)))
+        self.creases.setChecked(bool(d.get("creases", AnchorSettings.creases)))
+        self.flat_factor.setValue(float(d.get("critical_spacing_factor", AnchorSettings.critical_spacing_factor)))
         self.script.setCurrentIndex(max(0, self.script.findData(pid)))
 
     def save_preset(self, name: str) -> str:
@@ -227,7 +239,9 @@ class SupportPanel(QWidget):
         style = self.style_group.checkedButton().property("style")
         return SupportSettings(
             z_lift=self.lift.value(), style=style,
-            anchors=AnchorSettings(spacing=self.spacing.value(), critical_angle=self.angle.value()),
+            anchors=AnchorSettings(spacing=self.spacing.value(), critical_angle=self.angle.value(),
+                                   creases=self.creases.isChecked(),
+                                   critical_spacing_factor=self.flat_factor.value()),
             bars=BarSettings(tip_top_width=self.tip.value(), body_width=self.body.value(),
                              braces=self.braces.isChecked()),
             base=BaseSettings(kind=self.base_kind.currentData(), thickness=self.base_thick.value()))

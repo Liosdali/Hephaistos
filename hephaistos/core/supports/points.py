@@ -18,7 +18,8 @@ from scipy.spatial import cKDTree
 from ..analysis import find_islands, overhang_mask, overhang_severity
 
 KIND_MINIMUM, KIND_ISLAND, KIND_OVERHANG = 0, 1, 2
-KIND_NAMES = {KIND_MINIMUM: "minimum", KIND_ISLAND: "ada", KIND_OVERHANG: "overhang"}
+KIND_CREASE = 4   # 3 = KIND_MANUAL (aşağıda)
+KIND_NAMES = {KIND_MINIMUM: "minimum", KIND_ISLAND: "ada", KIND_OVERHANG: "overhang", KIND_CREASE: "kıvrım"}
 
 
 @dataclass
@@ -54,6 +55,34 @@ class AnchorSettings:
     seed: int = 0
     exclude_faces: np.ndarray | None = None   # bool maske ya da indeks listesi: desteksiz bölge (Tango "mark unsupported area")
     exclude_spheres: list = None              # [(merkez xyz, yarıçap)] fırça ile işaretlenmiş bölgeler
+    creases: bool = True          # aşağı bakan keskin sırtlar (bıçak kenarı): yüzleri dik olsa da desteklenir
+    crease_angle: float = 60.0    # iki yüz normali arası en az açı (°)
+    critical_flat_angle: float = 20.0   # yataydan bu açıdan az eğik aşağı yüzey "kritik" (neredeyse düz tavan)
+    critical_spacing_factor: float = 1.0  # kritik yüzeyde aralık çarpanı (<1 → daha sık); 1 = ayrım yok
+
+
+def crease_points(mesh: trimesh.Trimesh, s: AnchorSettings) -> tuple[np.ndarray, np.ndarray]:
+    """Aşağı bakan keskin sırt kenarları boyunca örnek noktalar ve normalleri (iki yüz normalinin ortası).
+
+    Dışbükey, yüz normalleri arası ≥ crease_angle, normallerin ortası aşağı (z < −0.5) olan kenarlar.
+    Yan yüzler dik (çıkıntı sayılmayan) olsa da sırt kendisi bir çıkıntı çizgisidir. Formware SupportProfile.Crease.
+    """
+    if not len(mesh.face_adjacency):
+        return np.empty((0, 3)), np.empty((0, 3))
+    adj = mesh.face_adjacency
+    bis = mesh.face_normals[adj[:, 0]] + mesh.face_normals[adj[:, 1]]
+    bis /= np.maximum(np.linalg.norm(bis, axis=1, keepdims=True), 1e-12)
+    e = mesh.face_adjacency_edges
+    a, b = mesh.vertices[e[:, 0]], mesh.vertices[e[:, 1]]
+    ok = (mesh.face_adjacency_convex & (mesh.face_adjacency_angles >= np.radians(s.crease_angle))
+          & (bis[:, 2] < -0.5) & (np.minimum(a[:, 2], b[:, 2]) > s.plate_clearance))
+    if not ok.any():
+        return np.empty((0, 3)), np.empty((0, 3))
+    a, b, bis = a[ok], b[ok], bis[ok]
+    k = np.maximum(1, np.ceil(np.linalg.norm(b - a, axis=1) / (s.min_spacing / 2)).astype(int))
+    rep = np.repeat(np.arange(len(a)), k)
+    t = (np.concatenate([np.arange(n) for n in k]) + 0.5) / k[rep]
+    return a[rep] + (b - a)[rep] * t[:, None], bis[rep]
 
 
 def local_minima(mesh: trimesh.Trimesh, clearance: float) -> np.ndarray:
@@ -105,16 +134,18 @@ def project_islands(mesh: trimesh.Trimesh, islands, layer_height: float = 0.05) 
     return P, N
 
 
-def _greedy(points: np.ndarray, taken: list[np.ndarray], spacing: float) -> np.ndarray:
-    """Sırayla gez; seçilmişlere `spacing`'den yakın olanları at. Seçilen indeksleri döner."""
+def _greedy(points: np.ndarray, taken: list[np.ndarray], spacing) -> np.ndarray:
+    """Sırayla gez; seçilmişlere `spacing`'den yakın olanları at. Seçilen indeksleri döner.
+    `spacing` sayı ya da nokta başına dizi (aday kendi aralığıyla sınanır)."""
+    sp = np.broadcast_to(np.asarray(spacing, float), (len(points),))
     base = np.vstack(taken) if taken else np.empty((0, 3))
     tree = cKDTree(base) if len(base) else None
     chosen: list[int] = []
     acc = np.empty((0, 3))
     for i, p in enumerate(points):
-        if tree is not None and tree.query_ball_point(p, spacing, return_length=True):
+        if tree is not None and tree.query_ball_point(p, sp[i], return_length=True):
             continue
-        if len(acc) and np.min(np.einsum("ij,ij->i", acc - p, acc - p)) < spacing * spacing:
+        if len(acc) and np.min(np.einsum("ij,ij->i", acc - p, acc - p)) < sp[i] * sp[i]:
             continue
         acc = np.vstack([acc, p])
         chosen.append(i)
@@ -148,6 +179,15 @@ def generate_anchors(mesh: trimesh.Trimesh, s: AnchorSettings | None = None, isl
                 nrms.append(N[keep])
                 kinds.append(np.full(len(keep), KIND_ISLAND))
 
+    if s.creases:
+        P, N = crease_points(mesh, s)
+        if len(P):
+            order = np.argsort(P[:, 2], kind="stable")
+            keep = _greedy(P[order], pts, s.spacing)
+            pts.append(P[order][keep])
+            nrms.append(N[order][keep])
+            kinds.append(np.full(len(keep), KIND_CREASE))
+
     mask = overhang_mask(mesh, s.critical_angle, s.plate_clearance)
     if mask.any():
         faces = np.nonzero(mask)[0]
@@ -163,7 +203,11 @@ def generate_anchors(mesh: trimesh.Trimesh, s: AnchorSettings | None = None, isl
         sev = overhang_severity(mesh, s.critical_angle)[pick]
         order = np.lexsort((-sev, np.round(P[:, 2], 1)))  # alçaktan yukarı, eşitte daha yatay önce
         P, N = P[order], N[order]
-        keep = _greedy(P, pts, s.spacing)
+        spacing = s.spacing
+        if s.critical_spacing_factor != 1.0:  # neredeyse düz aşağı yüzey (tavan) → farklı sıklık
+            flat = -N[:, 2] > np.cos(np.radians(s.critical_flat_angle))
+            spacing = np.where(flat, s.spacing * s.critical_spacing_factor, s.spacing)
+        keep = _greedy(P, pts, spacing)
         pts.append(P[keep])
         nrms.append(N[keep])
         kinds.append(np.full(len(keep), KIND_OVERHANG))

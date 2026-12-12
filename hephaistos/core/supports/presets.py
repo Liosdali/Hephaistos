@@ -47,6 +47,8 @@ def validate(d: dict) -> None:
     if not (0.8 <= d["spacing"] <= 10 and 10 <= d["critical_angle"] <= 80 and 0.2 <= d["tip_top_width"] <= 2
             and 0.5 <= d["body_width"] <= 4 and 0 <= d["z_lift"] <= 30 and 0.2 <= d["base_thickness"] <= 3):
         raise ValueError("değer panel sınırlarının dışında")
+    if not 0.3 <= float(d.get("critical_spacing_factor", 1.0)) <= 1.0:
+        raise ValueError("tavan sıklığı 0.3–1 olmalı")
 
 
 def presets() -> list[dict]:
@@ -96,7 +98,10 @@ def to_settings(d: dict, base: SupportSettings | None = None) -> SupportSettings
     """Betiği SupportSettings'e uygular (betikte olmayan alanlar `base`'den, yoksa varsayılandan)."""
     s = base or SupportSettings()
     return replace(s, style=d["style"], z_lift=d["z_lift"],
-                   anchors=replace(s.anchors, spacing=d["spacing"], critical_angle=d["critical_angle"]),
+                   anchors=replace(s.anchors, spacing=d["spacing"], critical_angle=d["critical_angle"],
+                                   creases=bool(d.get("creases", s.anchors.creases)),
+                                   critical_spacing_factor=float(d.get("critical_spacing_factor",
+                                                                       s.anchors.critical_spacing_factor))),
                    bars=replace(s.bars, tip_top_width=d["tip_top_width"], body_width=d["body_width"],
                                 braces=bool(d.get("braces", False))),
                    base=replace(s.base, kind=d["base_kind"], thickness=d["base_thickness"]))
