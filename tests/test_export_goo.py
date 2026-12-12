@@ -244,3 +244,26 @@ def test_goo_preview_is_rendered_3d(tmp_path):
     g = goo.GooFile.read(tmp_path / "p.goo")
     big = goo.preview_to_rgb(g.big_preview, goo.BIG_PREVIEW)
     assert big.shape == (290, 290, 3) and (big.sum(axis=2) > 200).sum() > 5000
+
+
+def test_pixel_dim_keeps_walls_full():
+    from hephaistos.core.slicing.export_goo import _offset_kernel, pixel_dim
+    bm = np.zeros((100, 100), np.uint8)
+    bm[10:90, 10:90] = 255
+    out = pixel_dim(bm, 25, _offset_kernel(0.2, (0.02, 0.02)))     # duvar 10 px
+    assert out[50, 50] == 191 and out[12, 50] == 255 and out[5, 50] == 0
+    thin = np.zeros((100, 100), np.uint8)
+    thin[40:50, 10:90] = 255                                          # duvardan ince: hiç karartılmaz
+    assert (pixel_dim(thin, 25, _offset_kernel(0.2, (0.02, 0.02))) == thin).all()
+
+
+def test_pixel_dimming_in_export_skips_bottom(tmp_path):
+    box = trimesh.creation.box((10, 10, 2))
+    box.apply_translation((50, 40, 1))
+    r = profiles.resin()
+    r.data["pixel_dimming"] = {"pct": 20, "wall_mm": 0.5}
+    export_goo(box, tmp_path / "d.goo", resin=r)
+    g = goo.GooFile.read(tmp_path / "d.goo")
+    top, bottom = g.layer_bitmap(30), g.layer_bitmap(0)
+    assert top.max() == 255 and (top == 204).sum() > 0.6 * (top > 0).sum()   # iç %20 karartılmış
+    assert set(np.unique(bottom)) <= {0, 255}                               # alt katman tam güç

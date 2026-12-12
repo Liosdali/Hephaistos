@@ -38,11 +38,14 @@ RESIN_FIELDS = [
     (("shrinkage_pct", "y"), "Büzülme Y", "%", 0, 10, 2),
     (("shrinkage_pct", "z"), "Büzülme Z", "%", 0, 10, 2),
     (("z_bleed", "depth_mm"), "Z sızma telafisi", "mm", 0, 0.5, 3),
+    (("pixel_dimming", "pct"), "Piksel karartma", "%", 0, 60, 0),
+    (("pixel_dimming", "wall_mm"), "Karartma duvarı", "mm", 0.2, 5, 2),
 ]
 # profilde yoksa varsayılanla gösterilip kaydedilen alanlar (diğerleri profilde yoksa atlanır)
 OPTIONAL_DEFAULTS = {("xy_compensation", "outer_mm"): 0.0, ("xy_compensation", "hole_mm"): 0.0,
                      ("shrinkage_pct", "x"): 0.0, ("shrinkage_pct", "y"): 0.0, ("shrinkage_pct", "z"): 0.0,
-                     ("z_bleed", "depth_mm"): 0.0}
+                     ("z_bleed", "depth_mm"): 0.0,
+                     ("pixel_dimming", "pct"): 0.0, ("pixel_dimming", "wall_mm"): 1.0}
 
 
 def _get(d, path):

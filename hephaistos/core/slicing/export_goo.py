@@ -90,6 +90,17 @@ def xy_compensate(bm: np.ndarray, outer_mm: float, hole_mm: float, px: tuple[flo
     return out
 
 
+def pixel_dim(bm: np.ndarray, pct: float, kernel) -> np.ndarray:
+    """Piksel karartma (Formware PixelDimming): kenardan duvar kalınlığından içerideki pikseller %pct karartılır.
+    Kenar (duvar) tam güçte kalır; kalın iç bölgede ışık/ısı ve büzülme gerilimi azalır. Gri bitmap'te çalışır."""
+    inner = cv2.erode((bm > 0).astype(np.uint8), kernel) > 0
+    if not inner.any():
+        return bm
+    out = bm.copy()
+    out[inner] = np.minimum(out[inner], int(round(255 * (1 - pct / 100.0))))
+    return out
+
+
 def shrinkage_scaled(mesh: trimesh.Trimesh, resin) -> trimesh.Trimesh | None:
     """Reçine büzülmesi telafisi: profilde `shrinkage_pct: {x, y, z}` (% büzülme) varsa mesh 1/(1−p) ile büyütülür.
 
@@ -191,6 +202,10 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     xy = resin.get("xy_compensation") or {}
     xy_outer, xy_hole = float(xy.get("outer_mm", 0.0)), float(xy.get("hole_mm", 0.0))
 
+    pdim = resin.get("pixel_dimming") or {}
+    pd_pct = float(pdim.get("pct", 0.0))
+    pd_kernel = _offset_kernel(float(pdim.get("wall_mm", 1.0)), px) if pd_pct > 0 else None
+    pd_start = resin["bottom_layers"] if pdim.get("skip_bottom", True) else 0
     zb = resin.get("z_bleed") or {}
     zk = int(round(float(zb.get("depth_mm", 0.0)) / lh))
     zb_start = max(zk, int(zb.get("skip_layers", resin["bottom_layers"])))
@@ -206,6 +221,8 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     def finish(i: int, bm: np.ndarray) -> bytes:
         if ef_layers and i < ef_layers and ef_px > 0:  # fil ayağı telafisi: alt katmanları içe aşındır
             bm = cv2.erode(bm, ef_kernel)
+        if pd_kernel is not None and i >= pd_start:
+            bm = pixel_dim(bm, pd_pct, pd_kernel)
         on_pixels[i] = int(np.count_nonzero(bm))
         if i % 4 == 0:
             footprint[:] |= cv2.resize(bm, (fw, fh), interpolation=cv2.INTER_AREA) > 0

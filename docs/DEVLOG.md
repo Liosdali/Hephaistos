@@ -711,3 +711,12 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Atlanan** — Formware `ShallowParts`: adından ne ölçtüğü belli değil. Ölü bölge/plaka uyarısı: *Baskı hacmi*
   denetimi zaten var.
 - **Sınır** — 5000 mm² eşiği varsayım (Saturn 3 Ultra plakasının ~%19'u); baskıyla kalibre edilmedi.
+
+## 2026-12-12 — Formware karşılaştırması 11: piksel karartma
+- **Ne** — `export_goo.pixel_dim`: kenardan `wall_mm` içerideki pikseller %`pct` karartılır (255·(1−p)); duvar tam
+  güçte kalır, duvardan ince kesitlere dokunulmaz. Reçine profili `pixel_dimming: {pct, wall_mm, skip_bottom}`;
+  alt katmanlar varsayılan atlanır (tutunma tam güç ister). XY telafisi, fil ayağı ve Z-bleed'den sonra uygulanır.
+  Plaka Tanımları: *Piksel karartma* (%) ve *Karartma duvarı* (mm). Varsayılan kapalı. Formware `PixelDimming*`.
+- **Doğrulanmadı** — Kenar yumuşatma kapalıyken GOO başlığında AA seviyesi 0; Saturn 3 Ultra firmware'inin gri
+  pikselleri kısık güçle mi pozladığı yoksa eşiklediği bilinmiyor. Önce kalibrasyon parçasıyla denenmeli.
+  Formware'in ızgara deseni (`PixelDimmingUseGrid`) yok.
