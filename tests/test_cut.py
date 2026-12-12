@@ -402,3 +402,29 @@ def test_cut_panel_closed_path_mode(tmp_path):
     assert len(new) == 2 and cp.settings().path is None and not cp.draw.isChecked()
     cp.cut_mode.setCurrentIndex(cp.cut_mode.findData("plane"))
     assert cp._conn_box.isVisibleTo(cp) and not cp.draw.isVisibleTo(cp)
+
+
+def _cube_path_cut(path, **kw):
+    box = trimesh.creation.box((20, 20, 20))
+    return cut(box, CutSettings(axis="z", offset=0.0, connector="none", path=[(x, y, 0.0) for x, y in path], **kw))
+
+
+def test_path_end_jitter_does_not_turn_the_cut():
+    a, b = _cube_path_cut([(-30, 0), (5, 0), (5.05, 0.08)]).parts
+    assert a.volume == pytest.approx(4000, rel=0.01) and b.volume == pytest.approx(4000, rel=0.01)
+
+
+def test_self_intersecting_paths_are_rejected():
+    with pytest.raises(ValueError, match="kendini kesiyor"):
+        _cube_path_cut([(5, -30), (5, 5), (-5, 5), (-5, -3), (3, -3)])
+    with pytest.raises(ValueError, match="kendini kesiyor"):
+        _cube_path_cut([(-5, -5), (5, 5), (5, -5), (-5, 5)], path_closed=True)
+
+
+def test_duplicate_points_and_oversized_gap_give_clear_errors():
+    with pytest.raises(ValueError, match="nokta"):
+        _cube_path_cut([(0, 0), (0, 0)])
+    r = _cube_path_cut([(-3, -3), (-3, -3), (3, -3), (3, 3)], path_closed=True)
+    assert r.parts[0].volume == pytest.approx(0.5 * 36 * 20, rel=0.01)
+    with pytest.raises(ValueError, match="boşluğu"):
+        _cube_path_cut([(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)], path_closed=True, cut_gap=2.0)

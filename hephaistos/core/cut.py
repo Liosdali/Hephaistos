@@ -285,6 +285,9 @@ def connector_preview(mesh: trimesh.Trimesh, s: CutSettings) -> list[trimesh.Tri
         return []
 
 
+MIN_STEP = 0.5   # mm: çizgi noktaları arasında en kısa adım (uç titremesi kesim yönünü çevirmesin)
+
+
 def chaikin(pts: np.ndarray, closed: bool, iters: int = 3) -> np.ndarray:
     """Köşe kesme yumuşatması; açık çizgide uç noktalar korunur."""
     for _ in range(iters):
@@ -300,12 +303,16 @@ def _path_region(q2: np.ndarray, closed: bool, R: float):
     from shapely.geometry import LineString, Polygon, Point, box
     from shapely.ops import split
     if closed:
-        poly = Polygon(q2).buffer(0)
-        if poly.is_empty:
+        poly = Polygon(q2)
+        if not poly.exterior.is_simple:          # papyon: buffer(0) bir yarısını sessizce atardı
+            raise ValueError("Kapalı şekil kendini kesiyor. Noktaları kenarlar kesişmeyecek sırayla koyun.")
+        if not poly.is_valid or poly.area < 1e-9:
             raise ValueError("Kapalı şekil alan oluşturmuyor (noktalar aynı çizgide).")
         return poly
     d0, d1 = q2[1] - q2[0], q2[-1] - q2[-2]
     ext = np.vstack([q2[0] - d0 / np.linalg.norm(d0) * 3 * R, q2, q2[-1] + d1 / np.linalg.norm(d1) * 3 * R])  # kareyi aşar
+    if not LineString(ext).is_simple:            # uzatılmış uçlar dahil: yanlış bölge ve bozuk parça olurdu
+        raise ValueError("Çizgi kendini kesiyor (uçlar kendiliğinden uzatılır). Çizgiyi açık ve kesişmesiz çizin.")
     pieces = list(split(box(-R, -R, R, R), LineString(ext)).geoms)
     if len(pieces) < 2:
         raise ValueError("Çizgi kesme alanını ikiye bölmüyor (kendini kesiyor olabilir).")
@@ -329,20 +336,28 @@ def _extrude_region(region, u, v, n, o, R: float):
 def _path_cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     """Çizgi / kapalı şekil kesim: düzlemdeki çizgi normal boyunca modelin tamamını geçen bir perde olur."""
     pts = np.asarray(s.path, float)
-    if len(pts) < (3 if s.path_closed else 2):
-        raise ValueError(f"Çizgi kesim için en az {3 if s.path_closed else 2} nokta gerekli.")
     n, o = plane(s)
     u = np.cross(n, [0.0, 0.0, 1.0] if abs(n[2]) < 0.9 else [1.0, 0.0, 0.0])
     u /= np.linalg.norm(u)
     v = np.cross(n, u)
-    q2 = np.c_[(pts - o) @ u, (pts - o) @ v]
-    q2 = q2[np.r_[True, np.linalg.norm(np.diff(q2, axis=0), axis=1) > 1e-6]]   # çift tıkları at
+    keep = []                                    # çift tık / titreme: öncekine MIN_STEP'ten yakın noktalar atılır
+    for q in np.c_[(pts - o) @ u, (pts - o) @ v]:
+        if not keep or np.linalg.norm(q - keep[-1]) > MIN_STEP:
+            keep.append(q)
+    if s.path_closed and len(keep) > 1 and np.linalg.norm(keep[-1] - keep[0]) <= MIN_STEP:
+        keep.pop()
+    need = 3 if s.path_closed else 2
+    if len(keep) < need:
+        raise ValueError(f"Çizgi kesim için birbirinden ayrı en az {need} nokta gerekli.")
+    q2 = np.asarray(keep)
     if s.path_smooth and len(q2) >= 3:
         q2 = chaikin(q2, s.path_closed)
     man = _manifold_or_repair(mesh)
     R = 2 * (float(np.linalg.norm(mesh.extents)) + float(np.abs(q2).max()) + float(np.linalg.norm(mesh.centroid - o)))
     region = _path_region(q2, s.path_closed, R)
     g = s.cut_gap
+    if g and region.buffer(-g / 2).is_empty:
+        raise ValueError(f"Yüz boşluğu ({g:g} mm) kapalı şekilden büyük; boşluğu küçültün.")
     a = man ^ _extrude_region(region.buffer(-g / 2) if g else region, u, v, n, o, R)
     b = man - _extrude_region(region.buffer(g / 2) if g else region, u, v, n, o, R)
     if a.is_empty() or b.is_empty():
