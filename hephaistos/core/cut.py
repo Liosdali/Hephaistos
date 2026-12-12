@@ -183,17 +183,10 @@ def _lay_flat(part: trimesh.Trimesh, face_dir) -> trimesh.Trimesh:
     return part
 
 
-def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
-    """Dünya koordinatındaki mesh'i keser. Parçalardan biri boşsa (düzlem modeli kesmiyor) ValueError."""
-    n, o = plane(s)
-    man = _manifold_or_repair(mesh)
-    off = float(np.dot(n, o))
+def _connectors(mesh, s: CutSettings, n, o, off: float):
+    """Bağlantı geometrisi (manifold): pim noktaları, (çıkıntı, boşluk) çiftleri, (yuva, ayrı pim) çiftleri, bilgi notu."""
     g = s.cut_gap
-    pos = man.split_by_plane(n.tolist(), off + g / 2)[0]
-    neg = man.split_by_plane(n.tolist(), off - g / 2)[1]
-    if pos.is_empty() or neg.is_empty():
-        raise ValueError("Kesme düzlemi modeli kesmiyor")
-    pts, pins, note = [], [], ""
+    pts, holes, note = [], [], ""
     if s.connector in ("pin", "plug"):
         pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
@@ -218,16 +211,46 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
         if regions > 1:
             note = (f"Ray kesitte {regions} ayrı bölgeden geçiyor (ör. içi boş parça); her bölgede ayrı oyuk "
                     "ve çıkıntı açılır.")
+    if s.connector == "pin":
+        for p in pts:
+            holes.append((_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, h_taper),
+                          _prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper)))
+    return pts, males, holes, side, note
+
+
+def connector_preview(mesh: trimesh.Trimesh, s: CutSettings) -> list[trimesh.Trimesh]:
+    """Kesmeden önce gösterilecek pim/çıkıntı/ray şekilleri (dünya koordinatı, modelle kırpılmış).
+    Önizleme hata vermez: geçersiz ayarda boş liste (hata mesajı Kes'e basınca gösterilir)."""
+    try:
+        n, o = plane(s)
+        man = _manifold_or_repair(mesh)
+        _pts, males, holes, _side, _note = _connectors(mesh, s, n, o, float(np.dot(n, o)))
+        out = [_from_manifold(peg ^ man) for peg, _ in males] + [_from_manifold(pin) for _, pin in holes]
+        return [m for m in out if len(m.faces)]
+    except ValueError:
+        return []
+
+
+def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
+    """Dünya koordinatındaki mesh'i keser. Parçalardan biri boşsa (düzlem modeli kesmiyor) ValueError."""
+    n, o = plane(s)
+    man = _manifold_or_repair(mesh)
+    off = float(np.dot(n, o))
+    g = s.cut_gap
+    pos = man.split_by_plane(n.tolist(), off + g / 2)[0]
+    neg = man.split_by_plane(n.tolist(), off - g / 2)[1]
+    if pos.is_empty() or neg.is_empty():
+        raise ValueError("Kesme düzlemi modeli kesmiyor")
+    pts, males, holes, side, note = _connectors(mesh, s, n, o, off)
+    pins = []
     for peg, clr in males:
         if side > 0:
             pos, neg = _move_material(pos, neg, peg, clr, man)
         else:
             neg, pos = _move_material(neg, pos, peg, clr, man)
-    if s.connector == "pin":
-        for p in pts:
-            hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, h_taper)
-            pos, neg = pos - hole, neg - hole
-            pins.append(_from_manifold(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper)))
+    for hole, pin in holes:
+        pos, neg = pos - hole, neg - hole
+        pins.append(_from_manifold(pin))
     a, b = _from_manifold(pos), _from_manifold(neg)
     if s.lay_flat:
         # çıkıntı taşıyan parça kesik yüzü yukarı yatar (çıkıntı plakaya gömülmesin)

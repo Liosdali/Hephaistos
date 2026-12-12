@@ -222,7 +222,7 @@ class CutPanel(QWidget):
 
     def __init__(self, win: "MainWindow"):
         super().__init__()
-        from PySide6.QtCore import Qt
+        from PySide6.QtCore import Qt, QTimer
         from PySide6.QtWidgets import QCheckBox, QSlider
         self.win = win
         lay = QVBoxLayout(self)
@@ -257,16 +257,17 @@ class CutPanel(QWidget):
         f.addRow("Eğim X", self.tilt_x)
         f.addRow("Eğim Y", self.tilt_y)
         lay.addLayout(f)
-        con = QHBoxLayout()
-        con.addWidget(QLabel("Bağlantı"))
+        from PySide6.QtWidgets import QGridLayout
+        con = QGridLayout()                       # 4 seçenek tek satıra sığmıyor: 2×2
+        con.addWidget(QLabel("Bağlantı"), 0, 0)
         self.connector = QButtonGroup(self)
         for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim"), ("plug", "Geçme"), ("dovetail", "Kırlangıç")]):
             r = QRadioButton(t)
             r.setProperty("conn", k)
             r.setChecked(k == "pin")
             self.connector.addButton(r, i)
-            con.addWidget(r)
-        con.addStretch(1)
+            con.addWidget(r, i // 2, 1 + i % 2)
+        con.setColumnStretch(3, 1)
         lay.addLayout(con)
         g = QFormLayout()
         g.setFieldGrowthPolicy(QFormLayout.FieldsStayAtSizeHint)
@@ -307,8 +308,16 @@ class CutPanel(QWidget):
         self.info.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
         lay.addWidget(self.info)
         self._sync_lock = False
-        self.connector.idClicked.connect(lambda _i: self._connector_changed())
+        self.connector.idClicked.connect(lambda _i: (self._connector_changed(), self._preview()))
         self.pin_shape.currentIndexChanged.connect(lambda _i: self._shape_changed())
+        # bağlantı önizlemesi boolean ister: kaydırırken her adımda değil, durunca hesaplanır
+        self._conn_timer = QTimer(self, singleShot=True, interval=250)
+        self._conn_timer.timeout.connect(self._preview_connectors)
+        for w in (self.pin_d, self.pin_depth, self.tol, self.taper, self.cut_gap, self.dovetail_width,
+                  self.dovetail_depth, self.dovetail_angle):
+            w.valueChanged.connect(lambda _v: self._preview())
+        for w in (self.pin_shape, self.plug_side):
+            w.currentIndexChanged.connect(lambda _i: self._preview())
         self._connector_changed()
         self.axis.idClicked.connect(lambda _i: self._axis_changed())
         self.pos.valueChanged.connect(self._slider_moved)
@@ -326,7 +335,7 @@ class CutPanel(QWidget):
     def _shape_changed(self) -> None:
         # köşeli pimde Ø çevrel çaptır (Ø3 kare ≈ 2.1 mm kenar)
         poly = self.pin_shape.currentData() != "circle"
-        self._conn_form.labelForField(self.pin_d).setText("Pim Ø (köşeden köşe)" if poly else "Pim Ø")
+        self._conn_form.labelForField(self.pin_d).setText("Pim Ø (köşe)" if poly else "Pim Ø")
 
     def _connector_changed(self) -> None:
         conn = self.connector.checkedButton().property("conn")
@@ -392,6 +401,14 @@ class CutPanel(QWidget):
         c = (lo + hi) / 2
         c = c - np.dot(c - o, n) * n                     # nesne merkezinin düzleme izdüşümü
         vp.show_plane(c, n, float(np.linalg.norm(hi - lo)) * 1.2, objs[0].plate)
+        self._conn_timer.start()
+
+    def _preview_connectors(self) -> None:
+        vp, objs = self.win.viewport, self.objects()
+        if not vp or not objs or self.isHidden():
+            return
+        from ..core.cut import connector_preview
+        vp.show_connectors(connector_preview(objs[0].world_mesh(), self.settings()), objs[0].plate, objs[0].id)
 
     def hideEvent(self, e) -> None:
         if self.win.viewport:

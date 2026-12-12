@@ -37,6 +37,7 @@ class Viewport(QtInteractor):
         self._obj_plate: dict[int, int] = {}
         self._sigs: dict[int, object] = {}
         self._selected: set = set()
+        self._see_through = None       # Kes önizlemesi: bu nesne yarı saydam, içindeki bağlantılar görünsün
         self.plate_count = 1
         self.active_plate = 0
         self.on_plate_clicked = None              # callback(plaka): başka plakanın zeminine tıklandı
@@ -485,8 +486,26 @@ class Viewport(QtInteractor):
                       color=theme.ACCENT, opacity=0.35, pickable=False, name="cut_plane", reset_camera=False)
         self.render()
 
+    def show_connectors(self, meshes, plate: int = 0, oid: int | None = None) -> None:
+        """Kes aracı önizlemesi: açılacak pim/çıkıntı/ray şekilleri (dünya → plaka görünümü)."""
+        self.remove_actor("cut_conn", render=False)
+        see = oid if meshes else None
+        if self._see_through != see:
+            self._see_through = see
+            self._restyle_objects()
+        if meshes:
+            m = trimesh.util.concatenate(meshes)
+            m.apply_translation((self.plate_offset(plate), 0.0, 0.0))
+            self.add_mesh(to_pv(m), color=theme.ACCENT, opacity=0.9, pickable=False, name="cut_conn",
+                          reset_camera=False)
+        self.render()
+
     def clear_plane(self) -> None:
-        self.remove_actor("cut_plane")
+        self.remove_actor("cut_plane", render=False)
+        if self._see_through is not None:
+            self._see_through = None
+            self._restyle_objects()
+        self.remove_actor("cut_conn")
 
     def _go(self, to: Turntable, animate: bool) -> None:
         if animate:
@@ -541,6 +560,8 @@ class Viewport(QtInteractor):
             return
         on = self._obj_plate.get(oid, 0) == self.active_plate
         op = 1.0 if on else theme.DIM_OPACITY
+        if oid == self._see_through:
+            op = min(op, 0.35)
         a = acts[0]
         if not (a.mapper is not None and a.mapper.scalar_visibility):
             a.prop.color = (theme.MODEL_SELECTED if oid in self._selected else theme.MODEL) if on else theme.MODEL_DIM

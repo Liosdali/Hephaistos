@@ -178,9 +178,7 @@ def _cut_panel(tmp_path):
 
 
 def _pick_conn(cp, conn):
-    b = next(b for b in cp.connector.buttons() if b.property("conn") == conn)
-    b.setChecked(True)
-    cp._connector_changed()
+    next(b for b in cp.connector.buttons() if b.property("conn") == conn).click()
 
 
 def test_cut_panel_plug_side_choice(tmp_path):
@@ -226,3 +224,35 @@ def test_cut_panel_polygon_pin_label_says_corner(tmp_path):
     assert lbl.text() == "Pim Ø"
     cp.pin_shape.setCurrentIndex(cp.pin_shape.findData("square"))
     assert "köşe" in lbl.text()
+
+
+@pytest.mark.parametrize("conn,count", [("none", 0), ("pin", 1), ("plug", 1), ("dovetail", 1)])
+def test_connector_preview_shapes(conn, count):
+    from hephaistos.core.cut import connector_preview
+    c = _cyl()
+    shapes = connector_preview(c, CutSettings(axis="z", offset=30.0, connector=conn, max_pins=1))
+    assert len(shapes) == count
+    for m in shapes:
+        assert m.is_watertight and m.bounds[0][2] < 30.0 + 1e-6 or m.bounds[1][2] > 30.0
+        assert np.all(m.bounds[0] >= c.bounds[0] - 1e-6) and np.all(m.bounds[1] <= c.bounds[1] + 1e-6)
+
+
+def test_connector_preview_swallows_errors():
+    from hephaistos.core.cut import connector_preview
+    assert connector_preview(_cyl(), CutSettings(axis="z", offset=200.0)) == []
+    assert connector_preview(_cyl(), CutSettings(axis="z", offset=30.0, pin_d=40.0)) == []
+
+
+def test_cut_panel_previews_connectors(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+
+    class VP:
+        conn = None
+        def show_plane(self, *a): pass
+        def clear_plane(self): pass
+        def show_connectors(self, meshes, plate=0, oid=None): self.conn = meshes
+    w.viewport = VP()
+    _pick_conn(cp, "dovetail")
+    assert cp._conn_timer.isActive()
+    cp._preview_connectors()
+    assert len(w.viewport.conn) == 1
