@@ -110,3 +110,32 @@ def test_array_line_adds_spaced_anchors_in_one_step(app, tmp_path):
     w.undo()
     assert len(o.anchors) == n0                                         # tek geri-al adımı
     w.close()
+
+
+def test_linked_copies_receive_manual_edit(app, tmp_path):
+    from hephaistos.core.arrange import duplicate, linked_copies
+    w = MainWindow(use_3d=False)
+    w.load_paths([_t_model(tmp_path)])
+    o = w.scene.objects[0]
+    w.on_tool("support")
+    sp = w.support_panel
+    sp.run()
+    from hephaistos.core.commands import AddObjects
+    copy = duplicate(o, 1)[0]
+    assert copy.anchors is o.anchors                                   # kopya düzenlenebilir kalır
+    copy.matrix = T.translate(copy, (40, 0, 0))
+    w.history.push(AddObjects(w.scene, [copy], "çoğalt"))
+    assert [x for x, _ in linked_copies(o, w.scene.objects)] == [copy]
+    n0 = len(o.anchors)
+    sp.link_copies.setChecked(True)
+    lo, hi = T._bounds(o)
+    target = np.array([(lo[0] + hi[0]) / 2 + 1.0, (lo[1] + hi[1]) / 2 + 1.5, lo[2] + 10.0])
+    assert sp.add_point(target) == n0 + 1
+    assert len(copy.anchors) == n0 + 1 and copy.supports is not None
+    shift = copy.world_bounds().mean(axis=0) - o.world_bounds().mean(axis=0)
+    assert np.allclose(shift, [40, 0, 0], atol=1e-6)                   # aynı kaldırma, XY'de ötelenmiş
+    assert np.allclose(copy.supports.bounds - o.supports.bounds, [[40, 0, 0], [40, 0, 0]], atol=1e-6)
+    assert w.history.history()[-1].endswith("(+1 kopya)")
+    w.undo()
+    assert len(copy.anchors) == n0 and len(o.anchors) == n0            # tek geri-al adımı
+    w.close()

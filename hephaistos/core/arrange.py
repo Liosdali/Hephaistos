@@ -251,7 +251,22 @@ def overlaps(objs: list[SceneObject], tol: float = 1e-6) -> bool:
 
 
 def duplicate(o: SceneObject, count: int) -> list[SceneObject]:
-    """Nesnenin `count` kopyası (aynı mesh paylaşılır, matris kopyalanır)."""
+    """Nesnenin `count` kopyası (aynı mesh paylaşılır = bağlı kopya, matris kopyalanır). Temas noktaları (yerel)
+    da taşınır: kopyanın desteği düzenlenebilir kalır."""
     return [SceneObject(f"{o.name} ({i + 2})", o.mesh, o.matrix.copy(), plate=o.plate,
-                        supports=None if o.supports is None else o.supports.copy())
+                        supports=None if o.supports is None else o.supports.copy(), anchors=o.anchors)
             for i in range(count)]
+
+
+def linked_copies(o: SceneObject, objs: list[SceneObject], tol: float = 1e-6) -> list[tuple[SceneObject, np.ndarray]]:
+    """Bağlı kopyalar (Formware FLinkedCopy): aynı mesh'i paylaşan, aynı dönüş/ölçekteki diğer nesneler ve
+    o'dan onlara götüren XY ötelemesi (kopya o'nun Z kaldırmasını alır, taban plakada kalır). Döndürülmüş ya da
+    ölçeklenmiş ya da kilitli kopya bağlı sayılmaz."""
+    out = []
+    for x in objs:
+        if x is o or x.mesh is not o.mesh or x.locked:
+            continue
+        if np.allclose(x.matrix[:3, :3], o.matrix[:3, :3], atol=tol):
+            d = x.matrix[:3, 3] - o.matrix[:3, 3]
+            out.append((x, tf.translation_matrix((d[0], d[1], 0.0))))
+    return out

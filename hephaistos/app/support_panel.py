@@ -142,6 +142,10 @@ class SupportPanel(QWidget):
         self.creases.setToolTip("Yan yüzleri dik olduğu için çıkıntı sayılmayan, aşağı bakan keskin sırtlar boyunca "
                                 "destek ekler (Formware 'crease')")
         lay.addWidget(self.creases)
+        self.link_copies = QCheckBox("Elle düzenlemeyi kopyalara da uygula")
+        self.link_copies.setToolTip("Çoğaltılmış (aynı modeli paylaşan, aynı yönde) nesnelere aynı destek ötelenerek "
+                                    "uygulanır; onların kendi desteğinin üzerine yazar (Formware linked copy)")
+        lay.addWidget(self.link_copies)
         self.all_plates = QCheckBox("Tüm plakalardaki nesneler (toplu destek)")
         self.all_plates.setToolTip("Otomatik Destek seçim yerine tüm plakalardaki görünür nesnelere uygulanır")
         self.all_plates.toggled.connect(lambda _on: self.sync())
@@ -562,8 +566,21 @@ class SupportPanel(QWidget):
             return len(job["anchors"])
         if not any(x is o for x in self.win.scene.objects) or not np.allclose(o.matrix, job["matrix"]):
             return len(job["anchors"])  # hesaplama sürerken nesne değişti: eski sonucu uygulama
-        self.win.history.push(SetSupports([o], [r["matrix"]], [r["mesh"]], r["text"], new_anchors=[r["local"]]))
+        objs, mats, sups, ancs = [o], [r["matrix"]], [r["mesh"]], [r["local"]]
+        links = []
+        if self.link_copies.isChecked():     # bağlı kopyalar: aynı destek, ötelenerek (tek geri-al adımı)
+            from ..core.arrange import linked_copies
+            links = linked_copies(o, self.win.scene.objects)
+            for x, D in links:
+                objs.append(x)
+                mats.append(D @ r["matrix"])
+                sups.append(None if r["mesh"] is None else r["mesh"].copy().apply_transform(D))
+                ancs.append(r["local"])
+        text = r["text"] + (f" (+{len(links)} kopya)" if links else "")
+        self.win.history.push(SetSupports(objs, mats, sups, text, new_anchors=ancs))
         self._set_islands(o, r["islands"])
+        for x, _ in links:               # adaları o'nun dünya konumunda: kopyalar doğrulanmamış kalır
+            self._store_paths(x, x.anchors, r.get("paths"))
         self._store_paths(o, o.anchors, r.get("paths"))
         self._show_anchor_points()
         self._refresh_selection()

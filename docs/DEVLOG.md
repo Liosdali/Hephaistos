@@ -728,3 +728,13 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   Profil doğrulaması: ≥ 2×2 ızgara, points_x·points_y pozitif değer. Formware `LightMask*`.
 - **Sınır** — Ölçüm verisi gerektirir (UV ölçer, ekran ızgarası); yerleşik profillerde yok, arayüz alanı yok.
   Piksel karartmadaki gibi AA kapalıyken gri pozlamanın firmware'de çalıştığı doğrulanmadı.
+
+## 2026-12-12 — Formware karşılaştırması 13: bağlı kopyalar
+- **Çoğalt** — `arrange.duplicate` artık temas noktalarını (yerel) da taşır: kopyanın desteği düzenlenebilir kalır
+  (önceden `anchors` None kalıyor, kopyada Destek düzenle kapalıydı).
+- **Bağlı kopya** — `arrange.linked_copies`: aynı mesh nesnesini paylaşan (Çoğalt'ın ürettiği), aynı dönüş/ölçekte,
+  kilitsiz nesneler. Destek panelinde *Elle düzenlemeyi kopyalara da uygula*: düzenleme sonucu (destek mesh'i,
+  temas noktaları, matris) XY'de ötelenerek kopyalara da yazılır; kopya asılla aynı Z kaldırmasını alır. Tek
+  geri-al adımı ("… (+N kopya)"). Varsayılan kapalı: kopyanın kendi desteğinin üzerine yazar. Formware `FLinkedCopy`.
+- **Sınır** — Kopyaların ada doğrulaması yapılmaz (asılın adaları dünya konumunda): kopyalar *doğrulanmadı* görünür.
+  Döndürülmüş kopya bağlı sayılmaz. Otomatik Destek (toplu) her nesneyi ayrı hesaplar, bağlantı kullanmaz.
