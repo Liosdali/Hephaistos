@@ -45,3 +45,28 @@ def test_badge_and_menu(tmp_path):
     m.close()
     w._fit_action("repair")
     assert w.show_thin and w.tool_panel.title.text() == "Otomatik Onar"
+
+
+def test_collision_uses_true_footprint():
+    import numpy as np
+    from hephaistos.core.printability import colliding_pairs
+    ring = trimesh.creation.annulus(r_min=8, r_max=12, height=3)
+    ring.apply_translation((50, 50, 1.5))
+    inner = trimesh.creation.box((6, 6, 6)); inner.apply_translation((50, 50, 3))      # delikte: çakışmaz
+    hit = trimesh.creation.box((6, 6, 6)); hit.apply_translation((60, 50, 3))          # halka duvarında
+    far = trimesh.creation.box((6, 6, 6)); far.apply_translation((90, 50, 3))
+    objs = [SceneObject("halka", ring), SceneObject("iç", inner), SceneObject("duvar", hit), SceneObject("uzak", far)]
+    assert colliding_pairs(objs) == [("halka", "duvar")]
+    other = SceneObject("öbür plaka", hit.copy(), np.eye(4), plate=1)
+    assert colliding_pairs([objs[0], other]) == []                                     # farklı plaka
+    c = {x.key: x for x in run_checks(objs, [True] * 4, None, None)}
+    assert c["collision"].ok is False and "halka ↔ duvar" in c["collision"].text and c["collision"].tool == "arrange"
+
+
+def test_large_cross_section_check():
+    box = trimesh.creation.box((10, 10, 10)); box.apply_translation((50, 50, 5))
+    o = [SceneObject("k", box)]
+    big = {x.key: x for x in run_checks(o, [True], None, {"jumps": [], "max_area_mm2": 9000.0, "max_layer": 12})}
+    assert big["large_area"].ok is False and "katman 12" in big["large_area"].text and big["large_area"].tool == "orient"
+    ok = {x.key: x for x in run_checks(o, [True], None, {"jumps": [], "max_area_mm2": 900.0, "max_layer": 3})}
+    assert ok["large_area"].ok and "large_area" not in {x.key for x in run_checks(o, [True], None, None)}

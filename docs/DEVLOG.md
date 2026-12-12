@@ -701,3 +701,13 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Bedel** — 327k yüzlü nesne başına ~0.9 s (4 döndürme); Diz arka planda çalışır.
 - **Sınır** — 1 mm ızgara: aralık ±1 mm yuvarlanır. `overlaps()` sınır kutusuna baktığı için iç içe dizilmiş
   (halka + içindeki parça) nesneleri çakışık sayar (yalnız testlerde kullanılıyor). Destekli nesne döndürülmez.
+
+## 2026-12-12 — Formware karşılaştırması 10: çakışma ve büyük kesit denetimi
+- **Çakışma** — `printability.colliding_pairs`: aynı plakada gerçek XY izleri (0.5 mm ızgara, `arrange._footprint_mask`)
+  kesişen nesne çiftleri; sınır kutusu kesişmeyenler atlanır, destekler sayılmaz. Halka deliğindeki parça çakışma
+  değildir. Uygunluk listesinde *Çakışan nesne* → Diz. Formware `Collisions`.
+- **Büyük kesit** — Dilim raporunun en büyük katman alanı > 5000 mm² ise uyarı → Yönlendir (ayrılma kuvveti).
+  Formware `LargeCrossSection`. Dilim yoksa satır gösterilmez.
+- **Atlanan** — Formware `ShallowParts`: adından ne ölçtüğü belli değil. Ölü bölge/plaka uyarısı: *Baskı hacmi*
+  denetimi zaten var.
+- **Sınır** — 5000 mm² eşiği varsayım (Saturn 3 Ultra plakasının ~%19'u); baskıyla kalibre edilmedi.
