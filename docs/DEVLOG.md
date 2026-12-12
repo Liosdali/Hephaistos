@@ -612,3 +612,40 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Şerit** — Aynı anda birden çok iş: en yenisi gösterilir, o bitince sürmekte olan öncekine döner. Otomatik destek
   nesneler arasında durur (`_Stopped`), sonuç uygulanmaz.
 - 347 test geçiyor. Gerçek pencerede elle denenmedi.
+
+## 2026-12-12 — Formware karşılaştırması 1: XY telafisi
+- **Neden** — REA ile Formware 3D incelendi (özellik adları; kod kopyalanmadı). İlk eksik: genel XY telafisi
+  (Formware `XYCompensation` + `XYCompensationInside`). Hephaistos'ta yalnız alt katman fil ayağı vardı.
+- **Ne** — Reçine profilinde `xy_compensation: {outer_mm, hole_mm}`; tüm katmanlarda dış çevre ve delikler ayrı
+  ofsetlenir (+ büyüt, − küçült). Delik = kenara bağlı olmayan boş bölge (taşma dolgusu). Elips çekirdek piksel
+  ölçüsüne göre X/Y ayrı (Saturn 3 Ultra pikseli kare değil: 19×24 µm). Kenar yumuşatmalı gri bitmap'te de çalışır.
+  Fil ayağı ayrıca, alt katmanlarda üstüne uygulanır. Plaka Tanımları'nda iki alan: XY telafisi (dış/delik).
+- **Bedel** — 12K katmanda ~100 ms/katman/iş parçacığı; varsayılan kapalı (0).
+- **Bilinen sınır** — Delik içindeki ada (deliğe giren pim) delik ofsetiyle birlikte aşınır. Destekler de
+  telafi edilir (Formware'deki "destekleri atla" yok: dilim tek mesh). Gerçek baskıyla doğrulanmadı;
+  değer kalibrasyon parçasıyla ölçülerek seçilmeli.
+
+## 2026-12-12 — Formware karşılaştırması 2–3: büzülme ve Z sızma telafisi
+- **Büzülme** — Reçine profilinde `shrinkage_pct: {x, y, z}` (% büzülme). Dışa aktarırken mesh 1/(1−p) ile
+  büyütülür: XY parça kutusu merkezinde, Z plakada (taban yerinde kalır). Önizlemeden gelen dilim ölçeksiz
+  olduğundan ayar açıksa yeniden dilimlenir. .goo ve PNG .zip ikisinde de uygulanır. Formware `ShrinkageScaleX/Y/Z`.
+- **Z sızma (Z-bleed)** — Işık yeni katmandan önceki katmanlara sızar; aşağı bakan yüzeyler kalın çıkar.
+  `z_bleed: {depth_mm, skip_layers}`: k = depth/katman. Bir piksel, altındaki k katmandan biri boşsa (aşağı
+  bakan yüzeyin ilk k katmanı) VE üstündeki k katmanın hepsinde doluysa basılmaz; üstten gelen sızma onu
+  doldurur. Daha ince çıkıntılara dokunulmaz (sızmayla dolmazlardı). Alt katmanlar (varsayılan `bottom_layers`)
+  atlanır. Komşu katmanlar için dilimleme parçalar halinde sıralı yapılır, komşu maskeler bit paketli tutulur;
+  ayar açıkken iş parçacığı en çok 4 (her biri k tam katman önbelleğe alır). Formware `ZBleedCorrection`.
+- **Bilinen sınır** — Z-bleed derinliği elle girilir (Formware ışık işleme derinliği ve kritik dozdan hesaplıyor;
+  reçine verisi yok). Destek dalı altları da kırpılır. İkisi de gerçek baskıyla doğrulanmadı.
+- **Not** — PNG .zip dışa aktarımı XY telafisi, fil ayağı ve Z-bleed uygulamıyor (önceden de fil ayağı yoktu).
+
+## 2026-12-12 — Formware karşılaştırması 5: yönlendirmede ada sayısı
+- **Ne** — `orient.count_islands`: aşağı doğru yerel minimum sayısı (dilimlemede kendiliğinden başlayan ada; her
+  biri destek ister). Aynı yükseklikte kenarla bağlı köşeler tek grup; grupta alçak komşulu köşe yoksa grup adadır
+  (dişler arası tavan gibi alçak bölgeye bağlı düz alt yüzey çıkıntı sayılır). `evaluate` metriğe `islands`
+  ekler, varsayılan ağırlık 1.0; açıklamada "N ada". Formware `MinimizeIslandCount`. "Desteksiz hacmi azalt"
+  karşılığı zaten `support` metriğiydi. 4 (adaptif katman) Mete'nin kararıyla atlandı: firmware'in katman başına z
+  desteği doğrulanmadı.
+- **Bedel** — 82k yüzde 132 aday için ~0.8 s (değerlendirme azaltılmış mesh'te).
+- **Sınır** — Köşe tabanlı: çok ince/gürültülü mesh'te sahte minimumlar sayılabilir; yönlendirme sonuçları değişebilir
+  (varsayılan ağırlıklara yeni terim girdi). Gerçek modellerle elle denenmedi.

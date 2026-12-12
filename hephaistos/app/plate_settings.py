@@ -32,7 +32,17 @@ RESIN_FIELDS = [
     (("normal", "retract", 0, 1), "Geri çekme hızı (1. aşama)", "mm/dk", 10, 600, 0),
     (("density_g_ml",), "Yoğunluk", "g/ml", 0.8, 2.0, 2),
     (("price_per_kg",), "Fiyat", "/kg", 0, 1000, 2),
+    (("xy_compensation", "outer_mm"), "XY telafisi (dış)", "mm", -0.3, 0.3, 3),
+    (("xy_compensation", "hole_mm"), "XY telafisi (delik)", "mm", -0.3, 0.3, 3),
+    (("shrinkage_pct", "x"), "Büzülme X", "%", 0, 10, 2),
+    (("shrinkage_pct", "y"), "Büzülme Y", "%", 0, 10, 2),
+    (("shrinkage_pct", "z"), "Büzülme Z", "%", 0, 10, 2),
+    (("z_bleed", "depth_mm"), "Z sızma telafisi", "mm", 0, 0.5, 3),
 ]
+# profilde yoksa varsayılanla gösterilip kaydedilen alanlar (diğerleri profilde yoksa atlanır)
+OPTIONAL_DEFAULTS = {("xy_compensation", "outer_mm"): 0.0, ("xy_compensation", "hole_mm"): 0.0,
+                     ("shrinkage_pct", "x"): 0.0, ("shrinkage_pct", "y"): 0.0, ("shrinkage_pct", "z"): 0.0,
+                     ("z_bleed", "depth_mm"): 0.0}
 
 
 def _get(d, path):
@@ -225,7 +235,9 @@ class PlateSettingsDialog(QDialog):
             try:
                 v = _get(data, path)
             except (KeyError, IndexError, TypeError):
-                continue
+                if path not in OPTIONAL_DEFAULTS:
+                    continue
+                v = OPTIONAL_DEFAULTS[path]
             w.setValue(int(v) if isinstance(w, QSpinBox) else float(v))
         lvl = int(data.get("anti_aliasing_level", 1) or 1) if data.get("anti_aliasing") else 1
         self.aa.setCurrentIndex(max(0, self.aa.findData(lvl)))
@@ -237,7 +249,9 @@ class PlateSettingsDialog(QDialog):
             try:
                 _get(data, path)
             except (KeyError, IndexError, TypeError):
-                continue
+                if path not in OPTIONAL_DEFAULTS:
+                    continue
+                data.setdefault(path[0], {})
             _set(data, path, w.value())
         lvl = int(self.aa.currentData())
         data["anti_aliasing"], data["anti_aliasing_level"] = lvl > 1, lvl

@@ -73,7 +73,7 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | Taşı / Döndür / Ölçekle | `M` / `R` / `S` | sayısal değer; hızlı +90°, en büyük yüz aşağı, ayna |
 | Çoğalt | `Ctrl+D` (listede) | seçili nesneleri kopyala |
 | Plakaya | — | nesneleri plakaya indir |
-| Yönlendir | `O` | en iyi baskı yönü (destek, çıkıntı, ayrılma kuvveti) |
+| Yönlendir | `O` | en iyi baskı yönü (destek, çıkıntı, ayrılma kuvveti, ada sayısı) |
 | Diz | `A` | plakaya yerleştir, sığmayanları yeni plakaya |
 | Boşalt / Delik / Petek | `B` | duvar kalınlığı, gyroid / bal peteği dolgu, drenaj |
 | Etiket | — | kabartma/oyma yazı |
@@ -185,6 +185,9 @@ hephaistos calibration -o kalibrasyon.stl
 | Parçada delik/çökme | DİLİMLEME'de kırmızı ada → o bölgeye elle destek ekleyin |
 | Boşaltılmış parçada çatlak | drenaj deliği yok/küçük → Delik aracı, çap 2–3 mm |
 | Taban kenarı taşkın (fil ayağı) | reçine profilinde `elephant_foot` (ileri seviye) |
+| Parça büyük, delikler dar çıkıyor | Plaka Tanımları → *XY telafisi*: dış negatif, delik pozitif (ör. −0.05 / +0.05 mm); kalibrasyon parçasıyla ölçün |
+| Ölçüler her eksende orantılı küçük | Plaka Tanımları → *Büzülme X/Y/Z* (%): ölçülen küçülme oranını girin |
+| Çıkıntı altları kalın, detay kayboluyor | Plaka Tanımları → *Z sızma telafisi* (mm): ör. 0.1; ince çıkıntılara dokunulmaz |
 | Pencere yavaş | büyük mesh → Onar paneli *Mesh azalt* |
 | Uygulama beklenmedik şekilde kapandı / hata iletisi | ayrıntı `%LOCALAPPDATA%\Hephaistos\crash.log` dosyasında; sorunu bildirirken bu dosyayı ekleyin |
 | Güncellemeden sonra ilk Otomatik Destek birkaç saniye geç başlıyor | hızlandırılmış hesap çekirdekleri ilk açılışta bir kez derlenir (arka planda), sonraki açılışlarda önbellekten gelir |

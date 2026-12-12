@@ -123,6 +123,103 @@ def test_elephant_foot_compensation(tmp_path):
     assert (a.layer_bitmap(10) > 0).sum() == (b.layer_bitmap(10) > 0).sum()  # üst katmanlar aynı
 
 
+def test_xy_compensate_outer_and_hole_independent():
+    from hephaistos.core.slicing.export_goo import xy_compensate
+    px = (0.02, 0.02)
+    bm = np.zeros((200, 200), np.uint8)
+    bm[50:150, 50:150] = 255                      # 2 mm kare
+    bm[90:110, 90:110] = 0                        # 0.4 mm delik
+    grow = xy_compensate(bm, 0.1, 0.0, px)        # dış +5 px, delik aynı
+    assert grow[45, 100] == 255 and grow[40, 100] == 0
+    assert (grow[90:110, 90:110] == 0).all() and grow[88, 100] == 255
+    hole = xy_compensate(bm, 0.0, 0.1, px)        # delik +5 px, dış aynı
+    assert hole[86, 100] == 0 and hole[50, 100] == 255 and hole[49, 100] == 0
+    both = xy_compensate(bm, -0.1, 0.1, px)       # fazla kürlenme telafisi: parça küçülür, delik büyür
+    assert both[52, 100] == 0 and both[60, 100] == 255 and both[86, 100] == 0
+    assert xy_compensate(bm, 0.005, 0.0, px) is bm  # 1 pikselden küçük → değişmez
+
+
+def test_xy_compensate_keeps_antialiased_edges():
+    from hephaistos.core.slicing.export_goo import xy_compensate
+    bm = np.zeros((100, 100), np.uint8)
+    bm[20:80, 20:80] = 255
+    bm[19, 20:80] = 128                           # gri kenar
+    out = xy_compensate(bm, 0.04, 0.0, (0.02, 0.02))
+    assert out[17, 50] == 128 and out[18, 50] == 255  # gri kenar 2 px dışarı taşındı
+
+
+def test_xy_compensation_in_export(tmp_path):
+    ring = trimesh.creation.annulus(r_min=2, r_max=5, height=1)
+    ring.apply_translation((50, 40, 0.5))
+    export_goo(ring, tmp_path / "a.goo")
+    r = profiles.resin()
+    r.data["xy_compensation"] = {"outer_mm": -0.1, "hole_mm": 0.1}
+    export_goo(ring, tmp_path / "b.goo", resin=r)
+    a, b = goo.GooFile.read(tmp_path / "a.goo"), goo.GooFile.read(tmp_path / "b.goo")
+    na, nb = (a.layer_bitmap(10) > 0).sum(), (b.layer_bitmap(10) > 0).sum()
+    # alan π(R²−r²)=66 mm²; −0.1 dış, +0.1 delik → π((4.9²)−(2.1²))=61.6 mm² (≈ %6.7 az)
+    assert 0.90 < nb / na < 0.96
+
+
+def test_shrinkage_scaled():
+    from hephaistos.core.slicing.export_goo import shrinkage_scaled
+    box = trimesh.creation.box((10, 20, 5))
+    box.apply_translation((50, 40, 2.5))
+    r = profiles.resin()
+    assert shrinkage_scaled(box, r) is None                    # ayar yok → dokunma
+    r.data["shrinkage_pct"] = {"x": 1.0, "y": 0.0, "z": 2.0}
+    m = shrinkage_scaled(box, r)
+    ext = m.bounds[1] - m.bounds[0]
+    assert ext == pytest.approx([10 / 0.99, 20, 5 / 0.98])
+    assert m.bounds[0][2] == pytest.approx(0)                  # taban plakada
+    assert m.bounds.mean(axis=0)[:2] == pytest.approx([50, 40])  # XY merkez yerinde
+    assert box.bounds[1][0] == pytest.approx(55)               # özgün mesh değişmedi
+
+
+def test_shrinkage_in_export_reslices(tmp_path):
+    box = trimesh.creation.box((10, 10, 2))
+    box.apply_translation((50, 40, 1))
+    r = profiles.resin()
+    r.data["shrinkage_pct"] = {"z": 5.0}
+    stale = slice_mesh(box, r["layer_thickness_mm"])           # önizleme dilimi (ölçeksiz)
+    g = export_goo(box, tmp_path / "s.goo", resin=r, slice_result=stale)
+    assert len(goo.GooFile.read(tmp_path / "s.goo").layers) == 42  # 2/0.95 mm → 42 katman, 40 değil
+    assert g.params["total_layers"] == 42
+
+
+def _mushroom(cap_h: float) -> trimesh.Trimesh:
+    stem = trimesh.creation.box((2, 2, 4))          # sap kapağın üstüne çıkar → kapaktan sonra da katman var
+    stem.apply_translation((50, 40, 2))
+    cap = trimesh.creation.box((10, 10, cap_h))
+    cap.apply_translation((50, 40, 2 + cap_h / 2))
+    return trimesh.util.concatenate([stem, cap])
+
+
+@pytest.mark.parametrize("threads", [1, 3])
+def test_z_bleed_drops_first_layers_of_overhang(tmp_path, threads):
+    m = _mushroom(2.0)                              # kapak alt yüzeyi z=2 → katman 40
+    export_goo(m, tmp_path / "a.goo", threads=threads)
+    r = profiles.resin()
+    r.data["z_bleed"] = {"depth_mm": 0.1}           # 0.05 mm katman → 2 katman
+    export_goo(m, tmp_path / "b.goo", resin=r, threads=threads)
+    a, b = goo.GooFile.read(tmp_path / "a.goo"), goo.GooFile.read(tmp_path / "b.goo")
+    cnt = lambda g, i: int((g.layer_bitmap(i) > 0).sum())
+    stem = cnt(a, 30)
+    assert cnt(b, 40) == cnt(b, 41) == stem         # kapağın ilk 2 katmanı yalnız sap kadar
+    assert cnt(b, 42) == cnt(a, 42) > stem * 10      # sonra tam kapak
+    assert all(cnt(a, i) == cnt(b, i) for i in (0, 10, 39, 60))
+
+
+def test_z_bleed_keeps_thin_overhang(tmp_path):
+    m = _mushroom(0.1)                              # 2 katmanlık ince kanat: sızmayla dolmaz → dokunma
+    r = profiles.resin()
+    r.data["z_bleed"] = {"depth_mm": 0.1}
+    export_goo(m, tmp_path / "a.goo")
+    export_goo(m, tmp_path / "b.goo", resin=r)
+    a, b = goo.GooFile.read(tmp_path / "a.goo"), goo.GooFile.read(tmp_path / "b.goo")
+    assert all((a.layer_bitmap(i) == b.layer_bitmap(i)).all() for i in range(len(a.layers)))
+
+
 def test_resin_cost():
     from hephaistos.core.slicing.export_goo import resin_cost
     r = profiles.resin()

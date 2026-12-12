@@ -60,3 +60,31 @@ def test_protected_face_never_faces_down():
     assert best.metrics["protected"] == 0.0
     n_top = best.rotation[:3, :3] @ [0, 0, 1.0]
     assert n_top[2] > -np.cos(np.radians(45))  # korunan yüz destek isteyecek kadar aşağı bakmıyor
+
+
+def _comb(teeth: int = 4) -> trimesh.Trimesh:
+    """Sırt yukarıda, dişler aşağı bakan tarak: aşağı dönük her diş ucu ayrı ada."""
+    parts = [trimesh.creation.box((4 * teeth, 4, 2))]
+    parts[0].apply_translation((0, 0, 6))
+    for k in range(teeth):
+        t = trimesh.creation.box((2, 2, 5))
+        t.apply_translation((-2 * teeth + 2 + 4 * k, 0, 2.5))
+        parts.append(t)
+    return trimesh.boolean.union(parts)
+
+
+def test_count_islands():
+    from hephaistos.core.orient import count_islands
+    box = trimesh.creation.box((5, 5, 5))
+    assert count_islands(box.vertices[:, 2], box.edges_unique) == 1   # düz alt yüzey tek ada
+    comb = _comb(4)
+    assert count_islands(comb.vertices[:, 2], comb.edges_unique) == 4  # 4 diş ucu
+    flipped = comb.vertices[:, 2].max() - comb.vertices[:, 2]
+    assert count_islands(flipped, comb.edges_unique) == 1             # sırt aşağıda: tek ada
+
+
+def test_island_weight_picks_fewest_islands():
+    comb = _comb(4)
+    best = candidates(comb, OrientSettings(n_directions=40, weights={"islands": 1.0}))[0]
+    assert best.metrics["islands"] == 1
+    assert "ada" in best.describe()

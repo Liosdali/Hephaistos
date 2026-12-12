@@ -41,7 +41,9 @@ def export_zip(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     printer = printer or profiles.printer()
     resin = resin or profiles.resin()
     lh = resin["layer_thickness_mm"]
-    sr = slice_mesh(mesh, lh)
+    from ..slicing.export_goo import shrinkage_scaled
+    scaled = shrinkage_scaled(mesh, resin)
+    sr = slice_mesh(mesh if scaled is None else scaled, lh)
     res, px = printer.resolution, printer.pixel_mm
     buf = np.zeros((res[1], res[0]), np.uint8)
     on = 0

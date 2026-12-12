@@ -60,6 +60,52 @@ def _layer_params(i: int, z: float, exposure: float, resin: profiles.Resin) -> d
     }
 
 
+def _offset_kernel(mm: float, px: tuple[float, float]):
+    """|mm| kadar ofset için elips çekirdek (piksel kare olmayabilir); 1 pikselden küçükse None."""
+    rx, ry = round(abs(mm) / px[0]), round(abs(mm) / px[1])
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * rx + 1, 2 * ry + 1)) if rx or ry else None
+
+
+def _offset(img: np.ndarray, mm: float, k) -> np.ndarray:
+    return img if k is None else (cv2.dilate(img, k) if mm > 0 else cv2.erode(img, k))
+
+
+def xy_compensate(bm: np.ndarray, outer_mm: float, hole_mm: float, px: tuple[float, float]) -> np.ndarray:
+    """XY telafisi: dış çevre `outer_mm` kadar büyür (+) / küçülür (−), delikler `hole_mm` kadar büyür (+) / küçülür (−).
+
+    Delik = kenara bağlı olmayan boş bölge (kenardan taşma dolgusuyla bulunur); ikisi ayrı ayarlanır, böylece
+    fazla kürlenmede parça küçültülürken delik de büyütülebilir. Gri (kenar yumuşatmalı) bitmap'te de çalışır.
+    shortcut: delik içindeki ada (delikteki pim) delik ofsetiyle birlikte aşınır; ayrı ele almak gerekirse konturla yap.
+    """
+    ko, kh = _offset_kernel(outer_mm, px), _offset_kernel(hole_mm, px)
+    if ko is None and kh is None:
+        return bm
+    pad = cv2.copyMakeBorder((bm == 0).astype(np.uint8), 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=1)
+    cv2.floodFill(pad, None, (0, 0), 0)          # dışarıyı sil → kalan 1'ler delik
+    holes = pad[1:-1, 1:-1]
+    filled = bm.copy()
+    filled[holes > 0] = 255
+    out = _offset(filled, outer_mm, ko)
+    out[_offset(holes, hole_mm, kh) > 0] = 0
+    return out
+
+
+def shrinkage_scaled(mesh: trimesh.Trimesh, resin) -> trimesh.Trimesh | None:
+    """Reçine büzülmesi telafisi: profilde `shrinkage_pct: {x, y, z}` (% büzülme) varsa mesh 1/(1−p) ile büyütülür.
+
+    XY parça kutusunun merkezi, Z plaka (z=0) etrafında ölçeklenir → taban plakada kalır. Ayar yoksa None.
+    """
+    s = resin.get("shrinkage_pct") or {}
+    f = [1.0 / (1.0 - float(s.get(a, 0.0)) / 100.0) for a in "xyz"]
+    if all(abs(v - 1.0) < 1e-9 for v in f):
+        return None
+    lo, hi = mesh.bounds
+    c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 0.0]
+    m = np.diag([*f, 1.0])
+    m[:3, 3] = np.array(c) * (1 - np.array(f))
+    return mesh.copy().apply_transform(m)
+
+
 def _move_time(dist_mm: float, speed_mm_min: float) -> float:
     return 0.0 if speed_mm_min <= 0 else dist_mm / speed_mm_min * 60.0
 
@@ -117,6 +163,9 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     printer = printer or profiles.printer()
     resin = resin or profiles.resin()
     lh = resin["layer_thickness_mm"]
+    scaled = shrinkage_scaled(mesh, resin)
+    if scaled is not None:  # önizleme dilimi ölçeksiz → yeniden dilimle
+        mesh, slice_result = scaled, None
     sr = slice_result or slice_mesh(mesh, lh)
     res, px = printer.resolution, printer.pixel_mm
     aa = int(resin.get("anti_aliasing_level", 1) or 1) if resin.get("anti_aliasing") else 1
@@ -139,10 +188,22 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     ef = resin.get("elephant_foot") or {}
     ef_layers, ef_px = int(ef.get("layers", 0)), int(ef.get("pixels", 0))
     ef_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * ef_px + 1, 2 * ef_px + 1)) if ef_px > 0 else None
+    xy = resin.get("xy_compensation") or {}
+    xy_outer, xy_hole = float(xy.get("outer_mm", 0.0)), float(xy.get("hole_mm", 0.0))
 
-    def work(i: int) -> bytes:
+    zb = resin.get("z_bleed") or {}
+    zk = int(round(float(zb.get("depth_mm", 0.0)) / lh))
+    zb_start = max(zk, int(zb.get("skip_layers", resin["bottom_layers"])))
+    n = sr.n_layers
+
+    def raster(i: int) -> np.ndarray:
         seg = sr.layer_segments(i)
         bm = rasterize_supersampled(seg, res, px, aa) if aa > 1 else rasterize(seg, res, px)
+        if xy_outer or xy_hole:
+            bm = xy_compensate(bm, xy_outer, xy_hole, px)
+        return bm
+
+    def finish(i: int, bm: np.ndarray) -> bytes:
         if ef_layers and i < ef_layers and ef_px > 0:  # fil ayağı telafisi: alt katmanları içe aşındır
             bm = cv2.erode(bm, ef_kernel)
         on_pixels[i] = int(np.count_nonzero(bm))
@@ -150,12 +211,42 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
             footprint[:] |= cv2.resize(bm, (fw, fh), interpolation=cv2.INTER_AREA) > 0
         return goo.encode_layer(bm)
 
-    datas: list[bytes] = [b""] * sr.n_layers
+    def chunk(span: tuple[int, int]) -> list[bytes]:
+        """[lo, hi) katmanları sırayla; Z-bleed için ±zk komşu katman bit paketli önbellekte tutulur."""
+        lo, hi = span
+        cache: dict[int, tuple] = {}
+
+        def get(j: int):
+            if j not in cache:
+                b = raster(j)
+                cache[j] = (b, np.packbits(b > 0))
+            return cache[j]
+
+        out = []
+        for i in range(lo, hi):
+            bm = get(i)[0] if zk else raster(i)
+            if zk and zb_start <= i < n - zk:
+                below = np.bitwise_and.reduce([get(i - j)[1] for j in range(1, zk + 1)])
+                above = np.bitwise_and.reduce([get(i + j)[1] for j in range(1, zk + 1)])
+                drop = above & ~below
+                if drop.any():
+                    bm = bm.copy()
+                    bm[np.unpackbits(drop, count=bm.size).reshape(bm.shape).astype(bool)] = 0
+            out.append(finish(i, bm))
+            for j in [j for j in cache if j < i - zk]:
+                del cache[j]
+        return out
+
+    if zk:  # her iş parçacığı zk adet tam katman önbelleğe alır → bellek için en çok 4
+        threads = min(threads, 4)
+    size = max(1, math.ceil(n / (threads * 4))) if zk else 1
+    spans = [(lo, min(n, lo + size)) for lo in range(0, n, size)]
+    datas: list[bytes] = []
     with ThreadPoolExecutor(max_workers=threads) as ex:
-        for done, (i, data) in enumerate(zip(range(sr.n_layers), ex.map(work, range(sr.n_layers))), 1):
-            datas[i] = data
+        for part in ex.map(chunk, spans):
+            datas.extend(part)
             if progress:
-                progress(done, sr.n_layers)
+                progress(len(datas), n)
 
     areas = on_pixels * px[0] * px[1]
     report = analyze_layers(areas, lh)

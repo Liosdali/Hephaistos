@@ -28,7 +28,8 @@ class OrientSettings:
     max_faces: int = 20000
     peel_slices: int = 24
     peel_cell_mm: float = 0.5
-    weights: dict = field(default_factory=lambda: {"overhang": 1.0, "support": 1.0, "peel": 1.5, "height": 0.5})
+    weights: dict = field(default_factory=lambda: {"overhang": 1.0, "support": 1.0, "peel": 1.5, "height": 0.5,
+                                                   "islands": 1.0})
 
 
 @dataclass
@@ -42,7 +43,8 @@ class Candidate:
     def describe(self) -> str:
         m = self.metrics
         return (f"puan {self.score:.2f} · overhang {m['overhang']:.0f} mm² · destek ~{m['support'] / 1000:.1f} cm³ · "
-                f"en büyük kesit {m['peel']:.0f} mm² · yükseklik {m['height']:.1f} mm")
+                f"en büyük kesit {m['peel']:.0f} mm² · yükseklik {m['height']:.1f} mm"
+                + (f" · {m['islands']:.0f} ada" if "islands" in m else ""))
 
 
 def fibonacci_sphere(n: int) -> np.ndarray:
@@ -90,7 +92,32 @@ def evaluate(mesh: trimesh.Trimesh, rot: np.ndarray, s: OrientSettings) -> dict:
     for i in range(sr.n_layers):
         bm = rasterize(sr.layer_segments(i), (w, h), (s.peel_cell_mm, s.peel_cell_mm), out=buf)
         peel = max(peel, float(np.count_nonzero(bm)) * s.peel_cell_mm ** 2)
-    return {"overhang": overhang, "support": support, "peel": peel, "height": height}
+    return {"overhang": overhang, "support": support, "peel": peel, "height": height,
+            "islands": float(count_islands(v[:, 2], mesh.edges_unique))}
+
+
+def count_islands(z: np.ndarray, edges: np.ndarray, eps: float = 1e-6) -> int:
+    """Aşağı doğru yerel minimum sayısı = dilimlemede kendiliğinden başlayan ada (her biri destek ister).
+
+    Aynı yükseklikte kenarla bağlı köşeler bir grup (düz yüzey); grupta hiçbir köşenin daha alçak komşusu yoksa
+    grup bir adadır. Alçak komşulu gruba bağlı düz alt yüzey (dişler arası tavan) çıkıntıdır, ada değil.
+    Formware AutoOrientateOptimization.MinimizeIslandCount karşılığı.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    a, b = edges[:, 0], edges[:, 1]
+    lower = np.zeros(len(z), bool)
+    lower[a[z[a] > z[b] + eps]] = True
+    lower[b[z[b] > z[a] + eps]] = True
+    tie = np.abs(z[a] - z[b]) <= eps
+    g = coo_matrix((np.ones(tie.sum()), (a[tie], b[tie])), shape=(len(z), len(z)))
+    _, label = connected_components(g, directed=False)
+    used = np.zeros(len(z), bool)
+    used[edges.ravel()] = True                    # kenarsız (kullanılmayan) köşe sayılmaz
+    groups = np.unique(label[used])
+    has_lower = np.zeros(label.max() + 1, bool)
+    has_lower[label[lower]] = True
+    return int((~has_lower[groups]).sum())
 
 
 def candidates(mesh: trimesh.Trimesh, s: OrientSettings | None = None, top: int = 3,
