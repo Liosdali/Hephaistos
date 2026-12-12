@@ -30,6 +30,8 @@ class CutSettings:
     tolerance: float = 0.15      # yuva çapı = pin_d + 2·tol, derinlik + tol
     max_pins: int = 4
     lay_flat: bool = True        # kesik yüzü plakaya yatır
+    pin_shape: str = "circle"    # circle | hex | square (köşeli pim dönmez)
+    taper: float = 1.0           # uç yarıçapı / kesit düzlemindeki yarıçap; <1 konik
 
 
 @dataclass
@@ -86,9 +88,19 @@ def pin_points(mesh: trimesh.Trimesh, normal, origin, pin_d: float, max_pins: in
     return out
 
 
-def _cyl(center, normal, radius: float, length: float):
+SEGMENTS = {"circle": 32, "hex": 6, "square": 4}
+
+
+def _hole_radius(r: float, tol: float, shape: str) -> float:
+    """Çokgen yuvada tolerans çevrel yarıçapa tol/cos(π/n) eklenir → düz kenarda boşluk tam `tol`."""
+    return r + tol / np.cos(np.pi / SEGMENTS[shape])
+
+
+def _prism(center, normal, radius: float, length: float, shape: str = "circle", taper: float = 1.0):
+    """Kesit düzleminde (center) yarıçapı `radius`, iki ucunda radius·taper olan, normal boyunca simetrik pim."""
     import manifold3d as mf
-    c = mf.Manifold.cylinder(length, radius, radius, 32).translate((0, 0, -length / 2))
+    half = mf.Manifold.cylinder(length / 2, radius, radius * taper, SEGMENTS[shape])
+    c = half + half.mirror((0, 0, 1))
     R = np.asarray(trimesh.geometry.align_vectors([0, 0, 1], normal), float)
     R[:3, 3] = center
     return c.transform(R[:3, :].tolist())
@@ -116,11 +128,11 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
             raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
                              "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")
-        r_hole = s.pin_d / 2 + s.tolerance
+        r_hole = _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape)
         for p in pts:
-            hole = _cyl(p, n, r_hole, 2 * (s.pin_depth + s.tolerance))
+            hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper)
             pos, neg = pos - hole, neg - hole
-            pins.append(_from_manifold(_cyl(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2)))
+            pins.append(_from_manifold(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2, s.pin_shape, s.taper)))
     a, b = _from_manifold(pos), _from_manifold(neg)
     if s.lay_flat:
         a, b = _lay_flat(a, -n), _lay_flat(b, n)

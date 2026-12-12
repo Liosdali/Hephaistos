@@ -39,6 +39,24 @@ def test_cut_options_and_errors():
     assert len(pin_points(c, np.array([0, 0, 1.0]), np.array([0, 0, 30.0]), 3.0, max_pins=1)) == 1
 
 
+def test_hex_pin_volume_and_flat_clearance():
+    c = _cyl()
+    r = cut(c, CutSettings(axis="z", offset=30.0, pin_shape="hex", max_pins=1))
+    pin = r.pins[0]
+    area = 3 * np.sqrt(3) / 2 * 1.5 ** 2
+    assert pin.volume == pytest.approx(area * 7.8, rel=0.02)
+    from hephaistos.core.cut import _hole_radius
+    assert _hole_radius(1.5, 0.15, "hex") * np.cos(np.pi / 6) == pytest.approx(1.5 * np.cos(np.pi / 6) + 0.15)
+
+
+def test_tapered_dowel_is_narrow_at_tips():
+    r = cut(_cyl(), CutSettings(axis="z", offset=30.0, taper=0.7, max_pins=1, lay_flat=False))
+    pin = r.pins[0]
+    tip = pin.section(plane_origin=pin.bounds[1] - [0, 0, 0.05], plane_normal=[0, 0, 1])
+    assert tip.to_2D()[0].area < np.pi * 1.5 ** 2 * 0.7 ** 2 * 1.1
+    assert pin.is_watertight
+
+
 def test_cut_panel_replaces_object_in_one_undo_step(tmp_path):
     from PySide6.QtWidgets import QApplication
     QApplication.instance() or QApplication([])
