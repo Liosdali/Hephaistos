@@ -114,3 +114,15 @@ def test_dovetail_too_wide_for_section_raises():
     box = trimesh.creation.box((60, 5, 40))
     with pytest.raises(ValueError, match="kırlangıç"):
         cut(box, CutSettings(axis="z", offset=0.0, connector="dovetail", dovetail_width=6.0))
+
+
+def test_cut_gap_removes_slab():
+    c = _cyl()
+    r = cut(c, CutSettings(axis="z", offset=30.0, connector="none", cut_gap=1.0, lay_flat=False))
+    a, b = r.parts
+    assert a.bounds[0][2] == pytest.approx(30.5, abs=1e-3) and b.bounds[1][2] == pytest.approx(29.5, abs=1e-3)
+
+
+def test_cut_gap_lengthens_plug():
+    r = cut(_cyl(), CutSettings(axis="z", offset=30.0, connector="plug", cut_gap=1.0, max_pins=1, lay_flat=False))
+    assert r.parts[1].bounds[1][2] == pytest.approx(30.5 + 4.0, abs=0.05)

@@ -36,6 +36,7 @@ class CutSettings:
     dovetail_width: float = 6.0  # rayın kesit düzlemindeki dar tabanı
     dovetail_depth: float = 3.0
     dovetail_angle: float = 15.0 # kanatların normale göre açısı (derece)
+    cut_gap: float = 0.0         # kesik yüzler arası boşluk (yapıştırıcı payı); bağlantılar bu kadar uzar
 
 
 @dataclass
@@ -162,7 +163,9 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     n, o = plane(s)
     man = _manifold_or_repair(mesh)
     off = float(np.dot(n, o))
-    pos, neg = man.split_by_plane(n.tolist(), off)
+    g = s.cut_gap
+    pos = man.split_by_plane(n.tolist(), off + g / 2)[0]
+    neg = man.split_by_plane(n.tolist(), off - g / 2)[1]
     if pos.is_empty() or neg.is_empty():
         raise ValueError("Kesme düzlemi modeli kesmiyor")
     pts, pins = [], []
@@ -174,13 +177,16 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
         r_hole = _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape)
     side = 1 if s.plug_side == "b" else -1          # b'nin çıkıntısı a tarafına (normal yönü) uzanır
     males = []                                      # (çıkıntı, toleranslı boşluk)
+    sh = -side * g / 2                              # çıkıntı hedef parçanın yüzünden başlar
     if s.connector == "plug":
         for p in pts:
-            males.append((_half(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth, s.pin_shape, s.taper), n, off, side),
-                          _half(_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper),
-                                n, off, side)))
+            c = p + n * sh
+            males.append((_half(_prism(c, n, s.pin_d / 2, 2 * (s.pin_depth + g), s.pin_shape, s.taper),
+                                n, off + sh, side),
+                          _half(_prism(c, n, r_hole, 2 * (s.pin_depth + g + s.tolerance), s.pin_shape, s.taper),
+                                n, off + sh, side)))
     elif s.connector == "dovetail":
-        args = (mesh, n, o, s.dovetail_width, s.dovetail_depth, s.dovetail_angle, side)
+        args = (mesh, n, o + n * sh, s.dovetail_width, s.dovetail_depth + g, s.dovetail_angle, side)
         males.append((_dovetail_shape(*args), _dovetail_shape(*args, grow=s.tolerance)))
     for peg, clr in males:
         if side > 0:
@@ -189,9 +195,9 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
             neg, pos = _move_material(neg, pos, peg, clr)
     if s.connector == "pin":
         for p in pts:
-            hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper)
+            hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, s.taper)
             pos, neg = pos - hole, neg - hole
-            pins.append(_from_manifold(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2, s.pin_shape, s.taper)))
+            pins.append(_from_manifold(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper)))
     a, b = _from_manifold(pos), _from_manifold(neg)
     if s.lay_flat:
         # çıkıntı taşıyan parça kesik yüzü yukarı yatar (çıkıntı plakaya gömülmesin)
