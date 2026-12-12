@@ -784,3 +784,15 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   `şekil ∩ kaynak` hedefe eklenir, kaynaktan toleranslı şekil çıkarılır), `cut_gap` (iki ayrı `split_by_plane`;
   bağlantılar boşluk kadar uzar). Çıkıntılı parça kesik yüzü yukarı yatırılır. Kes panelinde yeni alanlar.
 - **Sınır** — Gerçek baskıyla denenmedi. Snap pim, elle pim yeri, eğri/çokgen kesim Faz 2.
+
+## 2026-12-13 — Kes: çıkıntı tarafı, bağlantı önizlemesi, küçük düzeltmeler, oturma testi
+- **Panel** — *Çıkıntı* (Parça 1/2) seçimi; bağlantı seçenekleri 2×2 (tek satıra sığmıyordu). Köşeli pimde etiket
+  *Pim Ø (köşe)* (çevrel çap).
+- **Önizleme** — `cut.connector_preview`: pim/çıkıntı/ray şekilleri kesmeden önce gösterilir, kesilecek model yarı
+  saydam olur (`Viewport.show_connectors`). Boolean gerektiği için 250 ms bekletilir (kaydırırken her adımda değil).
+  `cut._connectors` önizleme ile kesimin ortak geometri kaynağı.
+- **Düzeltmeler** — Kırlangıç kanadında boşluk dik yönde tam tolerans (`_dovetail_profile`, yatay pay tol/cos);
+  açık kesitte Türkçe hata; ray kesitte birden çok bölgeden geçerse (içi boş parça) `CutResult.note` ile bilgi.
+- **Oturma testi** — `calibration.connector_fit_test` / `export_connector_test`, `calibration --connectors`:
+  6 kupon (ayrı pim, geçme 0.10/0.15/0.20, altıgen, kırlangıç), numara = yan yüzdeki çentik sayısı.
+- **Sınır** — Gerçek baskıyla denenmedi.

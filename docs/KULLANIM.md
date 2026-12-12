@@ -138,6 +138,13 @@ Pozlama doğru olduktan sonra: Plaka Tanımları → **Ölçü testi…** (ya da
 delik telafisi, Z sızma ve fil ayağı hesaplanıp alanlara yazılır. *Uygula* / *Profil olarak kaydet*; sonra testi
 telafili basıp (`--compensated`) doğrulayın — ölçüler tasarıma ±0.05 mm yaklaşmalı.
 
+### Kes bağlantıları oturma testi
+
+`hephaistos calibration --connectors -o baglanti.goo`: altı küçük blok ortasından kesilip plakaya yatırılır — ayrı
+pim, geçme pim (tolerans 0.10 / 0.15 / 0.20 mm), altıgen geçme, kırlangıç ray. Kupon numarası bloğun yan yüzündeki
+çentik sayısıdır. Yıkayıp kürledikten sonra elle birleştirin; zorlamadan oturan ve sallanmayan toleransı Kes
+panelindeki *Tolerans* alanına girin. Kılavuz .txt olarak yanına yazılır.
+
 ### Pozlama merdiveni (tek baskıda doğru pozlama)
 
 Plaka Tanımları → reçineyi seçin → **Pozlama merdiveni…** (ya da

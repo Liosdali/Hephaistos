@@ -234,6 +234,14 @@ def cmd_calibration(a) -> int:
     from .core.calibration import calibration_part, describe
     printer = profiles.printer(a.printer or "saturn3ultra")
     resin = profiles.resin(a.resin or "normal", printer=printer["id"])
+    if a.connectors:
+        out = a.output if a.output.lower().endswith(".goo") else "baglanti_testi.goo"
+        g, coupons = C.export_connector_test(out, printer, resin=resin)
+        Path(out).with_suffix(".txt").write_text(f"{Path(out).name} — {printer['name']} · {resin['name']}\n\n"
+                                                 + C.CONNECTOR_GUIDE + "\n", encoding="utf-8")
+        print(f"{out}: bağlantı oturma testi · {len(coupons)} kupon · {g.params['total_layers']} katman · "
+              f"{g.params['total_volume'] / 1000:.1f} ml · kılavuz {Path(out).with_suffix('.txt').name}")
+        return 0
     if a.dimensions:
         out = a.output if a.output.lower().endswith(".goo") else "olcu_testi.goo"
         g, _ = C.export_dimension_test(out, printer, resin, compensated=a.compensated)
@@ -293,6 +301,8 @@ def main(argv: list[str] | None = None) -> int:
     cal.add_argument("--ladder", action="store_true", help="pozlama merdiveni .goo (her 3 mm bant ayrı pozlama)")
     cal.add_argument("--dimensions", action="store_true", help="ölçü kalibrasyonu testi .goo (iki blok + köprü; "
                                                                 "telafiler kapalı) + ölçüm kılavuzu .txt")
+    cal.add_argument("--connectors", action="store_true", help="Kes bağlantıları oturma testi .goo (6 kupon: pim, "
+                     "geçme 0.10/0.15/0.20, altıgen, kırlangıç)")
     cal.add_argument("--compensated", action="store_true", help="--dimensions: profildeki telafilerle (doğrulama)")
     cal.add_argument("--exposures", help="bant pozlamaları, alttan üste (ör. 3.2,2.9,2.6,2.3); yoksa reçineden")
     cal.add_argument("--printer", default=None, help="yazıcı profili (varsayılan saturn3ultra)")

@@ -180,6 +180,67 @@ def export_dimension_test(path, printer, resin, progress=None, compensated: bool
     return g, feats
 
 
+CONNECTOR_COUPONS = (     # (bağlantı, pim şekli, tolerans) — sıra = yan yüzdeki çentik sayısı
+    ("pin", "circle", 0.15), ("plug", "circle", 0.10), ("plug", "circle", 0.15), ("plug", "circle", 0.20),
+    ("plug", "hex", 0.15), ("dovetail", "circle", 0.15),
+)
+
+
+def connector_fit_test(gap: float = 4.0) -> tuple[trimesh.Trimesh, list[dict]]:
+    """Kes bağlantılarının oturma testi: her kupon küçük bir blok, z ortasından kesilip yatırılır.
+    Parçalar yıkamada karışmasın diye bloğun −Y yüzünde kupon numarası kadar dikey çentik var."""
+    import numpy as np
+    from .cut import CutSettings, cut
+    rows, coupons, x, y, row_h = [], [], 0.0, 0.0, 0.0
+    for i, (conn, shape, tol) in enumerate(CONNECTOR_COUPONS):
+        w = 24.0 if conn == "dovetail" else 16.0
+        block = trimesh.creation.box((w, 16.0, 12.0))
+        for k in range(i + 1):                    # çentik: 0.8 geniş, 0.6 derin, tam boy
+            g = trimesh.creation.box((0.8, 1.2, 14.0))
+            g.apply_translation((-w / 2 + 2.0 + 2.0 * k, -8.0, 0.0))
+            block = block.difference(g)
+        block.apply_translation((0, 0, 6.0))
+        r = cut(block, CutSettings(axis="z", offset=6.0, connector=conn, pin_shape=shape, tolerance=tol))
+        coupons.append({"notches": i + 1, "connector": conn, "shape": shape, "tolerance": tol, "pins": len(r.pins)})
+        if i == 3:                                # ikinci sıra
+            x, y, row_h = 0.0, y + row_h + gap, 0.0
+        for m in [*r.parts, *r.pins]:
+            m = m.copy()
+            lo = m.bounds[0]
+            m.apply_translation((x - lo[0], y - lo[1], -lo[2]))
+            rows.append(m)
+            x += m.extents[0] + gap
+            row_h = max(row_h, m.extents[1])
+        x += gap                                  # kuponlar arası fazladan boşluk
+    mesh = trimesh.util.concatenate(rows)
+    mesh.apply_translation(-np.array([*mesh.bounds[0][:2], 0.0]))
+    return mesh, coupons
+
+
+def export_connector_test(path, printer, progress=None, resin=None):
+    """Bağlantı oturma testini plaka ortasına koyup .goo yazar (profildeki telafilerle; parçalar plakaya düz)."""
+    from .slicing.export_goo import export_goo
+    mesh, coupons = connector_fit_test()
+    W, H, _ = printer.build_volume
+    mesh.apply_translation((W / 2 - mesh.extents[0] / 2, H / 2 - mesh.extents[1] / 2, 0.0))
+    return export_goo(mesh, path, printer, resin, progress=progress), coupons
+
+
+CONNECTOR_GUIDE = """Kes bağlantıları — oturma testi
+Her kupon 16×16×12 mm (kırlangıç 24×16×12) bir blok; ortasından kesildi, iki yarısı plakaya düz yatırıldı.
+Kupon numarası = bloğun yan yüzündeki dikey çentik sayısı (iki yarıda da aynı).
+  1 çentik: Pim (ayrı daire pim Ø3, 2 adet yatık basılır), tolerans 0.15 mm
+  2 çentik: Geçme, daire Ø3, tolerans 0.10 mm
+  3 çentik: Geçme, daire Ø3, tolerans 0.15 mm
+  4 çentik: Geçme, daire Ø3, tolerans 0.20 mm
+  5 çentik: Geçme, altıgen Ø3 (köşe), tolerans 0.15 mm
+  6 çentik: Kırlangıç ray 6 mm / 3 mm / 15°, tolerans 0.15 mm (yandan kaydırarak takılır)
+Yıka, tam kürle, sonra her kuponu elle birleştir:
+  - Zorlamadan, hafif bastırınca oturuyor ve sallanmıyor → doğru tolerans.
+  - Girmiyor → tolerans artmalı; boşta sallanıyor → azalmalı.
+Geçme 2-3-4 karşılaştırması en iyi toleransı verir; Kes panelindeki Tolerans alanına onu girin."""
+
+
 DIM_GUIDE = """Ölçü kalibrasyonu — nasıl ölçülür
 Baskı telafiler KAPALI basılır (XY, büzülme, Z sızma, fil ayağı, karartma): ölçüm reçinenin ham davranışıdır.
 Yıka, tam kürle, oda sıcaklığına gelince kumpasla ölç (her ölçüyü 2-3 kez alıp ortalamasını gir).

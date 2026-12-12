@@ -256,3 +256,15 @@ def test_cut_panel_previews_connectors(tmp_path):
     assert cp._conn_timer.isActive()
     cp._preview_connectors()
     assert len(w.viewport.conn) == 1
+
+
+def test_connector_fit_test_coupons():
+    from hephaistos.core.calibration import connector_fit_test
+    mesh, coupons = connector_fit_test()
+    assert [c["notches"] for c in coupons] == [1, 2, 3, 4, 5, 6]
+    assert [c["connector"] for c in coupons] == ["pin", "plug", "plug", "plug", "plug", "dovetail"]
+    assert [c["tolerance"] for c in coupons] == [0.15, 0.10, 0.15, 0.20, 0.15, 0.15]
+    assert mesh.bounds[0][2] == pytest.approx(0.0, abs=1e-6)
+    assert mesh.extents[0] < 200 and mesh.extents[1] < 110            # Saturn 3 Ultra plakasına sığar
+    bodies = mesh.split(only_watertight=False)
+    assert len(bodies) == 6 * 2 + sum(c["pins"] for c in coupons) and all(b.is_watertight for b in bodies)
