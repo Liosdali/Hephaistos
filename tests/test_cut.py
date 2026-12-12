@@ -367,3 +367,38 @@ def test_path_cut_gap_note_and_errors():
         _path_cut([(p[0] + 200, p[1], p[2]) for p in sq], path_closed=True)
     with pytest.raises(ValueError, match="nokta"):
         _path_cut([(95.0, 55.0, 30.0)])
+
+
+def test_cut_panel_closed_path_mode(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+
+    class VP:
+        picking, path = None, None
+        def show_plane(self, *a): pass
+        def clear_plane(self): pass
+        def show_connectors(self, *a, **k): pass
+        def show_path(self, pts, closed, plate=0, oid=None): self.path = (pts, closed)
+        def start_picking(self, cb, plane=None): self.picking = (cb, plane)
+        def stop_picking(self): self.picking = None
+    w.viewport = VP()
+    cp.cut_mode.setCurrentIndex(cp.cut_mode.findData("closed"))
+    assert not cp._conn_box.isVisibleTo(cp) and cp.draw.isVisibleTo(cp)
+    cp.draw.setChecked(True)
+    cb, (o, n, plate) = w.viewport.picking
+    lo, hi = w.scene.objects[0].world_bounds()
+    cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
+    for dx, dy in ((-4, -4), (4, -4), (4, 4), (-4, 4)):
+        cb(np.array([cx + dx, cy + dy, o[2]]))
+    s = cp.settings()
+    assert len(s.path) == 4 and s.path_closed and w.viewport.path[1] is True
+    assert s.connector == "none"                     # çizgi kipinde bağlantı yok
+    cp.undo_point.click()
+    assert len(cp.settings().path) == 3
+    cb(np.array([cx - 4, cy + 4, o[2]]))
+    cp.draw.setChecked(False)
+    assert w.viewport.picking is None
+    w.viewport = None                                 # kesimden sonraki geçmiş güncellemesi gerçek viewport ister
+    new = cp.run()
+    assert len(new) == 2 and cp.settings().path is None and not cp.draw.isChecked()
+    cp.cut_mode.setCurrentIndex(cp.cut_mode.findData("plane"))
+    assert cp._conn_box.isVisibleTo(cp) and not cp.draw.isVisibleTo(cp)

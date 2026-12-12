@@ -513,8 +513,31 @@ class Viewport(QtInteractor):
                           reset_camera=False)
         self.render()
 
+    def show_path(self, pts, closed: bool, plate: int = 0, oid: int | None = None) -> None:
+        """Kes aracı çizgi/kapalı şekil önizlemesi: tıklanan noktalar ve aralarındaki çizgi (plaka koordinatı).
+        Çizgi model içinden geçer: nokta varken kesilecek model yarı saydam olur."""
+        self.remove_actor("cut_path", render=False)
+        self.remove_actor("cut_path_pts", render=False)
+        if len(pts):
+            self.remove_actor("cut_conn", render=False)
+        see = oid if len(pts) else None
+        if self._see_through != see:
+            self._see_through = see
+            self._restyle_objects()
+        if len(pts):
+            p = np.asarray(pts, float) + (self.plate_offset(plate), 0.0, 0.0)
+            self.add_points(p, color=theme.ACCENT, point_size=10, render_points_as_spheres=True,
+                            name="cut_path_pts", pickable=False)
+            if len(p) >= 2:
+                q = np.vstack([p, p[:1]]) if closed and len(p) >= 3 else p
+                self.add_mesh(pv.lines_from_points(q), color=theme.ACCENT, line_width=3, name="cut_path",
+                              pickable=False, reset_camera=False)
+        self.render()
+
     def clear_plane(self) -> None:
         self.remove_actor("cut_plane", render=False)
+        self.remove_actor("cut_path", render=False)
+        self.remove_actor("cut_path_pts", render=False)
         if self._see_through is not None:
             self._see_through = None
             self._restyle_objects()

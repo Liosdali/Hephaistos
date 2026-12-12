@@ -256,9 +256,35 @@ class CutPanel(QWidget):
         self.tilt_y = _spin(-60, 60, 0, 0, " °")
         f.addRow("Eğim X", self.tilt_x)
         f.addRow("Eğim Y", self.tilt_y)
+        self.cut_mode = QComboBox()
+        for k, t in (("plane", "Düz"), ("path", "Çizgi"), ("closed", "Kapalı şekil")):
+            self.cut_mode.addItem(t, k)
+        f.addRow("Kesim", self.cut_mode)
         lay.addLayout(f)
+        # çizgi / kapalı şekil: kesme düzleminde tıklanan noktalar
+        self._path: list = []
+        self._path_box = QWidget()
+        pb = QVBoxLayout(self._path_box)
+        pb.setContentsMargins(0, 0, 0, 0)
+        self.draw = QPushButton(checkable=True)
+        self.draw.toggled.connect(self._draw_toggled)
+        prow = QHBoxLayout()
+        self.undo_point = QPushButton("Son noktayı sil")
+        self.undo_point.clicked.connect(lambda: self._edit_path(self._path[:-1]))
+        self.clear_path = QPushButton("Temizle")
+        self.clear_path.clicked.connect(lambda: self._edit_path([]))
+        prow.addWidget(self.undo_point)
+        prow.addWidget(self.clear_path)
+        self.smooth = QCheckBox("Köşeleri yumuşat (eğri)")
+        self.smooth.toggled.connect(lambda _v: self._preview())
+        pb.addWidget(self.draw)
+        pb.addLayout(prow)
+        pb.addWidget(self.smooth)
+        lay.addWidget(self._path_box)
         from PySide6.QtWidgets import QGridLayout
-        con = QGridLayout()                       # 4 seçenek tek satıra sığmıyor: 2×2
+        self._conn_box = QWidget()
+        con = QGridLayout(self._conn_box)         # 5 seçenek tek satıra sığmıyor: 2 sütun
+        con.setContentsMargins(0, 0, 0, 0)
         con.addWidget(QLabel("Bağlantı"), 0, 0)
         self.connector = QButtonGroup(self)
         for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim"), ("plug", "Geçme"), ("dovetail", "Kırlangıç"),
@@ -269,7 +295,7 @@ class CutPanel(QWidget):
             self.connector.addButton(r, i)
             con.addWidget(r, i // 2, 1 + i % 2)
         con.setColumnStretch(3, 1)
-        lay.addLayout(con)
+        lay.addWidget(self._conn_box)
         g = QFormLayout()
         g.setFieldGrowthPolicy(QFormLayout.FieldsStayAtSizeHint)
         self.pin_d = _spin(1.0, 10.0, 3.0, 1, " mm")
@@ -318,6 +344,8 @@ class CutPanel(QWidget):
         lay.addWidget(self.info)
         self._sync_lock = False
         self.connector.idClicked.connect(lambda _i: (self._connector_changed(), self._preview()))
+        self.cut_mode.currentIndexChanged.connect(lambda _i: (self._connector_changed(), self._preview()))
+        self._update_path_text()
         self.pin_shape.currentIndexChanged.connect(lambda _i: self._shape_changed())
         # bağlantı önizlemesi boolean ister: kaydırırken her adımda değil, durunca hesaplanır
         self._conn_timer = QTimer(self, singleShot=True, interval=250)
@@ -360,6 +388,8 @@ class CutPanel(QWidget):
         vp = self.win.viewport
         if not vp:
             return
+        if on:
+            self.draw.setChecked(False)               # tek tıklama kipi
         pl = self._pin_plane() if on else None
         if pl is not None:
             vp.start_picking(self._picked_pin, plane=pl)      # tık kesme düzlemine düşer
@@ -373,6 +403,33 @@ class CutPanel(QWidget):
         self._update_pin_text()
         self._preview()
 
+    def _update_path_text(self) -> None:
+        n = len(self._path)
+        self.draw.setText(f"Çiz: {n} nokta" if n else "Çiz (düzlemde tıkla)")
+        self.undo_point.setEnabled(bool(n))
+        self.clear_path.setEnabled(bool(n))
+
+    def _draw_toggled(self, on: bool) -> None:
+        vp = self.win.viewport
+        if not vp:
+            return
+        if on:
+            self.pick_pins.setChecked(False)
+        pl = self._pin_plane() if on else None
+        if pl is not None:
+            vp.start_picking(self._picked_path, plane=pl)
+        else:
+            vp.stop_picking()
+
+    def _picked_path(self, point) -> None:
+        if point is not None:
+            self._edit_path(self._path + [tuple(float(v) for v in point)])
+
+    def _edit_path(self, pts) -> None:
+        self._path = list(pts)
+        self._update_path_text()
+        self._preview()
+
     def _clear_manual(self) -> None:
         self._manual = []
         self._update_pin_text()
@@ -383,15 +440,29 @@ class CutPanel(QWidget):
         poly = self.pin_shape.currentData() != "circle"
         self._conn_form.labelForField(self.pin_d).setText("Pim Ø (köşe)" if poly else "Pim Ø")
 
+    PATH_INFO = ("Çiz açıkken kesme düzleminde tıklayarak noktaları koyun (düzlemi Eksen/Konum/Eğim belirler). "
+                 "Çizgi modeli ikiye böler, kapalı şeklin içi ayrı parça olur. Bağlantı eklenmez.")
+
+    def _mode(self) -> str:
+        return self.cut_mode.currentData()
+
     def _connector_changed(self) -> None:
         conn = self.connector.checkedButton().property("conn")
+        planar = self._mode() == "plane"
+        self._conn_box.setVisible(planar)
+        self._path_box.setVisible(not planar)
+        self.lay_flat.setVisible(planar)
+        if planar:
+            self.draw.setChecked(False)
+        else:
+            conn = "none"                                 # çizgi kesimde bağlantı yok
         pin, rail = conn in ("pin", "plug", "snap"), conn == "dovetail"
         shaped = conn in ("pin", "plug")                  # snap yalnız daire
         for w, vis in ((self.pin_d, pin), (self.pin_shape, shaped), (self.taper, shaped), (self.pin_depth, pin),
                        (self.dovetail_width, rail), (self.dovetail_depth, rail), (self.dovetail_angle, rail),
                        (self.tol, conn != "none"), (self.pick_pins, pin), (self.clear_pins, pin), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
             self._conn_form.setRowVisible(w, vis)
-        self.info.setText(self.CONN_INFO[conn])
+        self.info.setText(self.CONN_INFO[conn] if planar else self.PATH_INFO)
         if not pin:
             self.pick_pins.setChecked(False)
 
@@ -403,13 +474,16 @@ class CutPanel(QWidget):
         from ..core.cut import CutSettings
         return CutSettings(axis=self.axis.checkedButton().property("axis"), offset=self.offset.value(),
                            tilt_x=self.tilt_x.value(), tilt_y=self.tilt_y.value(),
-                           connector=self.connector.checkedButton().property("conn"), pin_d=self.pin_d.value(),
+                           connector=self.connector.checkedButton().property("conn") if self._mode() == "plane"
+                           else "none", pin_d=self.pin_d.value(),
                            pin_depth=self.pin_depth.value(), tolerance=self.tol.value(),
                            lay_flat=self.lay_flat.isChecked(), pin_shape=self.pin_shape.currentData(),
                            taper=self.taper.value(), cut_gap=self.cut_gap.value(),
                            dovetail_width=self.dovetail_width.value(), dovetail_depth=self.dovetail_depth.value(),
                            dovetail_angle=self.dovetail_angle.value(), plug_side=self.plug_side.currentData(),
-                           manual_pins=list(self._manual) or None)
+                           manual_pins=list(self._manual) or None,
+                           path=list(self._path) if self._mode() != "plane" and self._path else None,
+                           path_closed=self._mode() == "closed", path_smooth=self.smooth.isChecked())
 
     def _range(self):
         objs = self.objects()
@@ -454,16 +528,27 @@ class CutPanel(QWidget):
         self._conn_timer.start()
         if self.pick_pins.isChecked():           # düzlem değişti: tıklama yeni düzleme düşsün
             self._pin_pick_toggled(True)
+        if self.draw.isChecked():
+            self._draw_toggled(True)
+        if hasattr(vp, "show_path"):
+            pts = self._path if self._mode() != "plane" else []
+            if self.smooth.isChecked() and len(pts) >= 3:      # önizleme kesimle aynı eğriyi göstersin
+                from ..core.cut import chaikin
+                pts = chaikin(np.asarray(pts, float), self._mode() == "closed")
+            vp.show_path(pts, self._mode() == "closed", objs[0].plate, objs[0].id)
 
     def _preview_connectors(self) -> None:
         vp, objs = self.win.viewport, self.objects()
         if not vp or not objs or self.isHidden():
+            return
+        if self._mode() != "plane":                 # çizgi kipinde saydamlığı show_path yönetir
             return
         from ..core.cut import connector_preview
         vp.show_connectors(connector_preview(objs[0].world_mesh(), self.settings()), objs[0].plate, objs[0].id)
 
     def hideEvent(self, e) -> None:
         self.pick_pins.setChecked(False)
+        self.draw.setChecked(False)
         if self.win.viewport:
             self.win.viewport.clear_plane()
         super().hideEvent(e)
@@ -503,7 +588,9 @@ class CutPanel(QWidget):
         self.info.setText(msg)
         w.hint.setText(msg)
         self.pick_pins.setChecked(False)
-        self._manual = []                        # elle yerler kesilen nesneye aitti
+        self.draw.setChecked(False)
+        self._manual, self._path = [], []         # elle yerler / çizgi kesilen nesneye aitti
         self._update_pin_text()
+        self._update_path_text()
         self.sync()
         return new
