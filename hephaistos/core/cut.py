@@ -24,7 +24,7 @@ class CutSettings:
     offset: float = 0.0          # düzlemin eksen boyunca dünya konumu (mm)
     tilt_x: float = 0.0          # derece
     tilt_y: float = 0.0
-    connector: str = "pin"       # none | pin (ayrı dowel) | plug (parçaya bağlı çıkıntı)
+    connector: str = "pin"       # none | pin (ayrı dowel) | plug (parçaya bağlı çıkıntı) | dovetail (ray)
     pin_d: float = 3.0
     pin_depth: float = 4.0       # her parçaya giren derinlik
     tolerance: float = 0.15      # yuva çapı = pin_d + 2·tol, derinlik + tol
@@ -32,7 +32,10 @@ class CutSettings:
     lay_flat: bool = True        # kesik yüzü plakaya yatır
     pin_shape: str = "circle"    # circle | hex | square (köşeli pim dönmez)
     taper: float = 1.0           # uç yarıçapı / kesit düzlemindeki yarıçap; <1 konik
-    plug_side: str = "b"         # plug çıkıntısı hangi parçada: a = parts[0] (normal tarafı), b = parts[1]
+    plug_side: str = "b"         # plug/ray çıkıntısı hangi parçada: a = parts[0] (normal tarafı), b = parts[1]
+    dovetail_width: float = 6.0  # rayın kesit düzlemindeki dar tabanı
+    dovetail_depth: float = 3.0
+    dovetail_angle: float = 15.0 # kanatların normale göre açısı (derece)
 
 
 @dataclass
@@ -118,6 +121,34 @@ def _move_material(src, dst, shape, clearance_shape):
     return src - clearance_shape, dst + (shape ^ src)
 
 
+def _dovetail_shape(mesh, n, o, width: float, depth: float, angle: float, side: int, grow: float = 0.0):
+    """Kesitin uzun ekseni boyunca, ağırlık merkezinden geçen yamuk ray; düzlemden `side` yönüne `depth` uzanır."""
+    import manifold3d as mf
+    sec = mesh.section(plane_origin=o, plane_normal=n)
+    if sec is None:
+        raise ValueError("Kesme düzlemi modeli kesmiyor")
+    planar, to_3d = sec.to_2D()
+    poly = max(planar.polygons_full, key=lambda q: q.area)
+    flare = depth * np.tan(np.radians(angle))
+    if poly.buffer(-(width / 2 + flare + grow)).is_empty:
+        raise ValueError(f"Kesit {width:g} mm kırlangıç ray için fazla dar. Ray genişliğini küçültün ya da "
+                         "Bağlantı: Pim seçin.")
+    rect = np.asarray(poly.minimum_rotated_rectangle.exterior.coords)[:3]
+    e1, e2 = rect[1] - rect[0], rect[2] - rect[1]
+    d2 = e1 if np.linalg.norm(e1) >= np.linalg.norm(e2) else e2
+    L = 2 * max(np.linalg.norm(e1), np.linalg.norm(e2))
+    v = to_3d[:3, :2] @ (d2 / np.linalg.norm(d2))
+    w = n * side
+    u = np.cross(w, v)                                  # sağ el: X=u, Y=w, Z=v
+    c = trimesh.transform_points([[poly.centroid.x, poly.centroid.y, 0.0]], to_3d)[0]
+    lo, hb, ht = -0.01 if grow else 0.0, width / 2 + grow, width / 2 + flare + grow
+    xs = mf.CrossSection([[(-hb, lo), (hb, lo), (ht, depth + grow), (-ht, depth + grow)]])
+    rail = mf.Manifold.extrude(xs, L).translate((0, 0, -L / 2))
+    M = np.eye(4)
+    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = u, w, v, c
+    return rail.transform(M[:3, :].tolist())
+
+
 def _lay_flat(part: trimesh.Trimesh, face_dir) -> trimesh.Trimesh:
     """Kesik yüzün dış normali `face_dir` → −Z olacak biçimde döndür, plakaya indir."""
     part = part.copy()
@@ -141,16 +172,22 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
             raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
                              "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")
         r_hole = _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape)
+    side = 1 if s.plug_side == "b" else -1          # b'nin çıkıntısı a tarafına (normal yönü) uzanır
+    males = []                                      # (çıkıntı, toleranslı boşluk)
     if s.connector == "plug":
-        side = 1 if s.plug_side == "b" else -1      # b'nin çıkıntısı a tarafına (normal yönü) uzanır
         for p in pts:
-            peg = _half(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth, s.pin_shape, s.taper), n, off, side)
-            clr = _half(_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper), n, off, side)
-            if side > 0:
-                pos, neg = _move_material(pos, neg, peg, clr)
-            else:
-                neg, pos = _move_material(neg, pos, peg, clr)
-    elif s.connector == "pin":
+            males.append((_half(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth, s.pin_shape, s.taper), n, off, side),
+                          _half(_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper),
+                                n, off, side)))
+    elif s.connector == "dovetail":
+        args = (mesh, n, o, s.dovetail_width, s.dovetail_depth, s.dovetail_angle, side)
+        males.append((_dovetail_shape(*args), _dovetail_shape(*args, grow=s.tolerance)))
+    for peg, clr in males:
+        if side > 0:
+            pos, neg = _move_material(pos, neg, peg, clr)
+        else:
+            neg, pos = _move_material(neg, pos, peg, clr)
+    if s.connector == "pin":
         for p in pts:
             hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper)
             pos, neg = pos - hole, neg - hole
@@ -158,7 +195,8 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     a, b = _from_manifold(pos), _from_manifold(neg)
     if s.lay_flat:
         # çıkıntı taşıyan parça kesik yüzü yukarı yatar (çıkıntı plakaya gömülmesin)
-        up_a, up_b = s.connector == "plug" and s.plug_side == "a", s.connector == "plug" and s.plug_side == "b"
+        male = s.connector in ("plug", "dovetail")
+        up_a, up_b = male and s.plug_side == "a", male and s.plug_side == "b"
         a, b = _lay_flat(a, n if up_a else -n), _lay_flat(b, -n if up_b else n)
         laid = []
         for pin in pins:                      # pimler yatık basılır: eksen plakaya paralel

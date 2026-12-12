@@ -96,3 +96,21 @@ def test_plug_part_is_laid_with_cut_face_up():
     assert b.bounds[0][2] == pytest.approx(0.0, abs=1e-6)
     top = b.section(plane_origin=[0, 0, b.bounds[1][2] - 0.05], plane_normal=[0, 0, 1])
     assert top.to_2D()[0].area < 10                                       # en üstte yalnız pim kesiti var
+
+
+def test_dovetail_rail_spans_section_and_is_watertight():
+    box = trimesh.creation.box((60, 20, 40))
+    box.apply_translation((100, 60, 20))
+    r = cut(box, CutSettings(axis="z", offset=20.0, connector="dovetail", lay_flat=False))
+    a, b = r.parts
+    assert a.is_watertight and b.is_watertight and not r.pins
+    assert b.bounds[1][2] == pytest.approx(23.0, abs=0.05)
+    assert b.extents[0] == pytest.approx(60.0, abs=0.05)                  # ray uzun eksende, dışarı taşmaz
+    top = b.section(plane_origin=[0, 0, 22.9], plane_normal=[0, 0, 1]).to_2D()[0]
+    assert min(top.extents) > 6.0                                         # uçta tabandan geniş
+
+
+def test_dovetail_too_wide_for_section_raises():
+    box = trimesh.creation.box((60, 5, 40))
+    with pytest.raises(ValueError, match="kırlangıç"):
+        cut(box, CutSettings(axis="z", offset=0.0, connector="dovetail", dovetail_width=6.0))
