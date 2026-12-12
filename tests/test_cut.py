@@ -126,3 +126,21 @@ def test_cut_gap_removes_slab():
 def test_cut_gap_lengthens_plug():
     r = cut(_cyl(), CutSettings(axis="z", offset=30.0, connector="plug", cut_gap=1.0, max_pins=1, lay_flat=False))
     assert r.parts[1].bounds[1][2] == pytest.approx(30.5 + 4.0, abs=0.05)
+
+
+def test_cut_panel_plug_hex_makes_no_pin_objects(tmp_path):
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    from hephaistos.app.main_window import MainWindow
+    p = tmp_path / "c.stl"
+    trimesh.creation.cylinder(radius=10, height=40).export(p)
+    w = MainWindow(use_3d=False)
+    w.load_paths([p])
+    w.on_tool("cut")
+    cp = w.cut_panel
+    next(b for b in cp.connector.buttons() if b.property("conn") == "plug").setChecked(True)
+    cp.pin_shape.setCurrentIndex(cp.pin_shape.findData("hex"))
+    s = cp.settings()
+    assert (s.connector, s.pin_shape, s.cut_gap) == ("plug", "hex", 0.0)
+    new = cp.run()
+    assert len(new) == 2 and not any("pim" in o.name for o in w.scene.objects)

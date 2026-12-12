@@ -775,3 +775,12 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   Komut satırı: `calibration --dimensions [--compensated]`. Katman başına ayar kullanmaz.
 - **Sınır** — Kumpas doğruluğu (±0.02 mm) küçük blokta ölçeği ±%0.13 belirsiz yapar; 2-3 ölçüm ortalaması
   önerilir. Gerçek baskıyla denenmedi.
+
+## 2026-12-13 — Kesme bağlantıları: geçme pim, kırlangıç, pim şekli, yüz boşluğu
+- **Neden** — CatPin (Blender) ve PrusaSlicer kesme aracıyla karşılaştırma
+  (`docs/superpowers/plans/2026-12-13-kesme-baglantilari.md`): yalnız ayrı pim vardı, yuvarlak pim dönüyordu.
+- **Ne** — `cut.CutSettings`: `pin_shape` (circle/hex/square; yuva yarıçapı `r + tol/cos(π/n)` → düz kenarda tam
+  tolerans), `taper` (simetrik konik pim), `connector="plug"` ve `"dovetail"` (`plug_side`; erkek çıkıntı
+  `şekil ∩ kaynak` hedefe eklenir, kaynaktan toleranslı şekil çıkarılır), `cut_gap` (iki ayrı `split_by_plane`;
+  bağlantılar boşluk kadar uzar). Çıkıntılı parça kesik yüzü yukarı yatırılır. Kes panelinde yeni alanlar.
+- **Sınır** — Gerçek baskıyla denenmedi. Snap pim, elle pim yeri, eğri/çokgen kesim Faz 2.

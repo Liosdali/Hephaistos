@@ -260,7 +260,7 @@ class CutPanel(QWidget):
         con = QHBoxLayout()
         con.addWidget(QLabel("Bağlantı"))
         self.connector = QButtonGroup(self)
-        for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim")]):
+        for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim"), ("plug", "Geçme"), ("dovetail", "Kırlangıç")]):
             r = QRadioButton(t)
             r.setProperty("conn", k)
             r.setChecked(k == "pin")
@@ -273,9 +273,24 @@ class CutPanel(QWidget):
         self.pin_d = _spin(1.0, 10.0, 3.0, 1, " mm")
         self.pin_depth = _spin(1.0, 15.0, 4.0, 1, " mm")
         self.tol = _spin(0.0, 0.6, 0.15, 2, " mm")
+        self.pin_shape = QComboBox()
+        for k, t in (("circle", "Daire"), ("hex", "Altıgen"), ("square", "Kare")):
+            self.pin_shape.addItem(t, k)
+        self.taper = _spin(0.5, 1.0, 1.0, 2, "")
+        self.dovetail_width = _spin(2.0, 30.0, 6.0, 1, " mm")
+        self.dovetail_depth = _spin(1.0, 15.0, 3.0, 1, " mm")
+        self.dovetail_angle = _spin(5.0, 30.0, 15.0, 0, " °")
+        self.cut_gap = _spin(0.0, 2.0, 0.0, 2, " mm")
         g.addRow("Pim Ø", self.pin_d)
+        g.addRow("Pim şekli", self.pin_shape)
+        g.addRow("Koniklik", self.taper)
         g.addRow("Derinlik", self.pin_depth)
+        g.addRow("Ray genişliği", self.dovetail_width)
+        g.addRow("Ray derinliği", self.dovetail_depth)
+        g.addRow("Ray açısı", self.dovetail_angle)
         g.addRow("Tolerans", self.tol)
+        g.addRow("Yüz boşluğu", self.cut_gap)
+        self._conn_form = g
         lay.addLayout(g)
         self.lay_flat = QCheckBox("Kesik yüzleri plakaya yatır")
         self.lay_flat.setChecked(True)
@@ -283,16 +298,34 @@ class CutPanel(QWidget):
         self.run_btn = QPushButton("Kes", objectName="accent")
         self.run_btn.clicked.connect(self.run)
         lay.addWidget(self.run_btn)
-        self.info = QLabel("Pimler ayrı nesne olarak eklenir (yuvalara tolerans payıyla oturur).")
+        self.info = QLabel(self.CONN_INFO["pin"])
         self.info.setWordWrap(True)
         self.info.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
         lay.addWidget(self.info)
         self._sync_lock = False
+        self.connector.idClicked.connect(lambda _i: self._connector_changed())
+        self._connector_changed()
         self.axis.idClicked.connect(lambda _i: self._axis_changed())
         self.pos.valueChanged.connect(self._slider_moved)
         self.offset.valueChanged.connect(lambda _v: self._preview())
         for w in (self.tilt_x, self.tilt_y):
             w.valueChanged.connect(lambda _v: self._preview())
+
+    CONN_INFO = {
+        "none": "Parçalar bağlantısız kesilir.",
+        "pin": "Pimler ayrı nesne olarak eklenir (yuvalara tolerans payıyla oturur).",
+        "plug": "Pim ikinci parçaya bağlı çıkıntı olur; çıkıntılı parça kesik yüzü yukarı bakacak şekilde yatırılır.",
+        "dovetail": "Kırlangıç ray kesitin uzun ekseni boyunca uzanır; raylı parça kesik yüzü yukarı yatırılır.",
+    }
+
+    def _connector_changed(self) -> None:
+        conn = self.connector.checkedButton().property("conn")
+        pin, rail = conn in ("pin", "plug"), conn == "dovetail"
+        for w, vis in ((self.pin_d, pin), (self.pin_shape, pin), (self.taper, pin), (self.pin_depth, pin),
+                       (self.dovetail_width, rail), (self.dovetail_depth, rail), (self.dovetail_angle, rail),
+                       (self.tol, conn != "none")):
+            self._conn_form.setRowVisible(w, vis)
+        self.info.setText(self.CONN_INFO[conn])
 
     # ------------------------------------------------------------ durum
     def objects(self):
@@ -304,7 +337,10 @@ class CutPanel(QWidget):
                            tilt_x=self.tilt_x.value(), tilt_y=self.tilt_y.value(),
                            connector=self.connector.checkedButton().property("conn"), pin_d=self.pin_d.value(),
                            pin_depth=self.pin_depth.value(), tolerance=self.tol.value(),
-                           lay_flat=self.lay_flat.isChecked())
+                           lay_flat=self.lay_flat.isChecked(), pin_shape=self.pin_shape.currentData(),
+                           taper=self.taper.value(), cut_gap=self.cut_gap.value(),
+                           dovetail_width=self.dovetail_width.value(), dovetail_depth=self.dovetail_depth.value(),
+                           dovetail_angle=self.dovetail_angle.value())
 
     def _range(self):
         objs = self.objects()
