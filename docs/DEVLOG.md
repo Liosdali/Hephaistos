@@ -680,3 +680,13 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   (tip korunur); `lattice`, `feet_connect` de orada. `feet_connect` değeri denetlenir.
 - **Sınır** — Elle düzenleme auto_support'u yeniden çalıştırdığı için bağlantı/raylar her düzenlemede yeniden
   üretilir. Kafes reçine tüketimini artırır. Gerçek baskıyla denenmedi.
+
+## 2026-12-12 — Formware karşılaştırması 8: dizi halinde destek
+- **Ne** — `points.array_points(shape, clicks, spacing)`: *çizgi* (2 tık, uçlar dahil), *yay* (başlangıç → ara → bitiş,
+  3 noktadan geçen çember yayı), *çember* (çevrede 3 tık). Noktalar ankraj aralığıyla; eklerken en yakın yüzeye
+  oturtulur (`add_anchor`). Aynı doğrudaki 3 tık → doğru. Formware `ArrayPlaceSupportDirection` Line/Arc3Point/Circle.
+- **Arayüz** — Destek düzenle → *Nokta ekle* kipinde *Dizi* seçici (tek nokta / çizgi / yay / çember). Tıklar
+  toplanır, son tıkta tek düzenleme `add_array` (geri al: "dizi: temas noktası ekle (N)"). Esc yarım diziyi iptal
+  eder. Shift+tık (sil) ve Ctrl+sürükle (fırça) değişmedi. Formware'in *Surface* dizisinin karşılığı fırça.
+- **Sınır** — Ara noktalar uzayda doğru/yay üzerinde, en yakın yüzeye oturtulur: oyuk yüzeyde yanlış yüze
+  düşebilir (fırçadaki durumla aynı). 3B önizleme yok (tıklar işaretlenmiyor). Gerçek pencerede elle denenmedi.

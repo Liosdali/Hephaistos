@@ -84,3 +84,29 @@ def test_clicks_are_queued_and_processed_in_background(app, tmp_path):
         w.undo()
     assert len(o.anchors) == n0                                         # ilk tık + biriken ikisi: iki adım
     w.close()
+
+
+def test_array_line_adds_spaced_anchors_in_one_step(app, tmp_path):
+    from PySide6.QtCore import Qt
+    w = MainWindow(use_3d=False)
+    w.load_paths([_t_model(tmp_path)])
+    o = w.scene.objects[0]
+    w.on_tool("support")
+    sp = w.support_panel
+    sp.run()
+    n0 = len(o.anchors)
+    lo, hi = T._bounds(o)
+    c = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2] + 10.0])   # kanat altı
+    sp.mode_add.setChecked(True)
+    sp.array_shape.setCurrentIndex(sp.array_shape.findData("line"))
+    sp._picked(c + [3.0, 1.5, 0])
+    assert sp._add_key(Qt.Key_Escape, 0) and not sp._array   # Esc: yarım dizi iptal
+    assert len(o.anchors) == n0
+    sp._picked(c + [3.0, 1.5, 0])
+    sp._picked(c + [7.0, 1.5, 0])                                      # 4 mm, aralık 2 → 3 nokta
+    assert sp.wait(60)
+    assert len(o.anchors) == n0 + 3
+    assert w.history.history()[-1] == "dizi: temas noktası ekle (3)"
+    w.undo()
+    assert len(o.anchors) == n0                                         # tek geri-al adımı
+    w.close()

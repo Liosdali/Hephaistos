@@ -34,6 +34,8 @@ from ..core.supports.points import transform_anchors  # noqa: E402,F401 — çek
 
 
 BASES = [("projected", "İzdüşüm"), ("convex", "Dışbükey"), ("none", "Yok")]
+ARRAY_SHAPES = [("single", "Dizi: tek nokta"), ("line", "Dizi: çizgi (2 tık)"), ("arc", "Dizi: yay (3 tık)"),
+                ("circle", "Dizi: çember (3 tık)")]
 FEET_LINKS = [("none", "Yok"), ("minimal", "En kısa ağ"), ("grid", "Üçgen ağ")]
 
 
@@ -504,6 +506,12 @@ class SupportPanel(QWidget):
             for p in np.asarray(point, float).reshape(-1, 3):
                 b = add_anchor(current, b, p)
             return b, "fırça: temas noktası ekle"
+        if op == "add_array":                               # dizi (çizgi/yay/çember): tek geri-al adımı
+            pts = np.asarray(point, float).reshape(-1, 3)
+            b = a
+            for p in pts:
+                b = add_anchor(current, b, p)
+            return b, f"dizi: temas noktası ekle ({len(pts)})"
         if op == "remove_many":
             b = a
             for p in np.asarray(point, float).reshape(-1, 3):
@@ -701,6 +709,8 @@ class SupportPanel(QWidget):
         self.target_label.setVisible(on)
         self._update_target_label()
         self.mode_row.setVisible(on)
+        self.array_shape.setVisible(on and self.edit_mode == "add")
+        self._reset_array()
         self.select_box_widget.setVisible(on and self.edit_mode == "select")
         if not on:
             self.clear_selection()
@@ -740,6 +750,12 @@ class SupportPanel(QWidget):
             mr.addWidget(b, 1)
         self.mode_select.setChecked(True)
         self.mode_select.toggled.connect(lambda _on: self._mode_changed())
+        self.array_shape = QComboBox()
+        for key, text in ARRAY_SHAPES:
+            self.array_shape.addItem(text, key)
+        self.array_shape.setToolTip("Nokta ekle kipinde dizi: tıklanan noktalar arasına ankraj aralığıyla toplu "
+                                    "destek (tek geri-al adımı). Esc: yarım diziyi iptal")
+        self.array_shape.currentIndexChanged.connect(lambda _i: self._reset_array())
         self.target_label = QLabel("")
         self.target_label.setWordWrap(True)
         self.target_label.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
@@ -777,9 +793,11 @@ class SupportPanel(QWidget):
         col.addWidget(help_)
         lay.addWidget(self.target_label)
         lay.addWidget(self.mode_row)
+        lay.addWidget(self.array_shape)
         lay.addWidget(self.select_box_widget)
         self.target_label.hide()
         self.mode_row.hide()
+        self.array_shape.hide()
         self.select_box_widget.hide()
         self._refresh_selection()
 
@@ -812,8 +830,29 @@ class SupportPanel(QWidget):
             self.click_select(point, toggle=bool(mods & _Qt.ControlModifier))
         elif mods & _Qt.ShiftModifier:
             self.queue_edit("remove", point, radius=1.5)
+        elif self.array_shape.currentData() != "single":
+            self.array_click(point)
         else:
             self.queue_edit("add", point)
+
+    # ------------------------------------------------------------ dizi (Formware array place)
+    _array: list | None = None
+
+    def _reset_array(self) -> None:
+        self._array = None
+
+    def array_click(self, point) -> None:
+        """Dizi tıkı: gereken sayıda nokta toplanınca ankraj aralığıyla toplu ekler (fırçayla aynı yol)."""
+        from ..core.supports.points import ARRAY_CLICKS, array_points
+        shape = self.array_shape.currentData()
+        self._array = (self._array or []) + [np.asarray(point, float)]
+        need = ARRAY_CLICKS[shape]
+        if len(self._array) < need:
+            self.win.hint.setText(f"{self.array_shape.currentText()}: {len(self._array)}/{need} nokta")
+            return
+        pts, self._array = array_points(shape, self._array, self.spacing.value()), None
+        self.win.hint.setText(f"{self.array_shape.currentText()}: {len(pts)} temas noktası")
+        self.queue_edit("add_array", pts)
 
     def _mode_hint(self) -> str:
         if self.edit_mode == "select":
@@ -829,6 +868,8 @@ class SupportPanel(QWidget):
     def _mode_changed(self) -> None:
         on = self.edit_btn.isChecked()
         self.select_box_widget.setVisible(on and self.edit_mode == "select")
+        self.array_shape.setVisible(on and self.edit_mode == "add")
+        self._reset_array()
         if self.edit_mode != "select":
             self.clear_selection()
         if on and self.win.viewport is not None:
@@ -844,8 +885,17 @@ class SupportPanel(QWidget):
             vp.key_cb = self._key
         else:
             vp.brush_cb = self.brush
-            vp.box_cb = vp.key_cb = None
+            vp.box_cb = None
+            vp.key_cb = self._add_key
         self.win.hint.setText(self._mode_hint())
+
+    def _add_key(self, key, mods) -> bool:
+        """Nokta ekle kipi: Esc yarım diziyi iptal eder."""
+        if key == Qt.Key_Escape and self._array:
+            self._reset_array()
+            self.win.hint.setText("Dizi iptal edildi")
+            return True
+        return False
 
     def _key(self, key, mods) -> bool:
         if key in (Qt.Key_Delete, Qt.Key_Backspace):

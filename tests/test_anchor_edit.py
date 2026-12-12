@@ -58,3 +58,21 @@ def test_auto_support_with_user_anchors():
     a = Anchors(np.array([[0, 0, 5.0], [5, 5, 5.0], [-5, 5, 5.0]]), np.array([[0, 0, -1.0]] * 3), np.full(3, KIND_MANUAL))
     model, res = auto_support(m, anchors=a)
     assert len(res.structure.bars) == 3
+
+
+def test_array_points_line_arc_circle():
+    from hephaistos.core.supports.points import array_points
+    ln = array_points("line", [[0, 0, 5], [10, 0, 5]], 2.0)
+    assert len(ln) == 6 and np.allclose(ln[[0, -1]], [[0, 0, 5], [10, 0, 5]])
+    arc = array_points("arc", [[10, 0, 5], [0, 10, 5], [-10, 0, 5]], 2.0)   # yarım çember, r = 10
+    assert np.allclose(np.linalg.norm(arc[:, :2], axis=1), 10) and np.allclose(arc[:, 2], 5)
+    assert np.allclose(arc[[0, -1]], [[10, 0, 5], [-10, 0, 5]]) and (arc[:, 1] >= -1e-9).all()  # b'den geçen yarı
+    assert abs(np.linalg.norm(arc[1] - arc[0]) - 2.0) < 0.1
+    back = array_points("arc", [[10, 0, 5], [0, -10, 5], [-10, 0, 5]], 2.0)  # diğer yarı
+    assert (back[:, 1] <= 1e-9).all()
+    circ = array_points("circle", [[3, 0, 1], [0, 3, 1], [-3, 0, 1]], 1.0)
+    assert len(circ) == round(2 * np.pi * 3) and np.allclose(np.linalg.norm(circ[:, :2], axis=1), 3)
+    col = array_points("circle", [[0, 0, 0], [1, 0, 0], [2, 0, 0]], 1.0)    # aynı doğru → doğru
+    assert len(col) == 3
+    with pytest.raises(ValueError):
+        array_points("line", [[0, 0, 0]], 1.0)

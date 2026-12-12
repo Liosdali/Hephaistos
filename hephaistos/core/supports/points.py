@@ -260,6 +260,52 @@ def add_anchor(mesh: trimesh.Trimesh, a: Anchors, point) -> Anchors:
     return Anchors(np.vstack([a.points, p]), np.vstack([a.normals, n]), np.append(a.kinds, KIND_MANUAL))
 
 
+ARRAY_CLICKS = {"line": 2, "arc": 3, "circle": 3}
+
+
+def array_points(shape: str, clicks, spacing: float) -> np.ndarray:
+    """Dizi halinde ankraj (Formware ArrayPlaceSupportDirection): tıklanan noktalardan `spacing` aralıklı noktalar.
+
+    line: 2 tık arası doğru (uçlar dahil) · arc: başlangıç → ara → bitiş 3 tıktan geçen yay ·
+    circle: çevre üzerindeki 3 tıktan geçen tam çember. Noktalar uzayda; eklerken en yakın yüzeye oturtulur
+    (add_anchor). Aynı doğrudaki 3 tıkta yay/çember yerine baştan sona doğru kullanılır.
+    """
+    P = np.asarray(clicks, float).reshape(-1, 3)
+    if len(P) != ARRAY_CLICKS[shape]:
+        raise ValueError(f"{shape} için {ARRAY_CLICKS[shape]} nokta gerekir")
+    spacing = max(float(spacing), 1e-3)
+
+    def line(a, b):
+        n = max(1, int(round(np.linalg.norm(b - a) / spacing)))
+        return a + (b - a) * np.linspace(0, 1, n + 1)[:, None]
+
+    if shape == "line":
+        return line(P[0], P[1])
+    a, b, c = P
+    ab, ac = b - a, c - a
+    nrm = np.cross(ab, ac)
+    nn = float(nrm @ nrm)
+    if nn < 1e-12:
+        return line(a, c)
+    center = a + (np.cross(nrm, ab) * (ac @ ac) + np.cross(ac, nrm) * (ab @ ab)) / (2 * nn)
+    r = float(np.linalg.norm(a - center))
+    u = (a - center) / r
+    v = np.cross(nrm / np.sqrt(nn), u)
+
+    def ang(p):
+        return float(np.arctan2((p - center) @ v, (p - center) @ u)) % (2 * np.pi)
+
+    if shape == "circle":
+        n = max(3, int(round(2 * np.pi * r / spacing)))
+        t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    else:  # yay: a'dan (θ=0) b'den geçerek c'ye
+        tb, tc = ang(b), ang(c)
+        sweep = tc if tb < tc else tc - 2 * np.pi
+        n = max(1, int(round(abs(sweep) * r / spacing)))
+        t = np.linspace(0, sweep, n + 1)
+    return center + r * (np.cos(t)[:, None] * u + np.sin(t)[:, None] * v)
+
+
 def remove_near(a: Anchors, point, radius: float = 1.0) -> Anchors:
     keep = np.linalg.norm(a.points - np.asarray(point, float), axis=1) > radius
     return Anchors(a.points[keep], a.normals[keep], a.kinds[keep])
