@@ -24,7 +24,7 @@ class CutSettings:
     offset: float = 0.0          # düzlemin eksen boyunca dünya konumu (mm)
     tilt_x: float = 0.0          # derece
     tilt_y: float = 0.0
-    connector: str = "pin"       # none | pin
+    connector: str = "pin"       # none | pin (ayrı dowel) | plug (parçaya bağlı çıkıntı)
     pin_d: float = 3.0
     pin_depth: float = 4.0       # her parçaya giren derinlik
     tolerance: float = 0.15      # yuva çapı = pin_d + 2·tol, derinlik + tol
@@ -32,6 +32,7 @@ class CutSettings:
     lay_flat: bool = True        # kesik yüzü plakaya yatır
     pin_shape: str = "circle"    # circle | hex | square (köşeli pim dönmez)
     taper: float = 1.0           # uç yarıçapı / kesit düzlemindeki yarıçap; <1 konik
+    plug_side: str = "b"         # plug çıkıntısı hangi parçada: a = parts[0] (normal tarafı), b = parts[1]
 
 
 @dataclass
@@ -106,6 +107,17 @@ def _prism(center, normal, radius: float, length: float, shape: str = "circle", 
     return c.transform(R[:3, :].tolist())
 
 
+def _half(m, n, off: float, side: int):
+    """Manifold'un düzlemin `side` (+1 normal tarafı, −1 karşı) yanındaki yarısı."""
+    a, b = m.split_by_plane(n.tolist(), off)
+    return a if side > 0 else b
+
+
+def _move_material(src, dst, shape, clearance_shape):
+    """Erkek çıkıntı: `shape ∩ src` hedefe eklenir, kaynaktan toleranslı `clearance_shape` çıkarılır."""
+    return src - clearance_shape, dst + (shape ^ src)
+
+
 def _lay_flat(part: trimesh.Trimesh, face_dir) -> trimesh.Trimesh:
     """Kesik yüzün dış normali `face_dir` → −Z olacak biçimde döndür, plakaya indir."""
     part = part.copy()
@@ -123,19 +135,31 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     if pos.is_empty() or neg.is_empty():
         raise ValueError("Kesme düzlemi modeli kesmiyor")
     pts, pins = [], []
-    if s.connector == "pin":
+    if s.connector in ("pin", "plug"):
         pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
             raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
                              "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")
         r_hole = _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape)
+    if s.connector == "plug":
+        side = 1 if s.plug_side == "b" else -1      # b'nin çıkıntısı a tarafına (normal yönü) uzanır
+        for p in pts:
+            peg = _half(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth, s.pin_shape, s.taper), n, off, side)
+            clr = _half(_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper), n, off, side)
+            if side > 0:
+                pos, neg = _move_material(pos, neg, peg, clr)
+            else:
+                neg, pos = _move_material(neg, pos, peg, clr)
+    elif s.connector == "pin":
         for p in pts:
             hole = _prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance), s.pin_shape, s.taper)
             pos, neg = pos - hole, neg - hole
             pins.append(_from_manifold(_prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2, s.pin_shape, s.taper)))
     a, b = _from_manifold(pos), _from_manifold(neg)
     if s.lay_flat:
-        a, b = _lay_flat(a, -n), _lay_flat(b, n)
+        # çıkıntı taşıyan parça kesik yüzü yukarı yatar (çıkıntı plakaya gömülmesin)
+        up_a, up_b = s.connector == "plug" and s.plug_side == "a", s.connector == "plug" and s.plug_side == "b"
+        a, b = _lay_flat(a, n if up_a else -n), _lay_flat(b, -n if up_b else n)
         laid = []
         for pin in pins:                      # pimler yatık basılır: eksen plakaya paralel
             q = pin.copy()

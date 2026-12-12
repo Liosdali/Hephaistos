@@ -78,3 +78,21 @@ def test_cut_panel_replaces_object_in_one_undo_step(tmp_path):
     assert w.history.history()[h:] == ["kes"]
     w.undo()
     assert len(w.scene.objects) == 1
+
+
+def test_plug_moves_peg_to_b_and_keeps_volume():
+    c = _cyl()
+    r = cut(c, CutSettings(axis="z", offset=30.0, connector="plug", max_pins=1, lay_flat=False))
+    a, b = r.parts
+    assert not r.pins and a.is_watertight and b.is_watertight
+    assert b.bounds[1][2] == pytest.approx(30.0 + 4.0, abs=0.05)       # çıkıntı a'ya 4 mm girer
+    clearance = np.pi * (1.65 ** 2 * 4.15 - 1.5 ** 2 * 4.0)
+    assert a.volume + b.volume == pytest.approx(c.volume - clearance, rel=0.01)
+
+
+def test_plug_part_is_laid_with_cut_face_up():
+    r = cut(_cyl(), CutSettings(axis="z", offset=30.0, connector="plug", max_pins=1))
+    b = r.parts[1]
+    assert b.bounds[0][2] == pytest.approx(0.0, abs=1e-6)
+    top = b.section(plane_origin=[0, 0, b.bounds[1][2] - 0.05], plane_normal=[0, 0, 1])
+    assert top.to_2D()[0].area < 10                                       # en üstte yalnız pim kesiti var
