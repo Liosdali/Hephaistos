@@ -999,9 +999,13 @@ class MainWindow(QMainWindow):
         return True
 
     def export_ladder_dialog(self, printer=None, resin=None) -> None:
-        """Plaka Tanımları'ndan da çağrılır (pencere açık kalır; o an seçili yazıcı + reçineyle)."""
-        from PySide6.QtWidgets import QFileDialog
+        """Plaka Tanımları'ndan da çağrılır (pencere açık kalır; o an seçili yazıcı + reçineyle). Katman başına
+        pozlamaya dayandığından önce firmware riski uyarısı ve onay (PER_LAYER_RISK)."""
+        from PySide6.QtWidgets import QApplication, QFileDialog
         from ..core import profiles as P
+        from .plate_settings import confirm_per_layer_risk
+        if not confirm_per_layer_risk(QApplication.activeModalWidget() or self, "Pozlama merdiveni"):
+            return
         printer = printer or self.printer
         ext = P.output_format(printer)
         filters = "ELEGOO GOO (*.goo)" if ext == "goo" else f"{printer['name']} (*.{ext}) — UVtools ile;;ELEGOO GOO (*.goo)"

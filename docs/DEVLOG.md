@@ -750,3 +750,13 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   CLI ASCII: `$$UNITS/0.001`, `$$LAYER/z`, `$$POLYLINE/1,yön,n,…` (1 dış, 0 delik, kapalı). Dışa aktar
   penceresinde ve komut satırında (.svg/.cli). Formware ExportSvg/ExportCli/ExportSlc karşılığı; SLC (ikili) yok.
 - **Sınır** — Çözünürlük piksel boyutu (19×24 µm); kenar yumuşatma grisi > 0 dolu sayılır. Görünüm PNG'leri yok.
+
+## 2026-12-13 — Katman başına ayar riski: uyarlamalı kaldırma ve pozlama merdiveni uyarılı
+- **Neden** — UVtools #838: Saturn 3 Ultra'da GOO `PerLayerSettings`=1 olan dosya Z'de ölçekli basıldı; bayrak
+  kapalıyken katman başına değerler yok sayılıp genel değerler kullanılıyor (bakımcı: firmware hatası). Uyarlamalı
+  kaldırma bayrağı açar; pozlama merdiveni bayrak kapalıyken katman başına pozlamaya dayanır.
+- **Ne** — `export_goo.PER_LAYER_RISK` ortak uyarı metni. Plaka Tanımları'nda *Uyarlamalı kaldırma (deneysel)*
+  onayı: varsayılan kapalı (yerleşik profillerde zaten yok), işaretlenince uyarı + Evet/Hayır (varsayılan Hayır);
+  profilden yüklerken sorulmaz. Pozlama merdiveni: kaydet penceresinden önce aynı onay. Komut satırı: `--ladder`
+  ve profilde `adaptive_lift.enabled` iken stderr'e UYARI. Doğrulanmamış reçine önerisi artık önce Kalibrasyon
+  parçasını gösteriyor, merdiveni deneysel diye anıyor. Madde 4 (adaptif katman) aynı nedenle uygulanmayacak.

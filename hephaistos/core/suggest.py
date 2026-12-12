@@ -22,8 +22,9 @@ def suggestions(areas_mm2, resin, printer=None) -> list[tuple[str, str]]:
     if rng and not (rng[0] - 1e-9 <= e <= rng[1] + 1e-9):
         out.append(("uyarı", f"Pozlama {e:g} s, üreticinin önerdiği {rng[0]:g}–{rng[1]:g} s aralığının dışında"))
     if not resin.get("verified"):
-        out.append(("öneri", "Bu reçine profili baskıyla doğrulanmadı: önce Plaka Tanımları → Pozlama merdiveni… "
-                             "ile doğru pozlamayı bulun"))
+        out.append(("öneri", "Bu reçine profili baskıyla doğrulanmadı: önce Plaka Tanımları → Kalibrasyon parçası "
+                             "ile birkaç pozlamada ayrı baskı alarak doğru pozlamayı bulun (Pozlama merdiveni bu "
+                             "yazıcıda katman başına pozlamayı uygulamayabilir — deneysel)"))
     b, nt = float(resin["bottom_exposure_s"]), int(resin.get("transition_layers", 0) or 0)
     if b - e > TRANSITION_JUMP_S and nt == 0:
         out.append(("öneri", f"Alt ({b:g} s) ile normal ({e:g} s) pozlama arasında geçiş katmanı yok: 4–8 geçiş "

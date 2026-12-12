@@ -141,6 +141,9 @@ def cmd_slice(a) -> int:
         n = (V.export_svg if ext == ".svg" else V.export_cli)(mesh, out, printer, resin, progress=progress)
         print(f"{out}: {n} katman vektör dilim · {time.time() - t0:.1f} s")
         return 0
+    if (resin.get("adaptive_lift") or {}).get("enabled"):
+        from .core.slicing.export_goo import PER_LAYER_RISK
+        print(f"UYARI (uyarlamalı kaldırma açık): {PER_LAYER_RISK}", file=sys.stderr)
     goo_path = out if ext == ".goo" else out.with_suffix(".goo")
     g = export_goo(mesh, goo_path, printer, resin, progress=progress)
     p = g.params
@@ -233,6 +236,8 @@ def cmd_calibration(a) -> int:
         printer = profiles.printer(a.printer or "saturn3ultra")
         resin = profiles.resin(a.resin or "normal", printer=printer["id"])
         ex = [float(v) for v in a.exposures.split(",")] if a.exposures else C.default_ladder_exposures(resin)
+        from .core.slicing.export_goo import PER_LAYER_RISK
+        print(f"UYARI: {PER_LAYER_RISK}", file=sys.stderr)
         out = a.output if a.output.lower().endswith(".goo") else "pozlama_merdiveni.goo"
         _, bands = C.export_ladder(out, printer, resin, exposures=ex)
         print(f"{out}: pozlama merdiveni · {printer['name']} · {resin['name']}")

@@ -61,3 +61,42 @@ def test_ladder_from_app_and_cli(tmp_path, monkeypatch):
     from hephaistos import cli
     rc = cli.main(["calibration", "--ladder", "--exposures", "3,2.5", "-o", str(tmp_path / "c.goo")])
     assert rc == 0 and [l.params["exposure_time"] for l in goo.GooFile.read(tmp_path / "c.goo").layers][-1] == 2.5
+
+
+def test_per_layer_features_warn_before_enabling(tmp_path, monkeypatch, capsys):
+    """Saturn 3 Ultra firmware riski (UVtools #838): uyarlamalı kaldırma kapalı gelir, açarken ve pozlama
+    merdiveninden önce uyarı/onay; komut satırı uyarı basar."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QFileDialog
+    QApplication.instance() or QApplication([])
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "data"))
+    from hephaistos.app import plate_settings as PS
+    from hephaistos.app.main_window import MainWindow
+    w = MainWindow(use_3d=False)
+    asked, answer = [], [False]
+    monkeypatch.setattr(PS, "confirm_per_layer_risk", lambda parent, title: asked.append(title) or answer[0])
+    d = PS.PlateSettingsDialog(w, w.printer, w.resin)
+    assert not d.adaptive.isChecked() and not asked                    # yerleşik profilde kapalı, soru yok
+    d.adaptive.setChecked(True)                                         # reddedildi → geri kapanır
+    assert asked == ["Uyarlamalı kaldırma"] and not d.adaptive.isChecked()
+    assert not (d.result_profiles()[1].get("adaptive_lift") or {}).get("enabled")
+    answer[0] = True
+    d.adaptive.setChecked(True)
+    assert d.adaptive.isChecked() and d.result_profiles()[1]["adaptive_lift"]["enabled"] is True
+    r = profiles.Resin(dict(w.resin.data, adaptive_lift={"enabled": True}))
+    asked.clear()
+    assert PS.PlateSettingsDialog(w, w.printer, r).adaptive.isChecked() and not asked   # yüklerken sorulmaz
+    opened = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: opened.append(a) or ("", ""))
+    answer[0] = False
+    w.export_ladder_dialog()
+    assert asked[-1] == "Pozlama merdiveni" and not opened              # reddedilince kaydet penceresi açılmaz
+    answer[0] = True
+    w.export_ladder_dialog()
+    assert opened
+    from hephaistos import cli
+    capsys.readouterr()
+    assert cli.main(["calibration", "--ladder", "--exposures", "3,2.5", "-o", str(tmp_path / "c.goo")]) == 0
+    err = capsys.readouterr().err
+    assert "UYARI" in err and "#838" in err

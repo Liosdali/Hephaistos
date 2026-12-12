@@ -10,7 +10,7 @@ import re
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -85,7 +85,16 @@ def resin_summary(data: dict) -> str:
     return " · ".join(bits)
 
 
+def confirm_per_layer_risk(parent, title: str) -> bool:
+    """Katman başına ayara dayanan özelliği açmadan önce uyarı + onay (Evet/Hayır, varsayılan Hayır)."""
+    from ..core.slicing.export_goo import PER_LAYER_RISK
+    r = QMessageBox.warning(parent, title, PER_LAYER_RISK + "\n\nYine de devam edilsin mi?",
+                            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+    return r == QMessageBox.Yes
+
+
 class PlateSettingsDialog(QDialog):
+    _filling = False
     def __init__(self, parent: QWidget | None, printer: profiles.Printer, resin: profiles.Resin):
         super().__init__(parent)
         self.setWindowTitle("Plaka Tanımları")
@@ -129,9 +138,14 @@ class PlateSettingsDialog(QDialog):
         self.aa = QComboBox()
         for lvl, text in AA_LEVELS:
             self.aa.addItem(text, lvl)
+        self.adaptive = QCheckBox("Uyarlamalı kaldırma (deneysel)")
+        self.adaptive.setToolTip("Geniş kesitli katmanlarda kaldırma hızını düşürür; .goo'da katman başına ayar "
+                                 "açar. Saturn 3 Ultra'da riskli — açarken uyarı gösterilir.")
+        self.adaptive.toggled.connect(self._adaptive_toggled)
         self.aa.setToolTip("Kenar yumuşatma: katman kenarları gri tonlu pozlanır (alt örnekleme). Basamaklanmayı "
                            "azaltır; dilimleme ve dosya boyutu artar.")
         form.addRow("Kenar yumuşatma", self.aa)
+        form.addRow("", self.adaptive)
         right = QVBoxLayout()
         right.addWidget(_section("Yazıcı bilgisi"))
         right.addWidget(self.printer_info)
@@ -194,6 +208,12 @@ class PlateSettingsDialog(QDialog):
         self.calibration_requested = True
         self.accept()
 
+    def _adaptive_toggled(self, on: bool) -> None:
+        if on and not self._filling and not confirm_per_layer_risk(self, "Uyarlamalı kaldırma"):
+            self.adaptive.blockSignals(True)
+            self.adaptive.setChecked(False)
+            self.adaptive.blockSignals(False)
+
     def _ladder(self) -> None:
         """Pencere kapanmaz: merdiven o an seçili yazıcı + reçine (kaydedilmemiş düzenlemeler dahil) ile yazılır."""
         self.ladder_requested = True
@@ -244,6 +264,9 @@ class PlateSettingsDialog(QDialog):
             w.setValue(int(v) if isinstance(w, QSpinBox) else float(v))
         lvl = int(data.get("anti_aliasing_level", 1) or 1) if data.get("anti_aliasing") else 1
         self.aa.setCurrentIndex(max(0, self.aa.findData(lvl)))
+        self._filling = True                       # profilden yüklerken uyarı sorulmaz
+        self.adaptive.setChecked(bool((data.get("adaptive_lift") or {}).get("enabled")))
+        self._filling = False
 
     def result_profiles(self) -> tuple[profiles.Printer, profiles.Resin]:
         p = profiles.printer(self._pid())
@@ -258,6 +281,8 @@ class PlateSettingsDialog(QDialog):
             _set(data, path, w.value())
         lvl = int(self.aa.currentData())
         data["anti_aliasing"], data["anti_aliasing_level"] = lvl > 1, lvl
+        if self.adaptive.isChecked() or data.get("adaptive_lift"):
+            data["adaptive_lift"] = dict(data.get("adaptive_lift") or {}, enabled=self.adaptive.isChecked())
         return p, profiles.Resin(data)
 
     def save_profile(self) -> bool:

@@ -24,6 +24,14 @@ from .slicer import SliceResult, rasterize, rasterize_supersampled, slice_mesh
 
 SOFTWARE = "Hephaistos"
 
+# Katman başına ayar riski (UVtools #838: Saturn 3 Ultra, GOO PerLayerSettings=1 → baskı Z'de ölçekli çıktı;
+# bayrak kapalıyken katman başına değerler yok sayılıp genel değerler kullanılıyor). Uyarlamalı kaldırma ve
+# pozlama merdiveni bu mekanizmaya dayanır: arayüz açmadan önce bu metinle onay ister, komut satırı uyarı basar.
+PER_LAYER_RISK = (
+    "Bu özellik .goo dosyasında katman başına ayar kullanır. ELEGOO Saturn 3 Ultra firmware'i bunu hatalı "
+    "işleyebilir: bayrak açıkken baskı Z ekseninde ölçekli çıkabilir, kapalıyken katman başına değerler yok "
+    "sayılabilir (UVtools tartışma #838). Gerçek baskıyla doğrulanmadı; reçine ve zaman kaybı riski var.")
+
 
 def _fixed(s: str, n: int) -> bytes:
     b = s.encode("latin-1", "replace")[:n]
