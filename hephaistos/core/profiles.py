@@ -45,6 +45,14 @@ def validate(data: dict, kind: str) -> None:
             raise ValueError("çözünürlük, piksel ve hacim pozitif olmalı")
         if not re.fullmatch(r"[a-z0-9]{2,8}", str(data.get("format", "goo")).lower()):
             raise ValueError("format bir dosya uzantısı olmalı (ör. goo, ctb, pwsz)")
+        lm = data.get("light_mask")
+        if lm is not None:
+            try:
+                nx, ny, vals = int(lm["points_x"]), int(lm["points_y"]), [float(v) for v in lm["values"]]
+            except (KeyError, TypeError, ValueError):
+                raise ValueError("light_mask: points_x, points_y ve values gerekir") from None
+            if nx < 2 or ny < 2 or len(vals) != nx * ny or min(vals) <= 0:
+                raise ValueError("light_mask: en az 2×2 ızgara, points_x·points_y pozitif değer")
     else:
         if not (0 < data["exposure_s"] and 0 < data["bottom_exposure_s"] and 0 < data["layer_thickness_mm"] <= 0.3):
             raise ValueError("pozlama pozitif, katman kalınlığı 0–0.3 mm olmalı")

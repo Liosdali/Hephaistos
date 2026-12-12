@@ -267,3 +267,30 @@ def test_pixel_dimming_in_export_skips_bottom(tmp_path):
     top, bottom = g.layer_bitmap(30), g.layer_bitmap(0)
     assert top.max() == 255 and (top == 204).sum() > 0.6 * (top > 0).sum()   # iç %20 karartılmış
     assert set(np.unique(bottom)) <= {0, 255}                               # alt katman tam güç
+
+
+def test_light_mask_factor_and_export(tmp_path):
+    from hephaistos.core.slicing.export_goo import apply_light_mask, light_mask_factor
+    f = light_mask_factor({"points_x": 2, "points_y": 2, "values": [1.0, 0.8, 0.8, 0.8]}, (40, 20))
+    assert f.shape == (20, 40) and f[0, 0] == round(0.8 * 256) and f[-1, -1] == 256   # güçlü köşe kısılır
+    bm = np.full((20, 40), 255, np.uint8)
+    out = apply_light_mask(bm, f)
+    assert out[0, 0] == 204 and out[-1, -1] == 255
+    with pytest.raises(ValueError):
+        light_mask_factor({"points_x": 2, "points_y": 2, "values": [1, 0, 1, 1]}, (4, 4))
+    p = profiles.printer()
+    p.data["light_mask"] = {"points_x": 2, "points_y": 1, "values": [1.0, 1.0]}   # 2×1: düz, değişmez
+    with pytest.raises(ValueError):
+        profiles.validate(dict(p.data), "printers")                             # 2×2'den küçük ızgara
+    p.data["light_mask"] = {"points_x": 2, "points_y": 2, "values": [0.5, 1.0, 0.5, 1.0]}  # sağ yarı 2× güçlü
+    profiles.validate(dict(p.data), "printers")
+    box = trimesh.creation.box((10, 10, 2))
+    box.apply_translation((50, 40, 1))
+    box.apply_translation((120, 0, 0))                                          # plakanın sağ yarısına (güçlü)
+    export_goo(box, tmp_path / "m.goo", printer=p)
+    g = goo.GooFile.read(tmp_path / "m.goo")
+    lay = g.layer_bitmap(20)
+    f = light_mask_factor(p.data["light_mask"], p.resolution)
+    on = lay > 0
+    expect = ((255 * f[on].astype(np.uint32)) >> 8).astype(np.uint8)
+    assert np.abs(lay[on].astype(int) - expect.astype(int)).max() <= 1 and lay[on].max() < 255

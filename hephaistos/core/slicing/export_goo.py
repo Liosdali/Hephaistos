@@ -101,6 +101,22 @@ def pixel_dim(bm: np.ndarray, pct: float, kernel) -> np.ndarray:
     return out
 
 
+def light_mask_factor(mask: dict, resolution: tuple[int, int]) -> np.ndarray:
+    """Işık maskesi (Formware LightMask): ölçülen yoğunluk ızgarası `values` (points_y × points_x, satır 0 = bitmap'in
+    0. satırı) → piksel başına çarpan min/değer (en zayıf bölge tam güç, güçlüler kısılır), doğrusal ara değerle
+    çözünürlüğe büyütülür. Döner: uint16 çarpan × 256 (çarpma ve kaydırmayla uygulanır)."""
+    nx, ny = int(mask["points_x"]), int(mask["points_y"])
+    v = np.asarray(mask["values"], float).reshape(ny, nx)
+    if (v <= 0).any():
+        raise ValueError("ışık maskesi değerleri pozitif olmalı")
+    f = cv2.resize((v.min() / v).astype(np.float32), resolution, interpolation=cv2.INTER_LINEAR)
+    return np.round(np.clip(f, 0, 1) * 256).astype(np.uint16)
+
+
+def apply_light_mask(bm: np.ndarray, factor: np.ndarray) -> np.ndarray:
+    return ((bm.astype(np.uint16) * factor) >> 8).astype(np.uint8)
+
+
 def shrinkage_scaled(mesh: trimesh.Trimesh, resin) -> trimesh.Trimesh | None:
     """Reçine büzülmesi telafisi: profilde `shrinkage_pct: {x, y, z}` (% büzülme) varsa mesh 1/(1−p) ile büyütülür.
 
@@ -202,6 +218,8 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
     xy = resin.get("xy_compensation") or {}
     xy_outer, xy_hole = float(xy.get("outer_mm", 0.0)), float(xy.get("hole_mm", 0.0))
 
+    lmask = printer.data.get("light_mask")
+    lm_factor = light_mask_factor(lmask, res) if lmask else None
     pdim = resin.get("pixel_dimming") or {}
     pd_pct = float(pdim.get("pct", 0.0))
     pd_kernel = _offset_kernel(float(pdim.get("wall_mm", 1.0)), px) if pd_pct > 0 else None
@@ -223,6 +241,8 @@ def export_goo(mesh: trimesh.Trimesh, path: str | Path, printer: profiles.Printe
             bm = cv2.erode(bm, ef_kernel)
         if pd_kernel is not None and i >= pd_start:
             bm = pixel_dim(bm, pd_pct, pd_kernel)
+        if lm_factor is not None:
+            bm = apply_light_mask(bm, lm_factor)
         on_pixels[i] = int(np.count_nonzero(bm))
         if i % 4 == 0:
             footprint[:] |= cv2.resize(bm, (fw, fh), interpolation=cv2.INTER_AREA) > 0

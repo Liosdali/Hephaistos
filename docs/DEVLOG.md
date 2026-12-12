@@ -720,3 +720,11 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Doğrulanmadı** — Kenar yumuşatma kapalıyken GOO başlığında AA seviyesi 0; Saturn 3 Ultra firmware'inin gri
   pikselleri kısık güçle mi pozladığı yoksa eşiklediği bilinmiyor. Önce kalibrasyon parçasıyla denenmeli.
   Formware'in ızgara deseni (`PixelDimmingUseGrid`) yok.
+
+## 2026-12-12 — Formware karşılaştırması 12: ışık maskesi
+- **Ne** — Yazıcı profilinde isteğe bağlı `light_mask: {points_x, points_y, values}` (ölçülen UV yoğunluk ızgarası;
+  satır 0 = .goo bitmap'inin 0. satırı, başlıktaki ayna bayrağından bağımsız). `light_mask_factor`: çarpan
+  min/değer (en zayıf bölge tam güç), doğrusal ara değerle çözünürlüğe; her katmana uint16 çarpma + kaydırma.
+  Profil doğrulaması: ≥ 2×2 ızgara, points_x·points_y pozitif değer. Formware `LightMask*`.
+- **Sınır** — Ölçüm verisi gerektirir (UV ölçer, ekran ızgarası); yerleşik profillerde yok, arayüz alanı yok.
+  Piksel karartmadaki gibi AA kapalıyken gri pozlamanın firmware'de çalıştığı doğrulanmadı.
