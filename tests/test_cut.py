@@ -567,3 +567,12 @@ def test_cut_panel_magnet_presets(tmp_path):
     cp.magnet_preset.setCurrentIndex(cp.magnet_preset.findData("8x3"))
     s = cp.settings()
     assert (s.connector, s.magnet_d, s.magnet_h) == ("magnet", 8.0, 3.0)
+
+
+def test_cut_panel_location_label_follows_connector(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+    lbl = cp._conn_form.labelForField(cp.pick_pins)
+    _pick_conn(cp, "magnet")
+    assert lbl.text() == "Mıknatıs yeri"
+    _pick_conn(cp, "plug")
+    assert lbl.text() == "Pim yeri"

@@ -497,6 +497,7 @@ class CutPanel(QWidget):
                        (self.magnet_preset, mag), (self.magnet_d, mag), (self.magnet_h, mag), (self.magnet_recess, mag), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
             self._conn_form.setRowVisible(w, vis)
         self.info.setText(self.CONN_INFO[conn] if planar else self.PATH_INFO)
+        self._conn_form.labelForField(self.pick_pins).setText("Mıknatıs yeri" if mag else "Pim yeri")
         if not (pin or mag) or not planar:                # elle yer yalnız düz kesimde
             self.pick_pins.setChecked(False)
 
