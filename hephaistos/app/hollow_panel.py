@@ -32,7 +32,7 @@ def _spin(lo, hi, val, dec, suffix):
     s.setDecimals(dec)
     s.setValue(val)
     s.setSuffix(suffix)
-    s.setFixedWidth(86)
+    s.setFixedWidth(100)
     return s
 
 
@@ -68,7 +68,7 @@ class HollowPanel(QWidget):
         f.setFieldGrowthPolicy(QFormLayout.FieldsStayAtSizeHint)
         self.wall = _spin(0.8, 10, d.wall, 2, " mm")
         self.infill = QComboBox()
-        self.infill.setFixedWidth(86)
+        self.infill.setFixedWidth(100)
         for key, text in INFILLS:
             self.infill.addItem(text, key)
         self.cell = _spin(2, 30, d.infill_spacing, 1, " mm")
@@ -88,7 +88,7 @@ class HollowPanel(QWidget):
         self.count = QSpinBox()
         self.count.setRange(1, 8)
         self.count.setValue(2)
-        self.count.setFixedWidth(86)
+        self.count.setFixedWidth(100)
         g.addRow("Delik çapı", self.diameter)
         self.count_label = QLabel("Delik sayısı")
         g.addRow(self.count_label, self.count)

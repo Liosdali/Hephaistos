@@ -50,7 +50,7 @@ def _spin(lo, hi, val, dec, suffix):
     s.setDecimals(dec)
     s.setValue(val)
     s.setSuffix(suffix)
-    s.setFixedWidth(86)
+    s.setFixedWidth(92 + 10 * dec)            # ondalık + birim kesilmesin ("25,00 mm")
     return s
 
 
@@ -342,6 +342,7 @@ class CutPanel(QWidget):
         self.info.setWordWrap(True)
         self.info.setStyleSheet(f"color:{theme.MUTED}; font-size:11px;")
         lay.addWidget(self.info)
+        lay.addStretch(1)                         # kısa içerikte (Çizgi kipi) boşluk satırlar arasına dağılmasın
         self._sync_lock = False
         self.connector.idClicked.connect(lambda _i: (self._connector_changed(), self._preview()))
         self.cut_mode.currentIndexChanged.connect(lambda _i: (self._connector_changed(), self._preview()))
