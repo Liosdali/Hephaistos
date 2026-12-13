@@ -628,6 +628,9 @@ class CutPanel(QWidget):
             w._ensure_plate_tabs()
             w._history_changed()
         msg = f"{o.name} 2 parçaya kesildi" + (f" · {len(res.pins)} pim (Ø{self.pin_d.value():g} mm)" if res.pins else "")
+        if self.settings().connector == "magnet" and res.pin_points:
+            k = len(res.pin_points)
+            msg += f" · {k} mıknatıs yuvası çifti ({2 * k} mıknatıs takılacak)"
         if res.note:
             msg += f" · {res.note}"
         self.info.setText(msg)

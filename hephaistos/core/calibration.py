@@ -187,6 +187,11 @@ CONNECTOR_COUPONS = (     # (bağlantı, pim şekli, tolerans) — sıra = yan y
 )
 
 
+def notch_xs(w: float, count: int) -> list[float]:
+    """Kupon numara çentiklerinin x merkezleri (−Y yüzünde): 1.6 mm aralık, bloğun içinde kalır."""
+    return [-w / 2 + 1.6 + 1.6 * k for k in range(count)]
+
+
 def connector_fit_test(gap: float = 4.0) -> tuple[trimesh.Trimesh, list[dict]]:
     """Kes bağlantılarının oturma testi: her kupon küçük bir blok, z ortasından kesilip yatırılır.
     Parçalar yıkamada karışmasın diye bloğun −Y yüzünde kupon numarası kadar dikey çentik var."""
@@ -196,9 +201,9 @@ def connector_fit_test(gap: float = 4.0) -> tuple[trimesh.Trimesh, list[dict]]:
     for i, (conn, shape, tol) in enumerate(CONNECTOR_COUPONS):
         w = 24.0 if conn == "dovetail" else 16.0
         block = trimesh.creation.box((w, 16.0, 12.0))
-        for k in range(i + 1):                    # çentik: 0.8 geniş, 0.6 derin, tam boy
+        for x in notch_xs(w, i + 1):              # çentik: 0.8 geniş, 0.6 derin, tam boy
             g = trimesh.creation.box((0.8, 1.2, 14.0))
-            g.apply_translation((-w / 2 + 2.0 + 2.0 * k, -8.0, 0.0))
+            g.apply_translation((x, -8.0, 0.0))
             block = block.difference(g)
         block.apply_translation((0, 0, 6.0))
         r = cut(block, CutSettings(axis="z", offset=6.0, connector=conn, pin_shape=shape, tolerance=tol))

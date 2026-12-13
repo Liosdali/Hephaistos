@@ -132,13 +132,13 @@ def check_pins(mesh: trimesh.Trimesh, normal, origin, points, margin: float) -> 
         q = q - np.dot(q - origin, normal) * normal
         u = trimesh.transform_points([q], inv)[0]
         if not inner.contains(Point(u[0], u[1])):
-            raise ValueError(f"{i + 1}. pim kesitin dışında ya da kenara {margin:.2g} mm'den yakın. "
-                             "Pim yerini içeri alın ya da temizleyin.")
+            raise ValueError(f"{i + 1}. bağlantı yeri kesitin dışında ya da kenara {margin:.2g} mm'den yakın. "
+                             "Yeri içeri alın ya da Otomatiğe dönün.")
         out.append(q)
     for i in range(len(out)):
         for j in range(i):
             if np.linalg.norm(out[i] - out[j]) < 2 * margin:
-                raise ValueError(f"{j + 1}. ve {i + 1}. pim birbirine çok yakın (yuvalar çakışır); en az "
+                raise ValueError(f"{j + 1}. ve {i + 1}. bağlantı yeri birbirine çok yakın (yuvalar çakışır); en az "
                                  f"{2 * margin:.2g} mm arayla koyun.")
     return out
 
@@ -167,11 +167,20 @@ def _half(m, n, off: float, side: int):
 FUSE = 0.05     # çıkıntı hedef parçaya bu kadar gömülür: eş düzlemli yüzler kaynaşmayıp ayrı kabuk kalmasın
 
 
-def _check_inside(hole, man, s: CutSettings) -> None:
-    """Mıknatıs yuvası modelin içinde kalmalı (yüzeyi delerse mıknatıs dışarıdan görünür / düşer)."""
-    if s.connector == "magnet" and (hole ^ man).volume() < hole.volume() * 0.999:
-        raise ValueError(f"Mıknatıs yuvası ({s.magnet_d:g}×{s.magnet_h:g} mm) parçanın dışına taşıyor: parça bu "
-                         "noktada yeterince kalın değil. Daha ince mıknatıs seçin ya da kesimi kalın yere alın.")
+def _check_holes(holes, man, s: CutSettings) -> None:
+    """Mıknatıs yuvaları: çevresinde ve dibinde ≥ MAGNET_WALL reçine kalmalı, yuvalar birbirine girmemeli
+    (dar kapalı şekilde karşılıklı yuvalar tünel olurdu)."""
+    probes = [(h, pr) for h, _, pr in holes if pr is not None]
+    for h, pr in probes:
+        if pr.volume() - (pr ^ man).volume() > 0.01:
+            raise ValueError(f"Mıknatıs yuvası ({s.magnet_d:g}×{s.magnet_h:g} mm) parçanın dışına taşıyor ya da "
+                             f"duvarı {MAGNET_WALL:g} mm'den ince kalıyor. Daha ince/küçük mıknatıs seçin ya da "
+                             "yuvayı kalın yere alın.")
+    for i in range(len(probes)):
+        for j in range(i):
+            if (probes[i][0] ^ probes[j][0]).volume() > 1e-6:
+                raise ValueError(f"{j + 1}. ve {i + 1}. mıknatıs yuvası çakışıyor (karşılıklı yuvalar birleşir). "
+                                 "Bölgeyi genişletin ya da daha ince mıknatıs seçin.")
 
 
 def _move_material(src, dst, shape, clearance_shape, solid):
@@ -260,9 +269,8 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
         else:
             pts = pin_points(mesh, n, o, _placement_d(s), s.max_pins)
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
-            what = f"Ø{s.magnet_d:g} mm mıknatıs" if s.connector == "magnet" else f"Ø{s.pin_d:g} mm pim"
-            raise ValueError(f"Kesit {what} için fazla ince (yuva, kesit kenarından en az pim çapı "
-                             "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")
+            raise ValueError(f"Kesit {_what(s)} için fazla ince (yuva, kesit kenarından yeterince içeride "
+                             f"olmalı). {_smaller(s)} ya da Bağlantı: Yok seçin.")
     side = 1 if s.plug_side == "b" else -1          # b'nin çıkıntısı a tarafına (normal yönü) uzanır
     males = []                                      # (çıkıntı, toleranslı boşluk)
     sh = -side * g / 2                              # çıkıntı hedef parçanın yüzünden başlar
@@ -287,27 +295,32 @@ POINT_CONNECTORS = ("pin", "plug", "snap", "magnet")
 def _placement_d(s: CutSettings) -> float:
     """Yerleşim payı: bağlantı merkezi kesit kenarından en az bu kadar içeride (pin_points/kenar denetimi)."""
     if s.connector == "magnet":
-        return s.magnet_d / 2 + s.tolerance + 3.0          # yuva + kutup noktaları + duvar
+        return s.magnet_d / 2 + s.tolerance + 3.6          # yuva + kutup noktaları (rp+3.3) + duvar
     return s.pin_d
 
 
-def _magnet_pocket(s: CutSettings, p, n, off: float):
+MAGNET_WALL = 0.8   # mm: yuvanın dibinde ve çevresinde kalması gereken en ince reçine duvarı
+
+
+def _magnet_pocket(s: CutSettings, p, n, off: float, e=None):
     """Karşılıklı mıknatıs yuvaları (iki parçaya h + gömme derinlik) + kutup işareti: parça 1'de 1, parça 2'de 2
     nokta (aynı noktalı parçadaki mıknatıslar aynı yönde takılır, karşı parça ters)."""
     import manifold3d as mf
     g, depth = s.cut_gap, s.magnet_h + s.magnet_recess
     rp = s.magnet_d / 2 + s.tolerance
     pocket = _prism(p, n, rp, 2 * depth + g)
-    e = np.cross(n, [0.0, 0.0, 1.0] if abs(n[2]) < 0.9 else [1.0, 0.0, 0.0])
-    e /= np.linalg.norm(e)
+    if e is None:                                # çizgi kesimde perde yönü verilir (yüz o yönde hep düz)
+        e = np.cross(n, [0.0, 0.0, 1.0] if abs(n[2]) < 0.9 else [1.0, 0.0, 0.0])
+    e = np.asarray(e, float) / np.linalg.norm(e)
     for side, count in ((1, 1), (-1, 2)):
         for k in range(count):
-            c = p + n * side * g / 2 + e * (rp + 1.0 + 1.2 * k)
-            pocket = pocket + _half(_prism(c, n, 0.5, 1.0), n, off + side * g / 2, side)   # 0.5 mm derin
+            c = p + n * side * g / 2 + e * (rp + 1.0 + 1.8 * k)       # 0.8 mm ara: iki nokta birleşmesin
+            # yüzü FUSE kadar geçer: eş düzlemli kapak boolean'da film/kırık gövde bırakıyordu
+            pocket = pocket + _half(_prism(c, n, 0.5, 1.0 + 2 * FUSE), n, off + side * g / 2 - side * FUSE, side)
     return pocket
 
 
-def _point_connector(s: CutSettings, p, n, off: float):
+def _point_connector(s: CutSettings, p, n, off: float, e=None):
     """Tek pim noktası için ((çıkıntı, boşluk) listesi, (yuva, ayrı pim) listesi). n: parça 1'e bakan yüz normali,
     off = n·(kesik yüz üzerindeki nokta). Düz ve çizgi kesim ortak kullanır."""
     g = s.cut_gap
@@ -322,12 +335,14 @@ def _point_connector(s: CutSettings, p, n, off: float):
                  _half(_prism(c, n, r_hole, 2 * (s.pin_depth + g + s.tolerance), s.pin_shape, h_taper),
                        n, off + sh - side * FUSE, side))], []   # yuva da yüzü delip geçsin (eş düzlem kalmasın)
     if s.connector == "magnet":
-        return [], [(_magnet_pocket(s, p, n, off), None)]
+        rp, depth = s.magnet_d / 2 + s.tolerance, s.magnet_h + s.magnet_recess
+        probe = _prism(p, n, rp + MAGNET_WALL, 2 * (depth + MAGNET_WALL) + s.cut_gap)   # duvar payı denetimi
+        return [], [(_magnet_pocket(s, p, n, off, e), None, probe)]
     if s.connector == "snap":
         return [_snap_shapes(p + n * sh, n * side, s.pin_d / 2, s.pin_depth + g, s.snap_bulge, s.snap_slit,
                              s.tolerance)], []
     return [], [(_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, h_taper),
-                 _prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper))]
+                 _prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper), None)]
 
 
 def connector_preview(mesh: trimesh.Trimesh, s: CutSettings) -> list[trimesh.Trimesh]:
@@ -340,7 +355,7 @@ def connector_preview(mesh: trimesh.Trimesh, s: CutSettings) -> list[trimesh.Tri
         man = _manifold_or_repair(mesh)
         _pts, males, holes, _side, _note = _connectors(mesh, s, n, o, float(np.dot(n, o)))
         out = [_from_manifold(peg ^ man) for peg, _ in males] + \
-            [_from_manifold(pin if pin is not None else hole ^ man) for hole, pin in holes]
+            [_from_manifold(pin if pin is not None else hole ^ man) for hole, pin, _ in holes]
         return [m for m in out if len(m.faces)]
     except ValueError:
         return []
@@ -439,7 +454,7 @@ def _path_connectors(mesh, man, s: CutSettings, a, b, raw, region, u, v, n, o, R
     segs = list(zip(raw[:-1], raw[1:])) + ([(raw[-1], raw[0])] if s.path_closed else [])
     frac = 1 / 8 if s.path_smooth and len(raw) >= 3 else 1.0
     side = 1 if s.plug_side == "b" else -1
-    pins, pts = [], []
+    pins, pts, all_holes = [], [], []
     for s0, s1 in segs:
         L = float(np.linalg.norm(s1 - s0))
         d2 = (s1 - s0) / L
@@ -463,22 +478,30 @@ def _path_connectors(mesh, man, s: CutSettings, a, b, raw, region, u, v, n, o, R
         for p2 in _pins_in_polys(polys, _placement_d(s), s.max_pins):
             p3 = trimesh.transform_points([[p2[0], p2[1], 0.0]], T)[0]
             pts.append(p3)
-            males, holes = _point_connector(s, p3, m3, float(np.dot(m3, mid3)))
+            males, holes = _point_connector(s, p3, m3, float(np.dot(m3, mid3)), e=n)
             for peg, clr in males:
                 if side > 0:
                     a, b = _move_material(a, b, peg, clr, man)
                 else:
                     b, a = _move_material(b, a, peg, clr, man)
-            for hole, pin in holes:
-                _check_inside(hole, man, s)
+            all_holes += holes
+            for hole, pin, _ in holes:
                 a, b = a - hole, b - hole
                 if pin is not None:
                     pins.append(_from_manifold(pin))
     if not pts:
-        raise ValueError(f"Çizgi kesimde Ø{s.pin_d:g} mm pim için yeterince geniş düz bölüm yok (pim, düz parçanın "
-                         "içinde kenardan en az pim çapı kadar uzakta olmalı). Pim Ø'ını küçültün, düz parçaları "
-                         "uzatın ya da Bağlantı: Yok seçin.")
+        raise ValueError(f"Çizgi kesimde {_what(s)} için yeterince geniş düz bölüm yok (düz parçanın içinde kenardan "
+                         f"yeterince uzakta olmalı). {_smaller(s)}, düz parçaları uzatın ya da Bağlantı: Yok seçin.")
+    _check_holes(all_holes, man, s)
     return a, b, pins, pts
+
+
+def _what(s: CutSettings) -> str:
+    return f"Ø{s.magnet_d:g} mm mıknatıs" if s.connector == "magnet" else f"Ø{s.pin_d:g} mm pim"
+
+
+def _smaller(s: CutSettings) -> str:
+    return "Daha küçük mıknatıs seçin" if s.connector == "magnet" else "Pim Ø'ını küçültün"
 
 
 def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
@@ -500,8 +523,8 @@ def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
             pos, neg = _move_material(pos, neg, peg, clr, man)
         else:
             neg, pos = _move_material(neg, pos, peg, clr, man)
-    for hole, pin in holes:
-        _check_inside(hole, man, s)
+    _check_holes(holes, man, s)
+    for hole, pin, _ in holes:
         pos, neg = pos - hole, neg - hole
         if pin is not None:
             pins.append(_from_manifold(pin))

@@ -292,7 +292,7 @@ def test_manual_pins_are_used_and_validated():
     r = cut(c, CutSettings(axis="z", offset=30.0, connector="plug", manual_pins=[(105.0, 60.0, 31.0)],
                            lay_flat=False))
     assert len(r.pin_points) == 1 and np.allclose(r.pin_points[0], (105.0, 60.0, 30.0))   # düzleme izdüşüm
-    with pytest.raises(ValueError, match="2. pim"):
+    with pytest.raises(ValueError, match="2. bağlantı yeri"):
         cut(c, CutSettings(axis="z", offset=30.0, manual_pins=[(100.0, 60.0, 30.0), (114.0, 60.0, 30.0)]))
 
 
@@ -576,3 +576,40 @@ def test_cut_panel_location_label_follows_connector(tmp_path):
     assert lbl.text() == "Mıknatıs yeri"
     _pick_conn(cp, "plug")
     assert lbl.text() == "Pim yeri"
+
+
+def _bodies_ok(r):
+    return all(p.is_watertight and len(p.split(only_watertight=False)) == 1 for p in r.parts)
+
+
+def test_magnet_marks_on_tilted_plane_and_curved_paths_keep_parts_whole():
+    sphere = trimesh.creation.icosphere(subdivisions=3, radius=20)
+    assert _bodies_ok(cut(sphere, CutSettings(axis="z", tilt_x=30, tilt_y=20, connector="magnet", lay_flat=False)))
+    wave = [(-40.0, -3.0, 0.0), (-13.0, 3.0, 0.0), (13.0, -3.0, 0.0), (40.0, 3.0, 0.0)]
+    for smooth in (False, True):
+        r = cut(_bar(), CutSettings(axis="z", offset=0.0, connector="magnet", magnet_d=5.0, magnet_h=2.0,
+                                    path=wave, path_smooth=smooth))
+        assert r.pin_points and _bodies_ok(r)
+
+
+def test_magnet_needs_real_wall_and_no_overlapping_pockets():
+    thin = trimesh.creation.box((40, 40, 4.01))
+    with pytest.raises(ValueError, match="taşıyor"):
+        cut(thin, CutSettings(axis="z", offset=0.0, connector="magnet", magnet_h=2.0))
+    block = trimesh.creation.box((60, 60, 20))
+    slot = [(-2.5, -20.0, 0.0), (2.5, -20.0, 0.0), (2.5, 20.0, 0.0), (-2.5, 20.0, 0.0)]
+    with pytest.raises(ValueError, match="çakış"):
+        cut(block, CutSettings(axis="z", offset=0.0, connector="magnet", magnet_d=5.0, magnet_h=3.0,
+                               path=slot, path_closed=True))
+
+
+def test_magnet_messages_do_not_say_pin():
+    with pytest.raises(ValueError) as e:
+        cut(trimesh.creation.box((12, 12, 20)), CutSettings(axis="z", offset=0.0, connector="magnet"))
+    assert "mıknatıs" in str(e.value) and "Pim" not in str(e.value)
+
+
+def test_coupon_notches_stay_on_the_block():
+    from hephaistos.core.calibration import notch_xs
+    xs = notch_xs(16.0, 8)
+    assert len(xs) == 8 and max(xs) + 0.4 < 8.0 - 0.5 and min(np.diff(xs)) >= 1.5
