@@ -825,3 +825,12 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   `_check_inside`: yuva modelden taşarsa hata. Panel: hazır boyutlar + Özel. Oturma testinde 8. kupon (6×2, 0.10).
 - **Sınır** — Reçinede baskı durdurup gömme yok (yuva açık, sonradan yapıştırma). Baskıyla denenmedi.
 
+## 2026-12-13 — Yuva yönü testi; mıknatıs incelemesi düzeltmeleri
+- **İnceleme** — Kutup noktaları eş düzlemde bitiyordu: eğik/eğri kesimde parçalar onlarca kırık gövdeye bölünüyordu
+  (FUSE ile düzeltildi). Yumuşak eğride noktalar perde yönünde. Yuva duvarı ≥ 0.8 mm (`MAGNET_WALL`), yuva çakışması
+  hatası. Kupon çentikleri `notch_xs` (blokta kalır); bu düzeltmede döngü değişkeni yerleşim imlecini ezip kuponları
+  üst üste bindirmişti (goo hacmi yarıya indi) → düzeltildi, örtüşme testi eklendi.
+- **Yuva yönü testi** — `calibration.socket_orientation_test` / `export_socket_test`, `calibration --sockets`,
+  Plaka Tanımları *Yuva testi…*: mıknatıs ve pim yuvası, ağız plakaya / yukarı. Karar (Mete): yatırma şimdilik aynı,
+  test sonucuna göre yüzü yukarı seçeneği eklenecek. Test düğmeleri ayrı satırda.
+

@@ -232,6 +232,68 @@ def export_connector_test(path, printer, progress=None, resin=None):
     return export_goo(mesh, path, printer, resin, progress=progress), coupons
 
 
+SOCKET_COUPONS = (("magnet", "down"), ("magnet", "up"), ("pin", "down"), ("pin", "up"))
+
+
+def socket_orientation_test(gap: float = 4.0, magnet=(6.0, 2.0, 0.10), pin=(3.0, 4.0, 0.15)
+                            ) -> tuple[trimesh.Trimesh, list[dict]]:
+    """Yuva yönü testi: aynı yuva ağzı plakaya bakarak (Kes'in yatırdığı gibi) ve yukarı bakarak. İlk katman taşması
+    ve kaldırmada vantuz etkisi ağzı daraltıyor mu, kutup noktası doluyor mu? 16×16×6 blok, numara = çentik sayısı."""
+    import numpy as np
+    md, mh, mt = magnet
+    pd, pdepth, pt = pin
+    parts, coupons, x = [], [], 0.0
+    for i, (kind, opening) in enumerate(SOCKET_COUPONS):
+        block = trimesh.creation.box((16.0, 16.0, 6.0))
+        block.apply_translation((0, 0, 3.0))
+        for nx in notch_xs(16.0, i + 1):
+            g = trimesh.creation.box((0.8, 1.2, 8.0))
+            g.apply_translation((nx, -8.0, 3.0))
+            block = block.difference(g)
+        if kind == "magnet":
+            r, depth = md / 2 + mt, mh
+            cutters = [(r, depth, 0.0), (0.5, 0.5, r + 1.0)]          # yuva + kutup noktası (Kes'teki gibi)
+        else:
+            r, depth = pd / 2 + pt, pdepth + pt
+            cutters = [(r, depth, 0.0)]
+        for rad, dep, dx in cutters:
+            cyl = trimesh.creation.cylinder(radius=rad, height=dep + 0.1, sections=64)
+            z = (dep - 0.1) / 2 if opening == "down" else 6.0 - (dep - 0.1) / 2
+            cyl.apply_translation((dx, 0.0, z))
+            block = block.difference(cyl)
+        block.apply_translation((x - block.bounds[0][0], -block.bounds[0][1], -block.bounds[0][2]))
+        parts.append(block)
+        x += block.extents[0] + gap
+        coupons.append({"kind": kind, "opening": opening, "notches": i + 1})
+    return trimesh.util.concatenate(parts), coupons
+
+
+def export_socket_test(path, printer, progress=None, resin=None):
+    """Yuva yönü testini plaka ortasına koyup .goo yazar."""
+    from .slicing.export_goo import export_goo
+    mesh, coupons = socket_orientation_test()
+    W, H, _ = printer.build_volume
+    mesh.apply_translation((W / 2 - mesh.extents[0] / 2, H / 2 - mesh.extents[1] / 2, 0.0))
+    return export_goo(mesh, path, printer, resin, progress=progress), coupons
+
+
+SOCKET_GUIDE = """Yuva yönü testi — yuva ağzı plakaya mı, yukarı mı?
+Kes aracı parçaları kesik yüzü aşağı yatırır: yuvaların ağzı plakaya bakar. İlk katmanların fazla pozlaması ağzı
+daraltabilir, kaldırmada yuva vantuz gibi çekebilir. Bu test aynı yuvayı iki yönde basar (16×16×6 mm bloklar,
+numara = yan yüzdeki çentik sayısı):
+  1 çentik: 6×2 mm mıknatıs yuvası (0.10 mm pay) + kutup noktası, ağzı PLAKAYA
+  2 çentik: aynısı, ağzı YUKARI
+  3 çentik: Ø3 pim yuvası (0.15 mm pay, 4 mm), ağzı PLAKAYA
+  4 çentik: aynısı, ağzı YUKARI
+Yıka, kürle, sonra karşılaştır:
+  - Mıknatısı (ve bağlantı testindeki Ø3 pimi ya da 3 mm matkap ucunu) iki yuvaya da tak.
+  - Plakaya bakan yuva belirgin şekilde sıkı / girmiyor, yukarı bakan rahatsa: ilk katman taşması var. Ya Plaka
+    Tanımları'nda fil ayağı telafisini artırın ya da yuvalı parçaları yüzü yukarı basın (söyleyin, seçenek eklenir).
+  - Plakaya bakan yuvanın ağzında çökme, çatlak ya da plakada kopma izi: vantuz etkisi.
+  - Kutup noktası 1'de görünmüyor (dolmuş), 2'de görünüyorsa: nokta ilk katmanda kayboluyor.
+  - İki yön aynıysa: mevcut yatırma uygun, değişiklik gerekmez."""
+
+
 CONNECTOR_GUIDE = """Kes bağlantıları — oturma testi
 Her kupon 16×16×12 mm (kırlangıç 24×16×12) bir blok; ortasından kesildi, iki yarısı plakaya düz yatırıldı.
 Kupon numarası = bloğun yan yüzündeki dikey çentik sayısı (iki yarıda da aynı).

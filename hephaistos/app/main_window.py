@@ -1045,6 +1045,20 @@ class MainWindow(QMainWindow):
         if fn:
             self.export_connector_test(fn, printer=printer, resin=resin)
 
+    def export_socket_dialog(self, printer=None, resin=None) -> None:
+        """Yuva yönü testini kaydet (.goo + yanında kılavuz .txt)."""
+        from PySide6.QtWidgets import QFileDialog
+        fn, _ = QFileDialog.getSaveFileName(self, "Yuva yönü testini kaydet", "yuva_yonu_testi.goo",
+                                            "ELEGOO GOO (*.goo)")
+        if fn:
+            self.export_socket_test(fn, printer=printer, resin=resin)
+
+    def export_socket_test(self, path, block: bool = False, printer=None, resin=None) -> None:
+        """Yuva yönü testi .goo + kılavuz .txt — arka planda."""
+        from ..core import calibration as C
+        self._export_test("Yuva yönü testi", path, block, printer, resin,
+                          lambda p, pr, rs: C.export_socket_test(p, pr, resin=rs)[0], C.SOCKET_GUIDE)
+
     def _on_dim_done(self, msg: str) -> None:
         from PySide6.QtWidgets import QApplication
         title = getattr(self, "_test_title", "Ölçü testi")

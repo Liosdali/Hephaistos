@@ -222,9 +222,9 @@ class PlateSettingsDialog(QDialog):
         self.ladder_btn.setToolTip("Seçili reçine/yazıcı için tek baskıda doğru pozlamayı bulma: her 3 mm bant farklı "
                                    "pozlamayla (alttan üste azalan) basılan test kulesi .goo olarak kaydedilir")
         self.ladder_btn.clicked.connect(self._ladder)
-        bottom = QHBoxLayout()
-        bottom.addWidget(self.cal_btn)
-        bottom.addWidget(self.ladder_btn)
+        tests = QHBoxLayout()                    # test baskıları ayrı satır: profil adı alanı sıkışıyordu
+        tests.addWidget(self.cal_btn)
+        tests.addWidget(self.ladder_btn)
         self.dim_btn = QPushButton("Ölçü testi…")
         self.dim_btn.setToolTip("XY/Z büzülme, delik ve dış telafisi, Z sızma ve fil ayağını ölçmek için iki blok + "
                                 "köprü testi (.goo, telafiler kapalı) ve ölçüm kılavuzu kaydeder")
@@ -236,9 +236,16 @@ class PlateSettingsDialog(QDialog):
         self.conn_btn.setToolTip("Kes bağlantılarının (pim, geçme, kırlangıç, snap) oturma toleransını bulmak için "
                                  "7 kuponluk test (.goo) ve kılavuz kaydeder")
         self.conn_btn.clicked.connect(self._connector_test)
-        bottom.addWidget(self.dim_btn)
-        bottom.addWidget(self.measure_btn)
-        bottom.addWidget(self.conn_btn)
+        tests.addWidget(self.dim_btn)
+        tests.addWidget(self.measure_btn)
+        tests.addWidget(self.conn_btn)
+        self.sock_btn = QPushButton("Yuva testi…")
+        self.sock_btn.setToolTip("Yuva ağzı plakaya bakarak ve yukarı bakarak basılan mıknatıs/pim yuvaları: ilk katman "
+                                 "taşması ya da vantuz etkisi yuvayı daraltıyor mu (.goo + kılavuz)")
+        self.sock_btn.clicked.connect(self._socket_test)
+        tests.addWidget(self.sock_btn)
+        tests.addStretch(1)
+        bottom = QHBoxLayout()
         bottom.addWidget(self.save_name, 1)
         bottom.addWidget(self.save_btn)
         bottom.addStretch(1)
@@ -247,6 +254,7 @@ class PlateSettingsDialog(QDialog):
 
         root = QVBoxLayout(self)
         root.addLayout(body, 1)
+        root.addLayout(tests)
         root.addLayout(bottom)
 
         self.printer_list.currentItemChanged.connect(lambda *_: self._show_printer())
@@ -269,6 +277,11 @@ class PlateSettingsDialog(QDialog):
         win = self.parent()
         if hasattr(win, "export_dimension_dialog"):
             win.export_dimension_dialog(*self.result_profiles())
+
+    def _socket_test(self) -> None:
+        win = self.parent()
+        if hasattr(win, "export_socket_dialog"):
+            win.export_socket_dialog(*self.result_profiles())
 
     def _connector_test(self) -> None:
         win = self.parent()

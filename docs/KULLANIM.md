@@ -145,6 +145,13 @@ pim, geçme pim (tolerans 0.10 / 0.15 / 0.20 mm), altıgen geçme, kırlangıç 
 çentik sayısıdır. Yıkayıp kürledikten sonra elle birleştirin; zorlamadan oturan ve sallanmayan toleransı Kes
 panelindeki *Tolerans* alanına girin. Kılavuz .txt olarak yanına yazılır.
 
+### Yuva yönü testi
+
+Plaka Tanımları → **Yuva testi…** (ya da `hephaistos calibration --sockets -o yuva.goo`): 6×2 mm mıknatıs yuvası ve
+Ø3 pim yuvası, her biri ağzı plakaya bakarak (Kes'in yatırdığı gibi) ve yukarı bakarak basılır. Plakaya bakan yuva
+belirgin şekilde sıkıysa ilk katman taşması vardır: fil ayağı telafisini artırın ya da yuvalı parçaları yüzü
+yukarı basın.
+
 ### Pozlama merdiveni (tek baskıda doğru pozlama)
 
 Plaka Tanımları → reçineyi seçin → **Pozlama merdiveni…** (ya da

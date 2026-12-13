@@ -184,3 +184,26 @@ def test_connector_test_button_and_export(tmp_path, monkeypatch):
     QApplication.processEvents()
     assert (tmp_path / "b.goo").exists() and "çentik" in (tmp_path / "b.txt").read_text("utf-8")
     assert w.hint.text().startswith("Bağlantı testi b.goo")
+
+
+def test_socket_test_button_cli_and_export(tmp_path, monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "data"))
+    from hephaistos import cli
+    from hephaistos.app.main_window import MainWindow
+    from hephaistos.app.plate_settings import PlateSettingsDialog
+    w = MainWindow(use_3d=False)
+    d = PlateSettingsDialog(w, w.printer, w.resin)
+    asked = []
+    monkeypatch.setattr(w, "export_socket_dialog", lambda *a: asked.append(a))
+    d.sock_btn.click()
+    assert len(asked) == 1
+    w.export_socket_test(tmp_path / "y.goo", block=True)
+    QApplication.processEvents()
+    assert (tmp_path / "y.goo").exists() and "PLAKAYA" in (tmp_path / "y.txt").read_text("utf-8")
+    assert w.hint.text().startswith("Yuva yönü testi y.goo")
+    out = tmp_path / "c.goo"
+    assert cli.main(["calibration", "--sockets", "-o", str(out)]) == 0 and out.exists()

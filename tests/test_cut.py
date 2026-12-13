@@ -618,3 +618,24 @@ def test_coupon_notches_stay_on_the_block():
     from hephaistos.core.calibration import notch_xs
     xs = notch_xs(16.0, 8)
     assert len(xs) == 8 and max(xs) + 0.4 < 8.0 - 0.5 and min(np.diff(xs)) >= 1.5
+
+
+def test_socket_orientation_coupons():
+    from shapely import Polygon
+    from hephaistos.core.calibration import socket_orientation_test
+    mesh, coupons = socket_orientation_test()
+    assert [(c["kind"], c["opening"], c["notches"]) for c in coupons] == [
+        ("magnet", "down", 1), ("magnet", "up", 2), ("pin", "down", 3), ("pin", "up", 4)]
+    bodies = sorted(mesh.split(only_watertight=False), key=lambda b: b.bounds[0][0])
+    assert len(bodies) == 4 and all(b.is_watertight for b in bodies) and mesh.bounds[0][2] == pytest.approx(0)
+
+    def hole(b, z):
+        s = b.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1]).to_2D()[0]
+        return sum(Polygon(i).area for p in s.polygons_full for i in p.interiors)
+    mag = np.pi * 3.1 ** 2
+    assert hole(bodies[0], 1.0) == pytest.approx(mag, rel=0.03) and hole(bodies[0], 5.0) == 0     # ağız aşağı
+    assert hole(bodies[1], 5.0) == pytest.approx(mag, rel=0.03) and hole(bodies[1], 1.0) == 0     # ağız yukarı
+    assert hole(bodies[0], 0.3) > mag * 1.01                                                     # kutup noktası da
+    pin = np.pi * 1.65 ** 2
+    assert hole(bodies[2], 2.0) == pytest.approx(pin, rel=0.03) and hole(bodies[3], 4.0) == pytest.approx(pin, rel=0.03)
+    assert bodies[0].volume - 0.8 * 0.6 * 6 == pytest.approx(bodies[1].volume, abs=0.1)   # fark yalnız 1 çentik
