@@ -381,6 +381,11 @@ class CutPanel(QWidget):
         objs = self.objects()
         if not objs:
             return None
+        vp = self.win.viewport
+        if vp is not None and objs[0].plate != getattr(vp, "active_plate", objs[0].plate):
+            # tık etkin plakanın koordinatına çevrilir: başka plakadaki nesnede kayardı
+            self.info.setText(f"{objs[0].name} başka plakada: önce onun plakasına geçin.")
+            return None
         n, o = plane(self.settings())
         return o, n, objs[0].plate
 
@@ -395,6 +400,8 @@ class CutPanel(QWidget):
             vp.start_picking(self._picked_pin, plane=pl)      # tık kesme düzlemine düşer
         else:
             vp.stop_picking()
+            if on:
+                self.pick_pins.setChecked(False)
 
     def _picked_pin(self, point) -> None:
         if point is None:
@@ -420,6 +427,8 @@ class CutPanel(QWidget):
             vp.start_picking(self._picked_path, plane=pl)
         else:
             vp.stop_picking()
+            if on:
+                self.draw.setChecked(False)
 
     def _picked_path(self, point) -> None:
         if point is not None:
@@ -507,6 +516,14 @@ class CutPanel(QWidget):
         objs = self.objects()
         self.setEnabled(bool(objs))
         self.target.setText(objs[0].name if objs else "Kesilecek nesne yok (kilitliler hariç)")
+        tid = objs[0].id if objs else None
+        if tid != getattr(self, "_target_id", tid):      # elle pim yerleri / çizgi önceki nesneye aitti
+            self.pick_pins.setChecked(False)
+            self.draw.setChecked(False)
+            self._manual, self._path = [], []
+            self._update_pin_text()
+            self._update_path_text()
+        self._target_id = tid
         if objs:
             self._slider_moved(self.pos.value())
         self._preview()
@@ -530,7 +547,8 @@ class CutPanel(QWidget):
             self._pin_pick_toggled(True)
         if self.draw.isChecked():
             self._draw_toggled(True)
-        if hasattr(vp, "show_path"):
+        if hasattr(vp, "show_path") and (self._mode() != "plane" or getattr(self, "_path_shown", False)):
+            self._path_shown = self._mode() != "plane"     # düz kipte her adımda saydamlığı sıfırlamasın (titreme)
             pts = self._path if self._mode() != "plane" else []
             if self.smooth.isChecked() and len(pts) >= 3:      # önizleme kesimle aynı eğriyi göstersin
                 from ..core.cut import chaikin

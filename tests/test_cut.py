@@ -428,3 +428,63 @@ def test_duplicate_points_and_oversized_gap_give_clear_errors():
     assert r.parts[0].volume == pytest.approx(0.5 * 36 * 20, rel=0.01)
     with pytest.raises(ValueError, match="boşluğu"):
         _cube_path_cut([(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)], path_closed=True, cut_gap=2.0)
+
+
+def test_manual_pins_hex_margin_and_spacing():
+    box = trimesh.creation.box((20, 20, 20))
+    s = dict(axis="z", offset=0.0, connector="plug", pin_shape="hex")
+    with pytest.raises(ValueError, match="kenara"):
+        cut(box, CutSettings(manual_pins=[(8.34, 0.0, 0.0)], **s))          # r+tol sığar, altıgen yuva sığmaz
+    with pytest.raises(ValueError, match="yakın"):
+        cut(box, CutSettings(manual_pins=[(0.0, 0.0, 0.0), (0.5, 0.0, 0.0)], **s))
+
+
+def test_real_viewport_click_lands_on_cut_plane(app=None):
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    from hephaistos.app.viewport import Viewport
+    v = Viewport(None, (218.88, 122.88, 260.0))
+    v.resize(400, 300)
+    v.show()
+    app.processEvents()
+    try:
+        got = []
+        v.start_picking(got.append, plane=(np.array([0, 0, 10.0]), np.array([0, 0, 1.0]), 0))
+        target = np.array([[100.0, 60.0, 10.0]])                         # sahnede model yok: yüzey vuruşu olmaz
+        v._click(v.project_points(target)[0])
+        assert len(got) == 1 and np.allclose(got[0], target[0], atol=0.2)
+        v.stop_picking()
+        assert v._pick_plane is None
+    finally:
+        v.close()
+
+
+def test_cut_panel_forgets_points_when_target_changes(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+    p2 = tmp_path / "d.stl"
+    trimesh.creation.box((10, 10, 10)).export(p2)
+    w.load_paths([p2])
+    cp._manual = [(1.0, 2.0, 3.0)]
+    cp._path = [(1.0, 2.0, 3.0)]
+    w.obj_list.setCurrentRow(0)
+    cp.sync()
+    w.obj_list.setCurrentRow(1)
+    cp.sync()
+    assert cp._manual == [] and cp._path == []
+
+
+def test_cut_panel_refuses_picking_on_other_plate(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+
+    class VP:
+        active_plate, picking = 1, None
+        def show_plane(self, *a): pass
+        def clear_plane(self): pass
+        def show_connectors(self, *a, **k): pass
+        def show_path(self, *a, **k): pass
+        def start_picking(self, cb, plane=None): self.picking = plane
+        def stop_picking(self): self.picking = None
+    w.viewport = VP()
+    _pick_conn(cp, "plug")
+    cp.pick_pins.setChecked(True)
+    assert not cp.pick_pins.isChecked() and w.viewport.picking is None and "plaka" in cp.info.text().lower()

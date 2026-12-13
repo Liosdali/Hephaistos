@@ -127,6 +127,11 @@ def check_pins(mesh: trimesh.Trimesh, normal, origin, points, margin: float) -> 
             raise ValueError(f"{i + 1}. pim kesitin dışında ya da kenara {margin:.2g} mm'den yakın. "
                              "Pim yerini içeri alın ya da temizleyin.")
         out.append(q)
+    for i in range(len(out)):
+        for j in range(i):
+            if np.linalg.norm(out[i] - out[j]) < 2 * margin:
+                raise ValueError(f"{j + 1}. ve {i + 1}. pim birbirine çok yakın (yuvalar çakışır); en az "
+                                 f"{2 * margin:.2g} mm arayla koyun.")
     return out
 
 
@@ -233,7 +238,8 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
     pts, holes, note = [], [], ""
     if s.connector in ("pin", "plug", "snap"):
         if s.manual_pins:
-            margin = s.pin_d / 2 * (1 + s.snap_bulge if s.connector == "snap" else 1) + s.tolerance
+            margin = (s.pin_d / 2 * (1 + s.snap_bulge) + s.tolerance if s.connector == "snap"
+                      else _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape))    # yuvanın çevrel yarıçapı
             pts = check_pins(mesh, n, o, s.manual_pins, margin)
         else:
             pts = pin_points(mesh, n, o, s.pin_d, s.max_pins)

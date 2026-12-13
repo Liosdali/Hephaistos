@@ -518,8 +518,7 @@ class Viewport(QtInteractor):
         Çizgi model içinden geçer: nokta varken kesilecek model yarı saydam olur."""
         self.remove_actor("cut_path", render=False)
         self.remove_actor("cut_path_pts", render=False)
-        if len(pts):
-            self.remove_actor("cut_conn", render=False)
+        self.remove_actor("cut_conn", render=False)    # çizgi kipinde bağlantı önizlemesi yok
         see = oid if len(pts) else None
         if self._see_through != see:
             self._see_through = see
