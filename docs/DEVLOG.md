@@ -809,3 +809,11 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   Panel: *Kesim* Düz/Çizgi/Kapalı şekil, *Çiz*, *Son noktayı sil*, *Temizle*, çizgi önizlemesi (model yarı saydam).
 - **Sınır** — Gerçek baskıyla denenmedi; snap reçinede kırılabilir.
 
+## 2026-12-13 — Çizgi kesimde bağlantı
+- **Ne** — `cut._path_connectors`: kullanıcının düz parçalarının her biri için perde yüzünde kesit (`mesh.section`,
+  normal parça 1'e bakar) parça şeridiyle kırpılır, `_pins_in_polys` ile pim yerleri seçilir; pim/geçme/snap
+  `_point_connector` ile düz kesimle ortak. Yumuşatılmış eğride düz kısım parçanın 1/8'i: şerit en az 1.2·Ø açılır,
+  pim parça ortasında (eğrinin üstü, teğet = parça yönü). Kırlangıç bu kipte yok (`note`). Pim sığmazsa açık hata.
+- **Arayüz** — Çizgi kipinde bağlantı seçenekleri görünür; elle pim yeri yalnız düz kesimde.
+- **Sınır** — Baskıyla denenmedi.
+

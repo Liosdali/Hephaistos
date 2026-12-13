@@ -362,7 +362,7 @@ def test_path_cut_gap_note_and_errors():
     sq = [(95.0, 55.0, 30.0), (105.0, 55.0, 30.0), (105.0, 65.0, 30.0), (95.0, 65.0, 30.0)]
     r = _path_cut(sq, path_closed=True, cut_gap=1.0, connector="pin")
     assert sum(p.volume for p in r.parts) < _cyl().volume - 40 * 60 * 0.9
-    assert "bağlantı" in r.note
+    assert len(r.pins) >= 1                                                # çizgi kesimde de pim (önceden yoktu)
     with pytest.raises(ValueError, match="kesmiyor"):
         _path_cut([(p[0] + 200, p[1], p[2]) for p in sq], path_closed=True)
     with pytest.raises(ValueError, match="nokta"):
@@ -382,7 +382,7 @@ def test_cut_panel_closed_path_mode(tmp_path):
         def stop_picking(self): self.picking = None
     w.viewport = VP()
     cp.cut_mode.setCurrentIndex(cp.cut_mode.findData("closed"))
-    assert not cp._conn_box.isVisibleTo(cp) and cp.draw.isVisibleTo(cp)
+    assert cp._conn_box.isVisibleTo(cp) and cp.draw.isVisibleTo(cp) and not cp.pick_pins.isVisibleTo(cp)
     cp.draw.setChecked(True)
     cb, (o, n, plate) = w.viewport.picking
     lo, hi = w.scene.objects[0].world_bounds()
@@ -391,7 +391,7 @@ def test_cut_panel_closed_path_mode(tmp_path):
         cb(np.array([cx + dx, cy + dy, o[2]]))
     s = cp.settings()
     assert len(s.path) == 4 and s.path_closed and w.viewport.path[1] is True
-    assert s.connector == "none"                     # çizgi kipinde bağlantı yok
+    assert s.connector == "pin" and s.manual_pins is None    # çizgi kipinde de bağlantı; elle pim yeri yok
     cp.undo_point.click()
     assert len(cp.settings().path) == 3
     cb(np.array([cx - 4, cy + 4, o[2]]))
@@ -399,7 +399,8 @@ def test_cut_panel_closed_path_mode(tmp_path):
     assert w.viewport.picking is None
     w.viewport = None                                 # kesimden sonraki geçmiş güncellemesi gerçek viewport ister
     new = cp.run()
-    assert len(new) == 2 and cp.settings().path is None and not cp.draw.isChecked()
+    assert len(new) > 2 and any("pim" in o.name for o in new)            # varsayılan Pim: kapalı şeklin yüzlerine
+    assert cp.settings().path is None and not cp.draw.isChecked()
     cp.cut_mode.setCurrentIndex(cp.cut_mode.findData("plane"))
     assert cp._conn_box.isVisibleTo(cp) and not cp.draw.isVisibleTo(cp)
 
@@ -488,3 +489,45 @@ def test_cut_panel_refuses_picking_on_other_plate(tmp_path):
     _pick_conn(cp, "plug")
     cp.pick_pins.setChecked(True)
     assert not cp.pick_pins.isChecked() and w.viewport.picking is None and "plaka" in cp.info.text().lower()
+
+
+def _bar():
+    return trimesh.creation.box((60, 20, 20))                            # x −30..30, y −10..10, z −10..10
+
+
+@pytest.mark.parametrize("conn", ["pin", "plug", "snap"])
+def test_path_cut_with_connectors(conn):
+    path = [(-40.0, 0.0, 0.0), (40.0, 0.0, 0.0)]                         # y=0 dikey perde
+    r = cut(_bar(), CutSettings(axis="z", offset=0.0, connector=conn, path=path, max_pins=2))
+    a, b = r.parts
+    assert len(r.pin_points) >= 1 and all(abs(p[1]) < 1e-6 for p in r.pin_points)   # pimler kesik yüzde
+    for part in (a, b):
+        assert part.is_watertight and len(part.split(only_watertight=False)) == 1
+    assert (len(r.pins) >= 1) == (conn == "pin")
+    if conn != "pin":
+        carrier = b if a.bounds[0][1] >= -1e-6 else a                     # çıkıntı parça 2'de (karşı taraf)
+        other = a if carrier is b else b
+        assert carrier.volume > other.volume                              # pim malzemesi ona taşındı
+
+
+def test_path_cut_connectors_on_zigzag_and_closed():
+    zig = [(-40.0, -4.0, 0.0), (0.0, 4.0, 0.0), (40.0, -4.0, 0.0)]
+    r = cut(_bar(), CutSettings(axis="z", offset=0.0, connector="plug", path=zig))
+    assert len(r.pin_points) >= 2 and all(len(p.split(only_watertight=False)) == 1 for p in r.parts)
+    sq = [(-15.0, -6.0, 0.0), (15.0, -6.0, 0.0), (15.0, 6.0, 0.0), (-15.0, 6.0, 0.0)]
+    rc = cut(_bar(), CutSettings(axis="z", offset=0.0, connector="pin", path=sq, path_closed=True))
+    assert len(rc.pins) >= 1 and all(p.is_watertight for p in rc.parts)
+
+
+def test_path_cut_dovetail_note_and_no_room_error():
+    r = cut(_bar(), CutSettings(axis="z", offset=0.0, connector="dovetail", path=[(-40.0, 0.0, 0.0), (40.0, 0.0, 0.0)]))
+    assert "kırlangıç" in r.note.lower()
+    with pytest.raises(ValueError, match="pim"):
+        cut(_bar(), CutSettings(axis="z", offset=0.0, connector="pin", pin_d=11.0,
+                                path=[(-40.0, 0.0, 0.0), (40.0, 0.0, 0.0)]))
+
+
+def test_smoothed_path_still_gets_pins():
+    wave = [(-40.0, -3.0, 0.0), (-13.0, 3.0, 0.0), (13.0, -3.0, 0.0), (40.0, 3.0, 0.0)]
+    r = cut(_bar(), CutSettings(axis="z", offset=0.0, connector="plug", path=wave, path_smooth=True))
+    assert len(r.pin_points) >= 1 and all(len(p.split(only_watertight=False)) == 1 for p in r.parts)

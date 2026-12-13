@@ -71,8 +71,14 @@ def pin_points(mesh: trimesh.Trimesh, normal, origin, pin_d: float, max_pins: in
     if sec is None:
         return []
     planar, to_3d = sec.to_2D()
+    return [trimesh.transform_points([[p[0], p[1], 0.0]], to_3d)[0]
+            for p in _pins_in_polys(planar.polygons_full, pin_d, max_pins)]
+
+
+def _pins_in_polys(polys, pin_d: float, max_pins: int) -> list[np.ndarray]:
+    """2B kesit poligonlarında pim merkezleri: kenardan ≥ pin_d, alana göre 1–4 adet, birbirinden en uzak."""
     out = []
-    for poly in sorted(planar.polygons_full, key=lambda p: -p.area):
+    for poly in sorted(polys, key=lambda p: -p.area):
         inner = poly.buffer(-pin_d)
         if inner.is_empty:
             continue
@@ -95,8 +101,7 @@ def pin_points(mesh: trimesh.Trimesh, normal, origin, pin_d: float, max_pins: in
             if d.max() < pin_d * 2:
                 break
             chosen.append(cand[np.argmax(d)])
-        for p in chosen:
-            out.append(trimesh.transform_points([[p[0], p[1], 0.0]], to_3d)[0])
+        out.extend(chosen)
     return out
 
 
@@ -246,22 +251,14 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
         if not pts:     # ör. boşaltılmış parçada kesit ince bir duvar halkası: pim sessizce atlanmasın
             raise ValueError(f"Kesit Ø{s.pin_d:g} mm pim için fazla ince (yuva, kesit kenarından en az pim çapı "
                              "kadar içeride olmalı). Pim Ø'ını küçültün ya da Bağlantı: Yok seçin.")
-        r_hole = _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape)
-        h_taper = _hole_taper(s.pin_d / 2, s.tolerance, s.pin_shape, s.taper)
     side = 1 if s.plug_side == "b" else -1          # b'nin çıkıntısı a tarafına (normal yönü) uzanır
     males = []                                      # (çıkıntı, toleranslı boşluk)
     sh = -side * g / 2                              # çıkıntı hedef parçanın yüzünden başlar
-    if s.connector == "plug":
+    if s.connector in ("pin", "plug", "snap"):
         for p in pts:
-            c = p + n * sh
-            males.append((_half(_prism(c, n, s.pin_d / 2, 2 * (s.pin_depth + g), s.pin_shape, s.taper),
-                                n, off + sh - side * FUSE, side),
-                          _half(_prism(c, n, r_hole, 2 * (s.pin_depth + g + s.tolerance), s.pin_shape, h_taper),
-                                n, off + sh - side * FUSE, side)))   # yuva da yüzü delip geçsin (eş düzlem kalmasın)
-    elif s.connector == "snap":
-        for p in pts:
-            males.append(_snap_shapes(p + n * sh, n * side, s.pin_d / 2, s.pin_depth + g, s.snap_bulge,
-                                      s.snap_slit, s.tolerance))
+            m, h = _point_connector(s, p, n, off)
+            males += m
+            holes += h
     elif s.connector == "dovetail":
         args = (mesh, n, o + n * sh, s.dovetail_width, s.dovetail_depth + g, s.dovetail_angle, side)
         rail, regions = _dovetail_shape(*args)
@@ -269,11 +266,28 @@ def _connectors(mesh, s: CutSettings, n, o, off: float):
         if regions > 1:
             note = (f"Ray kesitte {regions} ayrı bölgeden geçiyor (ör. içi boş parça); her bölgede ayrı oyuk "
                     "ve çıkıntı açılır.")
-    if s.connector == "pin":
-        for p in pts:
-            holes.append((_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, h_taper),
-                          _prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper)))
     return pts, males, holes, side, note
+
+
+def _point_connector(s: CutSettings, p, n, off: float):
+    """Tek pim noktası için ((çıkıntı, boşluk) listesi, (yuva, ayrı pim) listesi). n: parça 1'e bakan yüz normali,
+    off = n·(kesik yüz üzerindeki nokta). Düz ve çizgi kesim ortak kullanır."""
+    g = s.cut_gap
+    side = 1 if s.plug_side == "b" else -1
+    sh = -side * g / 2
+    r_hole = _hole_radius(s.pin_d / 2, s.tolerance, s.pin_shape)
+    h_taper = _hole_taper(s.pin_d / 2, s.tolerance, s.pin_shape, s.taper)
+    if s.connector == "plug":
+        c = p + n * sh
+        return [(_half(_prism(c, n, s.pin_d / 2, 2 * (s.pin_depth + g), s.pin_shape, s.taper),
+                       n, off + sh - side * FUSE, side),
+                 _half(_prism(c, n, r_hole, 2 * (s.pin_depth + g + s.tolerance), s.pin_shape, h_taper),
+                       n, off + sh - side * FUSE, side))], []   # yuva da yüzü delip geçsin (eş düzlem kalmasın)
+    if s.connector == "snap":
+        return [_snap_shapes(p + n * sh, n * side, s.pin_d / 2, s.pin_depth + g, s.snap_bulge, s.snap_slit,
+                             s.tolerance)], []
+    return [], [(_prism(p, n, r_hole, 2 * (s.pin_depth + s.tolerance) + g, s.pin_shape, h_taper),
+                 _prism(p, n, s.pin_d / 2, 2 * s.pin_depth - 0.2 + g, s.pin_shape, s.taper))]
 
 
 def connector_preview(mesh: trimesh.Trimesh, s: CutSettings) -> list[trimesh.Trimesh]:
@@ -356,6 +370,7 @@ def _path_cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     if len(keep) < need:
         raise ValueError(f"Çizgi kesim için birbirinden ayrı en az {need} nokta gerekli.")
     q2 = np.asarray(keep)
+    raw = q2                                     # bağlantılar kullanıcının düz parçalarına konur
     if s.path_smooth and len(q2) >= 3:
         q2 = chaikin(q2, s.path_closed)
     man = _manifold_or_repair(mesh)
@@ -368,8 +383,59 @@ def _path_cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:
     b = man - _extrude_region(region.buffer(g / 2) if g else region, u, v, n, o, R)
     if a.is_empty() or b.is_empty():
         raise ValueError("Çizgi modeli kesmiyor")
-    note = "Çizgiyle kesimde bağlantı eklenmez." if s.connector != "none" else ""
-    return CutResult([_from_manifold(a), _from_manifold(b)], [], [], n, o, note)
+    pins, pts, note = [], [], ""
+    if s.connector == "dovetail":
+        note = "Çizgi kesimde kırlangıç ray desteklenmez; bağlantısız kesildi."
+    elif s.connector in ("pin", "plug", "snap"):
+        a, b, pins, pts = _path_connectors(mesh, man, s, a, b, raw, region, u, v, n, o, R)
+    return CutResult([_from_manifold(a), _from_manifold(b)], pins, pts, n, o, note)
+
+
+def _path_connectors(mesh, man, s: CutSettings, a, b, raw, region, u, v, n, o, R: float):
+    """Çizgi kesimde bağlantılar: her düz parçanın perde yüzüne, yüz normaline (parça 1'e doğru) dik pimler.
+    Yumuşatılmış eğride düz kalan yalnız parçanın ortası (Chaikin 3 tur → uzunluğun 1/8'i)."""
+    from shapely.geometry import MultiPoint, Point
+    segs = list(zip(raw[:-1], raw[1:])) + ([(raw[-1], raw[0])] if s.path_closed else [])
+    frac = 1 / 8 if s.path_smooth and len(raw) >= 3 else 1.0
+    side = 1 if s.plug_side == "b" else -1
+    pins, pts = [], []
+    for s0, s1 in segs:
+        L = float(np.linalg.norm(s1 - s0))
+        d2 = (s1 - s0) / L
+        left, mid = np.array([-d2[1], d2[0]]), (s0 + s1) / 2
+        if not region.contains(Point(*(mid + left * 1e-3))):   # normal parça 1'e (bölgeye) baksın
+            left = -left
+        m3, d3, mid3 = u * left[0] + v * left[1], u * d2[0] + v * d2[1], o + u * mid[0] + v * mid[1]
+        sec = mesh.section(plane_origin=mid3, plane_normal=m3)
+        if sec is None:
+            continue
+        planar, T = sec.to_2D()
+        # yumuşak eğride düz kısım kısa: parça ortası eğrinin üstünde ve teğet orada parça yönü; pim çevresinde
+        # eğrinin sapması r²/2ρ mertebesinde (≪ tolerans) → şerit en az pim çapını alacak kadar açılır
+        half = min(L / 2, max(L * frac / 2, 1.2 * s.pin_d))
+        corners = [mid3 + d3 * t + n * h for t in (-half, half) for h in (-R, R)]
+        strip = MultiPoint(trimesh.transform_points(corners, np.linalg.inv(T))[:, :2]).convex_hull
+        polys = []
+        for poly in planar.polygons_full:
+            cut_poly = poly.intersection(strip)
+            polys += [q for q in getattr(cut_poly, "geoms", [cut_poly]) if q.geom_type == "Polygon" and not q.is_empty]
+        for p2 in _pins_in_polys(polys, s.pin_d, s.max_pins):
+            p3 = trimesh.transform_points([[p2[0], p2[1], 0.0]], T)[0]
+            pts.append(p3)
+            males, holes = _point_connector(s, p3, m3, float(np.dot(m3, mid3)))
+            for peg, clr in males:
+                if side > 0:
+                    a, b = _move_material(a, b, peg, clr, man)
+                else:
+                    b, a = _move_material(b, a, peg, clr, man)
+            for hole, pin in holes:
+                a, b = a - hole, b - hole
+                pins.append(_from_manifold(pin))
+    if not pts:
+        raise ValueError(f"Çizgi kesimde Ø{s.pin_d:g} mm pim için yeterince geniş düz bölüm yok (pim, düz parçanın "
+                         "içinde kenardan en az pim çapı kadar uzakta olmalı). Pim Ø'ını küçültün, düz parçaları "
+                         "uzatın ya da Bağlantı: Yok seçin.")
+    return a, b, pins, pts
 
 
 def cut(mesh: trimesh.Trimesh, s: CutSettings) -> CutResult:

@@ -451,7 +451,8 @@ class CutPanel(QWidget):
         self._conn_form.labelForField(self.pin_d).setText("Pim Ø (köşe)" if poly else "Pim Ø")
 
     PATH_INFO = ("Çiz açıkken kesme düzleminde tıklayarak noktaları koyun (düzlemi Eksen/Konum/Eğim belirler). "
-                 "Çizgi modeli ikiye böler, kapalı şeklin içi ayrı parça olur. Bağlantı eklenmez.")
+                 "Çizgi modeli ikiye böler, kapalı şeklin içi ayrı parça olur. Pimler çizginin düz parçalarına, "
+                 "kesik yüze dik konur (yumuşatılmış eğride parça ortasına); kırlangıç bu kipte yok.")
 
     def _mode(self) -> str:
         return self.cut_mode.currentData()
@@ -459,21 +460,20 @@ class CutPanel(QWidget):
     def _connector_changed(self) -> None:
         conn = self.connector.checkedButton().property("conn")
         planar = self._mode() == "plane"
-        self._conn_box.setVisible(planar)
         self._path_box.setVisible(not planar)
         self.lay_flat.setVisible(planar)
         if planar:
             self.draw.setChecked(False)
-        else:
-            conn = "none"                                 # çizgi kesimde bağlantı yok
+        elif conn == "dovetail":
+            conn = "none"                                 # çizgi kesimde kırlangıç yok (çekirdek not yazar)
         pin, rail = conn in ("pin", "plug", "snap"), conn == "dovetail"
         shaped = conn in ("pin", "plug")                  # snap yalnız daire
         for w, vis in ((self.pin_d, pin), (self.pin_shape, shaped), (self.taper, shaped), (self.pin_depth, pin),
                        (self.dovetail_width, rail), (self.dovetail_depth, rail), (self.dovetail_angle, rail),
-                       (self.tol, conn != "none"), (self.pick_pins, pin), (self.clear_pins, pin), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
+                       (self.tol, conn != "none"), (self.pick_pins, pin and planar), (self.clear_pins, pin and planar), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
             self._conn_form.setRowVisible(w, vis)
         self.info.setText(self.CONN_INFO[conn] if planar else self.PATH_INFO)
-        if not pin:
+        if not pin or not planar:                         # elle pim yeri yalnız düz kesimde
             self.pick_pins.setChecked(False)
 
     # ------------------------------------------------------------ durum
@@ -484,14 +484,13 @@ class CutPanel(QWidget):
         from ..core.cut import CutSettings
         return CutSettings(axis=self.axis.checkedButton().property("axis"), offset=self.offset.value(),
                            tilt_x=self.tilt_x.value(), tilt_y=self.tilt_y.value(),
-                           connector=self.connector.checkedButton().property("conn") if self._mode() == "plane"
-                           else "none", pin_d=self.pin_d.value(),
+                           connector=self.connector.checkedButton().property("conn"), pin_d=self.pin_d.value(),
                            pin_depth=self.pin_depth.value(), tolerance=self.tol.value(),
                            lay_flat=self.lay_flat.isChecked(), pin_shape=self.pin_shape.currentData(),
                            taper=self.taper.value(), cut_gap=self.cut_gap.value(),
                            dovetail_width=self.dovetail_width.value(), dovetail_depth=self.dovetail_depth.value(),
                            dovetail_angle=self.dovetail_angle.value(), plug_side=self.plug_side.currentData(),
-                           manual_pins=list(self._manual) or None,
+                           manual_pins=(list(self._manual) or None) if self._mode() == "plane" else None,
                            path=list(self._path) if self._mode() != "plane" and self._path else None,
                            path_closed=self._mode() == "closed", path_smooth=self.smooth.isChecked())
 
