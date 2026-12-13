@@ -32,7 +32,7 @@ def _spin(lo, hi, val, dec, suffix):
     s.setDecimals(dec)
     s.setValue(val)
     s.setSuffix(suffix)
-    s.setFixedWidth(100)
+    s.setFixedWidth(92 + 10 * dec)            # ondalık + birim kesilmesin
     return s
 
 
