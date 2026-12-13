@@ -1038,14 +1038,23 @@ class MainWindow(QMainWindow):
         if fn:
             self.export_dimension_test(fn, printer=printer, resin=resin)
 
+    def export_connector_dialog(self, printer=None, resin=None) -> None:
+        """Kes bağlantıları oturma testini kaydet (.goo + yanında kılavuz .txt)."""
+        from PySide6.QtWidgets import QFileDialog
+        fn, _ = QFileDialog.getSaveFileName(self, "Bağlantı testini kaydet", "baglanti_testi.goo", "ELEGOO GOO (*.goo)")
+        if fn:
+            self.export_connector_test(fn, printer=printer, resin=resin)
+
     def _on_dim_done(self, msg: str) -> None:
         from PySide6.QtWidgets import QApplication
+        title = getattr(self, "_test_title", "Ölçü testi")
+        ok = not msg.startswith(f"{title} yazılamadı")
         self.hint.setText(msg.splitlines()[0])
         job, self._dim_job = getattr(self, "_dim_job", None), None
         if job is not None:
-            self.jobs.finish(job, "Ölçü testi yazıldı" if msg.startswith("Ölçü testi ") else "Ölçü testi yazılamadı")
-        if msg.startswith("Ölçü testi "):
-            box = QMessageBox(QMessageBox.Information, "Ölçü testi", msg, QMessageBox.Ok,
+            self.jobs.finish(job, f"{title} yazıldı" if ok else f"{title} yazılamadı")
+        if ok:
+            box = QMessageBox(QMessageBox.Information, title, msg, QMessageBox.Ok,
                               QApplication.activeModalWidget() or self)
             box.setModal(False)
             box.show()
@@ -1054,23 +1063,34 @@ class MainWindow(QMainWindow):
     def export_dimension_test(self, path, block: bool = False, printer=None, resin=None) -> None:
         """Ölçü testi .goo (telafiler kapalı) + ölçüm kılavuzu .txt — arka planda."""
         from ..core import calibration as C
+        self._export_test("Ölçü testi", path, block, printer, resin,
+                          lambda p, pr, rs: C.export_dimension_test(p, pr, rs)[0], C.DIM_GUIDE)
+
+    def export_connector_test(self, path, block: bool = False, printer=None, resin=None) -> None:
+        """Kes bağlantıları oturma testi .goo + kılavuz .txt — arka planda."""
+        from ..core import calibration as C
+        self._export_test("Bağlantı testi", path, block, printer, resin,
+                          lambda p, pr, rs: C.export_connector_test(p, pr, resin=rs)[0], C.CONNECTOR_GUIDE)
+
+    def _export_test(self, title, path, block, printer, resin, make, guide) -> None:
         printer, resin = printer or self.printer, resin or self.resin
+        self._test_title = title
 
         def work():
             try:
                 p = Path(path).with_suffix(".goo")
-                g, _ = C.export_dimension_test(p, printer, resin)
+                g = make(p, printer, resin)
                 p.with_suffix(".txt").write_text(f"{p.name} — {printer['name']} · {resin['name']}\n\n"
-                                                 + C.DIM_GUIDE + "\n", encoding="utf-8")
-                msg = (f"Ölçü testi {p.name}: {g.params['total_layers']} katman, "
-                       f"{g.params['total_volume'] / 1000:.1f} ml — ölçüm kılavuzu {p.with_suffix('.txt').name}"
-                       "\n\n" + C.DIM_GUIDE)
+                                                 + guide + "\n", encoding="utf-8")
+                msg = (f"{title} {p.name}: {g.params['total_layers']} katman, "
+                       f"{g.params['total_volume'] / 1000:.1f} ml — kılavuz {p.with_suffix('.txt').name}"
+                       "\n\n" + guide)
             except Exception as e:  # noqa: BLE001 — kullanıcıya göster
-                msg = f"Ölçü testi yazılamadı: {e}"
+                msg = f"{title} yazılamadı: {e}"
             self._dim_done.emit(msg)
 
-        self.hint.setText("Ölçü testi hazırlanıyor…")
-        self._dim_job = self.jobs.start("Ölçü testi") if hasattr(self, "jobs") and not block else None
+        self.hint.setText(f"{title} hazırlanıyor…")
+        self._dim_job = self.jobs.start(title) if hasattr(self, "jobs") and not block else None
         if block:
             work()
         else:

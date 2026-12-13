@@ -164,3 +164,23 @@ def test_cli_dimension_test(tmp_path):
     out = tmp_path / "olcu.goo"
     assert cli.main(["calibration", "--dimensions", "-o", str(out)]) == 0
     assert out.exists() and out.with_suffix(".txt").exists()
+
+
+def test_connector_test_button_and_export(tmp_path, monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "data"))
+    from hephaistos.app.main_window import MainWindow
+    from hephaistos.app.plate_settings import PlateSettingsDialog
+    w = MainWindow(use_3d=False)
+    d = PlateSettingsDialog(w, w.printer, w.resin)
+    asked = []
+    monkeypatch.setattr(w, "export_connector_dialog", lambda *a: asked.append(a))
+    d.conn_btn.click()
+    assert len(asked) == 1
+    w.export_connector_test(tmp_path / "b.goo", block=True)
+    QApplication.processEvents()
+    assert (tmp_path / "b.goo").exists() and "çentik" in (tmp_path / "b.txt").read_text("utf-8")
+    assert w.hint.text().startswith("Bağlantı testi b.goo")

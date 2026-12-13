@@ -232,8 +232,13 @@ class PlateSettingsDialog(QDialog):
         self.measure_btn = QPushButton("Ölçümleri gir…")
         self.measure_btn.setToolTip("Ölçü testinin kumpas ölçümlerinden telafileri hesaplayıp alanlara yazar")
         self.measure_btn.clicked.connect(self._enter_measurements)
+        self.conn_btn = QPushButton("Bağlantı testi…")
+        self.conn_btn.setToolTip("Kes bağlantılarının (pim, geçme, kırlangıç, snap) oturma toleransını bulmak için "
+                                 "7 kuponluk test (.goo) ve kılavuz kaydeder")
+        self.conn_btn.clicked.connect(self._connector_test)
         bottom.addWidget(self.dim_btn)
         bottom.addWidget(self.measure_btn)
+        bottom.addWidget(self.conn_btn)
         bottom.addWidget(self.save_name, 1)
         bottom.addWidget(self.save_btn)
         bottom.addStretch(1)
@@ -264,6 +269,11 @@ class PlateSettingsDialog(QDialog):
         win = self.parent()
         if hasattr(win, "export_dimension_dialog"):
             win.export_dimension_dialog(*self.result_profiles())
+
+    def _connector_test(self) -> None:
+        win = self.parent()
+        if hasattr(win, "export_connector_dialog"):
+            win.export_connector_dialog(*self.result_profiles())
 
     def _enter_measurements(self) -> None:
         dlg = MeasureDialog(self)
