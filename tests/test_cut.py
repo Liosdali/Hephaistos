@@ -267,6 +267,11 @@ def test_connector_fit_test_coupons():
     assert mesh.bounds[0][2] == pytest.approx(0.0, abs=1e-6)
     assert mesh.extents[0] < 200 and mesh.extents[1] < 110            # Saturn 3 Ultra plakasına sığar
     bodies = mesh.split(only_watertight=False)
+    boxes = [b.bounds[:, :2] for b in bodies]                         # plakada üst üste binmez (dilimde XOR olur)
+    for i in range(len(boxes)):
+        for j in range(i):
+            lo, hi = np.maximum(boxes[i][0], boxes[j][0]), np.minimum(boxes[i][1], boxes[j][1])
+            assert np.any(hi <= lo + 1e-6), (i, j)
     assert len(bodies) == 8 * 2 + sum(c["pins"] for c in coupons) and all(b.is_watertight for b in bodies)
 
 
