@@ -817,3 +817,11 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Arayüz** — Çizgi kipinde bağlantı seçenekleri görünür; elle pim yeri yalnız düz kesimde.
 - **Sınır** — Baskıyla denenmedi.
 
+## 2026-12-13 — Kes: mıknatıs yuvası bağlantısı
+- **Neden** — Mete: ayrı parçaları yuvarlak mıknatısla birleştirmek.
+- **Ne** — `connector="magnet"` (`magnet_d`, `magnet_h`, `magnet_recess`; çap payı = `tolerance`): her parçaya
+  h + gömme derinlikte karşılıklı silindir yuva (`_magnet_pocket`), pim yok. Kutup işareti: parça 1'de 1, parça 2'de
+  2 nokta (Ø1, 0.5 mm). Yerleşim pim altyapısı (`_placement_d` = r + tol + 3 mm), elle yer ve çizgi kesimde de.
+  `_check_inside`: yuva modelden taşarsa hata. Panel: hazır boyutlar + Özel. Oturma testinde 8. kupon (6×2, 0.10).
+- **Sınır** — Reçinede baskı durdurup gömme yok (yuva açık, sonradan yapıştırma). Baskıyla denenmedi.
+

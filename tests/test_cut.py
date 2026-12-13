@@ -261,13 +261,13 @@ def test_cut_panel_previews_connectors(tmp_path):
 def test_connector_fit_test_coupons():
     from hephaistos.core.calibration import connector_fit_test
     mesh, coupons = connector_fit_test()
-    assert [c["notches"] for c in coupons] == [1, 2, 3, 4, 5, 6, 7]
-    assert [c["connector"] for c in coupons] == ["pin", "plug", "plug", "plug", "plug", "dovetail", "snap"]
-    assert [c["tolerance"] for c in coupons] == [0.15, 0.10, 0.15, 0.20, 0.15, 0.15, 0.15]
+    assert [c["notches"] for c in coupons] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert [c["connector"] for c in coupons] == ["pin", "plug", "plug", "plug", "plug", "dovetail", "snap", "magnet"]
+    assert [c["tolerance"] for c in coupons] == [0.15, 0.10, 0.15, 0.20, 0.15, 0.15, 0.15, 0.10]
     assert mesh.bounds[0][2] == pytest.approx(0.0, abs=1e-6)
     assert mesh.extents[0] < 200 and mesh.extents[1] < 110            # Saturn 3 Ultra plakasına sığar
     bodies = mesh.split(only_watertight=False)
-    assert len(bodies) == 7 * 2 + sum(c["pins"] for c in coupons) and all(b.is_watertight for b in bodies)
+    assert len(bodies) == 8 * 2 + sum(c["pins"] for c in coupons) and all(b.is_watertight for b in bodies)
 
 
 def test_snap_peg_has_slit_head_and_locking_socket():
@@ -531,3 +531,39 @@ def test_smoothed_path_still_gets_pins():
     wave = [(-40.0, -3.0, 0.0), (-13.0, 3.0, 0.0), (13.0, -3.0, 0.0), (40.0, 3.0, 0.0)]
     r = cut(_bar(), CutSettings(axis="z", offset=0.0, connector="plug", path=wave, path_smooth=True))
     assert len(r.pin_points) >= 1 and all(len(p.split(only_watertight=False)) == 1 for p in r.parts)
+
+
+def test_magnet_pockets_marks_and_volume():
+    c = _cyl()
+    s = CutSettings(axis="z", offset=30.0, connector="magnet", magnet_d=6.0, magnet_h=2.0, tolerance=0.1,
+                    max_pins=1, lay_flat=False)
+    r = cut(c, s)
+    a, b = r.parts
+    assert not r.pins and len(r.pin_points) == 1 and a.is_watertight and b.is_watertight
+    from shapely import Polygon
+    def hole_area(m, z):
+        sec = m.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1]).to_2D()[0]
+        return sum(Polygon(i).area for p in sec.polygons_full for i in p.interiors)
+    assert hole_area(a, 31.0) == pytest.approx(np.pi * 3.1 ** 2, rel=0.03)     # parça 1'de 2 mm yuva
+    assert hole_area(b, 29.0) == pytest.approx(np.pi * 3.1 ** 2, rel=0.03)
+    assert hole_area(a, 32.5) == 0 and hole_area(b, 27.5) == 0                 # yuva derinliği 2 mm
+    dot = np.pi * 0.5 ** 2 * 0.5
+    assert b.volume == pytest.approx(a.volume - dot, abs=0.15)                 # parça 2'de bir nokta fazla
+
+
+def test_magnet_pocket_must_not_pierce_and_works_in_path_cut():
+    plate = trimesh.creation.box((40, 40, 3))
+    with pytest.raises(ValueError, match="taşıyor"):
+        cut(plate, CutSettings(axis="z", offset=0.0, connector="magnet", magnet_h=2.0))
+    r = cut(_bar(), CutSettings(axis="z", offset=0.0, connector="magnet", magnet_d=5.0, magnet_h=3.0,
+                                path=[(-40.0, 0.0, 0.0), (40.0, 0.0, 0.0)]))
+    assert len(r.pin_points) >= 1 and not r.pins and all(p.is_watertight for p in r.parts)
+
+
+def test_cut_panel_magnet_presets(tmp_path):
+    w, cp = _cut_panel(tmp_path)
+    _pick_conn(cp, "magnet")
+    assert cp._conn_form.isRowVisible(cp.magnet_preset) and not cp._conn_form.isRowVisible(cp.pin_d)
+    cp.magnet_preset.setCurrentIndex(cp.magnet_preset.findData("8x3"))
+    s = cp.settings()
+    assert (s.connector, s.magnet_d, s.magnet_h) == ("magnet", 8.0, 3.0)

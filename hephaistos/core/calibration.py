@@ -183,6 +183,7 @@ def export_dimension_test(path, printer, resin, progress=None, compensated: bool
 CONNECTOR_COUPONS = (     # (bağlantı, pim şekli, tolerans) — sıra = yan yüzdeki çentik sayısı
     ("pin", "circle", 0.15), ("plug", "circle", 0.10), ("plug", "circle", 0.15), ("plug", "circle", 0.20),
     ("plug", "hex", 0.15), ("dovetail", "circle", 0.15), ("snap", "circle", 0.15),
+    ("magnet", "circle", 0.10),
 )
 
 
@@ -237,6 +238,8 @@ Kupon numarası = bloğun yan yüzündeki dikey çentik sayısı (iki yarıda da
   6 çentik: Kırlangıç ray 6 mm / 3 mm / 15°, tolerans 0.15 mm (yandan kaydırarak takılır)
   7 çentik: Snap (yarıklı, ok başlı Ø3 pim), tolerans 0.15 mm — takılınca kilitlenmeli; kırılırsa reçine için
             uygun değil, Geçme kullanın
+  8 çentik: Mıknatıs yuvası 6×2 mm, çapta 0.10 mm pay — mıknatıs elle bastırınca girip düşmemeli; gevşekse
+            yapıştırın, girmiyorsa Tolerans'ı artırın. Kutup: tek noktalı yarıda N, iki noktalıda S dışarı
 Yıka, tam kürle, sonra her kuponu elle birleştir:
   - Zorlamadan, hafif bastırınca oturuyor ve sallanmıyor → doğru tolerans.
   - Girmiyor → tolerans artmalı; boşta sallanıyor → azalmalı.

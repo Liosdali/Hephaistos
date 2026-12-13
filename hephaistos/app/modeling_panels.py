@@ -288,7 +288,7 @@ class CutPanel(QWidget):
         con.addWidget(QLabel("Bağlantı"), 0, 0)
         self.connector = QButtonGroup(self)
         for i, (k, t) in enumerate([("none", "Yok"), ("pin", "Pim"), ("plug", "Geçme"), ("dovetail", "Kırlangıç"),
-                                         ("snap", "Snap")]):
+                                         ("snap", "Snap"), ("magnet", "Mıknatıs")]):
             r = QRadioButton(t)
             r.setProperty("conn", k)
             r.setChecked(k == "pin")
@@ -314,6 +314,16 @@ class CutPanel(QWidget):
         self.pick_pins.toggled.connect(self._pin_pick_toggled)
         self.clear_pins = QPushButton("Otomatiğe dön")
         self.clear_pins.clicked.connect(self._clear_manual)
+        self.magnet_preset = QComboBox()
+        for d, h in ((6.0, 2.0), (5.0, 3.0), (8.0, 3.0), (10.0, 2.0)):
+            self.magnet_preset.addItem(f"{d:g} × {h:g} mm", f"{d:g}x{h:g}")
+        self.magnet_preset.addItem("Özel", None)
+        self.magnet_d = _spin(2.0, 30.0, 6.0, 1, " mm")
+        self.magnet_h = _spin(0.5, 10.0, 2.0, 1, " mm")
+        self.magnet_recess = _spin(0.0, 2.0, 0.0, 2, " mm")
+        self.magnet_preset.currentIndexChanged.connect(self._magnet_preset_changed)
+        for w in (self.magnet_d, self.magnet_h, self.magnet_recess):
+            w.valueChanged.connect(lambda _v: self._preview())
         self.plug_side = QComboBox()
         for k, t in (("b", "Parça 2"), ("a", "Parça 1")):
             self.plug_side.addItem(t, k)
@@ -324,6 +334,10 @@ class CutPanel(QWidget):
         g.addRow("Ray genişliği", self.dovetail_width)
         g.addRow("Ray derinliği", self.dovetail_depth)
         g.addRow("Ray açısı", self.dovetail_angle)
+        g.addRow("Mıknatıs", self.magnet_preset)
+        g.addRow("Çap", self.magnet_d)
+        g.addRow("Kalınlık", self.magnet_h)
+        g.addRow("Gömme", self.magnet_recess)
         g.addRow("Çıkıntı", self.plug_side)
         g.addRow("Pim yeri", self.pick_pins)
         g.addRow("", self.clear_pins)
@@ -369,8 +383,17 @@ class CutPanel(QWidget):
         "plug": "Pim ikinci parçaya bağlı çıkıntı olur; çıkıntılı parça kesik yüzü yukarı bakacak şekilde yatırılır.",
         "snap": "Yarıklı, ok başlı pim takılınca kilitlenir. Reçine kırılgan: önce oturma testinde "
                 "(calibration --connectors, 7. kupon) deneyin.",
+        "magnet": "İki parçaya karşılıklı yuva açılır, mıknatıslar sonradan yapıştırılır. Kutup: tek noktalı parçadaki "
+                  "mıknatısların hepsi aynı yüzle (ör. N) dışarı, iki noktalı parçadakiler ters (S) dışarı takılır.",
         "dovetail": "Kırlangıç ray kesitin uzun ekseni boyunca uzanır; raylı parça kesik yüzü yukarı yatırılır.",
     }
+
+    def _magnet_preset_changed(self) -> None:
+        dh = self.magnet_preset.currentData()        # "8x3" (Qt tuple veriyi korumuyor)
+        if dh:
+            d, h = (float(v) for v in dh.split("x"))
+            self.magnet_d.setValue(d)
+            self.magnet_h.setValue(h)
 
     def _update_pin_text(self) -> None:
         n = len(self._manual)
@@ -466,14 +489,15 @@ class CutPanel(QWidget):
             self.draw.setChecked(False)
         elif conn == "dovetail":
             conn = "none"                                 # çizgi kesimde kırlangıç yok (çekirdek not yazar)
-        pin, rail = conn in ("pin", "plug", "snap"), conn == "dovetail"
+        pin, rail, mag = conn in ("pin", "plug", "snap"), conn == "dovetail", conn == "magnet"
         shaped = conn in ("pin", "plug")                  # snap yalnız daire
         for w, vis in ((self.pin_d, pin), (self.pin_shape, shaped), (self.taper, shaped), (self.pin_depth, pin),
                        (self.dovetail_width, rail), (self.dovetail_depth, rail), (self.dovetail_angle, rail),
-                       (self.tol, conn != "none"), (self.pick_pins, pin and planar), (self.clear_pins, pin and planar), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
+                       (self.tol, conn != "none"), (self.pick_pins, (pin or mag) and planar), (self.clear_pins, (pin or mag) and planar),
+                       (self.magnet_preset, mag), (self.magnet_d, mag), (self.magnet_h, mag), (self.magnet_recess, mag), (self.plug_side, conn in ("plug", "snap", "dovetail"))):
             self._conn_form.setRowVisible(w, vis)
         self.info.setText(self.CONN_INFO[conn] if planar else self.PATH_INFO)
-        if not pin or not planar:                         # elle pim yeri yalnız düz kesimde
+        if not (pin or mag) or not planar:                # elle yer yalnız düz kesimde
             self.pick_pins.setChecked(False)
 
     # ------------------------------------------------------------ durum
@@ -491,6 +515,8 @@ class CutPanel(QWidget):
                            dovetail_width=self.dovetail_width.value(), dovetail_depth=self.dovetail_depth.value(),
                            dovetail_angle=self.dovetail_angle.value(), plug_side=self.plug_side.currentData(),
                            manual_pins=(list(self._manual) or None) if self._mode() == "plane" else None,
+                           magnet_d=self.magnet_d.value(), magnet_h=self.magnet_h.value(),
+                           magnet_recess=self.magnet_recess.value(),
                            path=list(self._path) if self._mode() != "plane" and self._path else None,
                            path_closed=self._mode() == "closed", path_smooth=self.smooth.isChecked())
 
