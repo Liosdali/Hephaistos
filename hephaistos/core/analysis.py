@@ -349,8 +349,8 @@ def island_slices(mesh: trimesh.Trimesh, layer_height: float = 0.05, only_layers
         need = np.unique(np.concatenate([layers, layers - 1])).astype(float)
         z0 = 0.5 * layer_height
         zs = tri[:, :, 2]
-        i0 = np.ceil((zs.min(axis=1) - z0) / layer_height)
-        i1 = np.floor((zs.max(axis=1) - z0) / layer_height)
+        i0 = np.ceil((zs.min(axis=1) - z0) / layer_height) - 1     # ±1: slicer._count ile aynı yuvarlama payı
+        i1 = np.floor((zs.max(axis=1) - z0) / layer_height) + 1
         sel = np.searchsorted(need, i1, side="right") > np.searchsorted(need, i0, side="left")
         tri, normals = tri[sel], normals[sel]
     top = float(mesh.bounds[1][2]) if len(mesh.faces) else 0.0

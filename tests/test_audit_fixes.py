@@ -76,3 +76,35 @@ def test_old_slice_is_not_exported_while_slicing(win, app, tmp_path):
         app.processEvents()
         time.sleep(0.01)
     assert sv.sr.n_layers == 40 and sv.export_btn.isEnabled() and sv.export_all_btn.isEnabled()
+
+
+def ringed_box(z):
+    """10×10×10 kutu; yan yüzleri `z` yüksekliğinde yatay kenar halkasıyla bölünmüş."""
+    xy = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float)
+    v = np.vstack([np.c_[xy, np.full(4, h)] for h in (0.0, z, 10.0)])
+    f = [[0, 2, 1], [0, 3, 2], [8, 9, 10], [8, 10, 11]]
+    for r in (0, 4):
+        for i in range(4):
+            a, b = r + i, r + (i + 1) % 4
+            f += [[a, b, b + 4], [a, b + 4, a + 4]]
+    m = trimesh.Trimesh(v, f, process=False)
+    assert m.is_watertight
+    return m
+
+
+RING_Z = [1.025, 2.175, 4.075, 4.325, 4.575, 8.125]      # tam kesit düzlemi, yuvarlamanın kaydığı yükseklikler
+
+
+@pytest.mark.parametrize("z", RING_Z)
+def test_no_blank_layer_when_vertices_lie_on_slice_plane(z):
+    from hephaistos.core.slicing.slicer import slice_mesh
+    sr = slice_mesh(ringed_box(z), 0.05)
+    assert sr.n_layers == 200 and np.diff(sr.starts).min() >= 4
+
+
+@pytest.mark.parametrize("z", RING_Z)
+def test_island_check_keeps_triangles_on_slice_plane(z):
+    from hephaistos.core.analysis import island_slices
+    i = round(z / 0.05 - 0.5)
+    part = island_slices(ringed_box(z), only_layers=[i])
+    assert len(part.layer_segments(i)) >= 4 and len(part.layer_segments(i - 1)) >= 4

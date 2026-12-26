@@ -25,8 +25,8 @@ def _count(tri, z0, lh, nlayers):
     for f in range(tri.shape[0]):
         zmin = min(tri[f, 0, 2], tri[f, 1, 2], tri[f, 2, 2])
         zmax = max(tri[f, 0, 2], tri[f, 1, 2], tri[f, 2, 2])
-        i0 = max(0, int(math.ceil((zmin - z0) / lh)))
-        i1 = min(nlayers - 1, int(math.floor((zmax - z0) / lh)))
+        i0 = max(0, int(math.ceil((zmin - z0) / lh)) - 1)   # ±1: yuvarlama payı, kesmeyen düzlem _slice'ta elenir
+        i1 = min(nlayers - 1, int(math.floor((zmax - z0) / lh)) + 1)
         if i1 >= i0:
             total += i1 - i0 + 1
     return total
@@ -38,8 +38,8 @@ def _slice(tri, normals, z0, lh, nlayers, out_layer, out_seg):
     for f in range(tri.shape[0]):
         zmin = min(tri[f, 0, 2], tri[f, 1, 2], tri[f, 2, 2])
         zmax = max(tri[f, 0, 2], tri[f, 1, 2], tri[f, 2, 2])
-        i0 = max(0, int(math.ceil((zmin - z0) / lh)))
-        i1 = min(nlayers - 1, int(math.floor((zmax - z0) / lh)))
+        i0 = max(0, int(math.ceil((zmin - z0) / lh)) - 1)   # _count ile aynı aralık
+        i1 = min(nlayers - 1, int(math.floor((zmax - z0) / lh)) + 1)
         # kesit yönü: z × n = (-ny, nx)
         dx = -normals[f, 1]
         dy = normals[f, 0]
