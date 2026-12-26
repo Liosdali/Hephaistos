@@ -14,7 +14,7 @@ from pathlib import Path
 import trimesh
 
 
-def _load_meshes(paths: list[Path], keep_position: bool, plate: int) -> trimesh.Trimesh:
+def _load_meshes(paths: list[Path], keep_position: bool, plate: int, printer) -> trimesh.Trimesh:
     from .core import mesh_io
     from .core.formats.vxp import VxpProject
     from .core.scene import Scene
@@ -34,12 +34,19 @@ def _load_meshes(paths: list[Path], keep_position: bool, plate: int) -> trimesh.
             if not 1 <= plate <= len(cells):
                 raise SystemExit(f"Plaka {plate} yok; projede {len(cells)} plaka var.")
             return p.plate_mesh(cells[plate - 1])
-    scene = Scene()
+    scene = Scene(printer)
     for path in paths:
         for res in mesh_io.load(path):
             for w in res.warnings:
                 print(f"uyarı: {res.name}: {w}", file=sys.stderr)
             scene.add(res.name, res.mesh, center=not keep_position)
+    if len(scene.objects) > 1 and not keep_position:
+        from .core.arrange import place_new
+        placed, count = place_new(scene.objects, [], 1, 0, printer.build_volume)
+        if count > 1:
+            raise SystemExit("Modeller tek plakaya sığmıyor; ayrı ayrı dilimleyin ya da .hep projesi kullanın.")
+        for p in placed:
+            p.obj.matrix = p.matrix
     mesh = scene.plate_mesh(0)
     if mesh is None:
         raise SystemExit("Yüklenecek model yok.")
@@ -96,7 +103,7 @@ def cmd_slice(a) -> int:
         resin = profiles.Resin(a._resin_data)
     if a.price_per_liter is not None:
         resin = profiles.Resin(dict(resin.data, price_per_liter=a.price_per_liter))
-    mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate)
+    mesh = _load_meshes([Path(p) for p in a.inputs], a.keep_position, a.plate, printer)
     if a.repair:
         from .core.repair import repair
         mesh, rep = repair(mesh)

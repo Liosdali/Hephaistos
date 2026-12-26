@@ -297,3 +297,20 @@ def test_dropped_project_is_opened(win, tmp_path):
     urls = [QUrl.fromLocalFile(str(tmp_path / "a.hep"))]
     win.dropEvent(SimpleNamespace(mimeData=lambda: SimpleNamespace(urls=lambda: urls)))
     assert [o.name for o in win.scene.objects] == ["a"]
+
+
+def test_cli_places_models_side_by_side_on_chosen_printer(tmp_path):
+    from hephaistos.cli import _load_meshes
+    files = []
+    for i, n in enumerate((10, 12)):
+        files.append(tmp_path / f"m{i}.stl")
+        trimesh.creation.box((n, n, 2)).export(files[-1])
+    p = profiles.printer("mars5")
+    a, b = (x.bounds for x in _load_meshes(files, False, 1, p).split())
+    assert (a[1][:2] < b[0][:2]).any() or (b[1][:2] < a[0][:2]).any()
+    one = _load_meshes(files[:1], False, 1, p).bounds
+    assert one[:, :2].mean(axis=0) == pytest.approx(np.array(p.build_volume[:2]) / 2, abs=1e-3)
+    trimesh.creation.box((100, 60, 2)).export(files[0])
+    trimesh.creation.box((100, 60, 2)).export(files[1])
+    with pytest.raises(SystemExit, match="sığmıyor"):
+        _load_meshes(files, False, 1, p)
