@@ -108,3 +108,15 @@ def test_island_check_keeps_triangles_on_slice_plane(z):
     i = round(z / 0.05 - 0.5)
     part = island_slices(ringed_box(z), only_layers=[i])
     assert len(part.layer_segments(i)) >= 4 and len(part.layer_segments(i - 1)) >= 4
+
+
+@pytest.mark.parametrize("how", ["araç çubuğu", "panel"])
+def test_drop_keeps_supports_on_plate(win, how):
+    o = supported_sphere(win)
+    win.history.push(SetMatrices([o], [T.translate(o, (0, 0, 7))], "taşı"))
+    if how == "panel":
+        win.transform_panel._drop()
+    else:
+        win.on_tool("onplate")
+    assert o.supports.bounds[0][2] == pytest.approx(0, abs=1e-6)
+    assert o.world_bounds()[0][2] == pytest.approx(5, abs=1e-3)      # desteklerin üstünde kalır

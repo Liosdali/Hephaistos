@@ -78,6 +78,14 @@ def drop_to_plate(obj: SceneObject, z: float = 0.0) -> np.ndarray:
     return translate(obj, (0, 0, z - lo[2]))
 
 
+def rest_on_plate(obj: SceneObject) -> np.ndarray:
+    """Nesneyi destekleriyle birlikte plakaya oturtur (en alçak nokta z = 0)."""
+    z = _bounds(obj)[0][2]
+    if obj.supports is not None and len(obj.supports.vertices):
+        z = min(z, obj.supports.bounds[0][2])
+    return translate(obj, (0, 0, -z))
+
+
 def center_on_plate(obj: SceneObject, volume) -> np.ndarray:
     p = position(obj)
     return translate(obj, (volume[0] / 2 - p[0], volume[1] / 2 - p[1], 0))

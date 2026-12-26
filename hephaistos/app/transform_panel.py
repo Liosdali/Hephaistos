@@ -171,7 +171,7 @@ class TransformPanel(QWidget):
         self._push([T.center_on_plate(o, self.win.scene.volume) for o in self.objects()], "ortala")
 
     def _drop(self) -> None:
-        self._push([T.drop_to_plate(o) for o in self.objects()], "plakaya indir")
+        self._push([T.rest_on_plate(o) for o in self.objects()], "plakaya indir")
 
     def _rotate(self, angles) -> None:
         self._push([rotated_on_plate(o, angles) for o in self.objects()], "döndür")

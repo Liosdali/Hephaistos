@@ -744,7 +744,7 @@ class MainWindow(QMainWindow):
     def drop_selected_to_plate(self) -> None:
         objs = [o for o in self.scene.on_plate(self.current_plate) if not o.locked]
         if objs:
-            self.history.push(SetMatrices(objs, [T.drop_to_plate(o) for o in objs], "plakaya indir"))
+            self.history.push(SetMatrices(objs, [T.rest_on_plate(o) for o in objs], "plakaya indir"))
 
     def switch_plate(self, idx: int) -> None:
         """Etkin plakayı değiştir (sekme, 3B'de plakaya/nesnesine tık); kamera oraya kayar."""
