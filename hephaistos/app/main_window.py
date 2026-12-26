@@ -1264,10 +1264,8 @@ class MainWindow(QMainWindow):
         if self.viewport:
             self.viewport.set_volume(self.printer.build_volume)
         self.history = UndoStack(on_change=self._history_changed)
-        while self.scene.plate_count > len(self.plate_group.buttons()):
-            self._add_plate_tab(len(self.plate_group.buttons()))
         self.current_plate = 0
-        self.plate_group.button(0).setChecked(True)
+        self._ensure_plate_tabs()
         self.project_path = None if recovered else Path(path)
         if not recovered:
             self._remember_recent(path)
@@ -1432,7 +1430,14 @@ class MainWindow(QMainWindow):
         vp.set_selected(selected)
 
     def _ensure_plate_tabs(self) -> None:
+        """Sekme sayısını sahnedeki plaka sayısına eşitler; etkin plaka korunur."""
         cur = self.current_plate
+        for i in range(self.scene.plate_count, len(self.plate_group.buttons())):
+            b = self.plate_group.button(i)
+            self.plate_group.removeButton(b)
+            self.plate_layout.removeWidget(b)
+            b.hide()
+            b.deleteLater()
         while self.scene.plate_count > len(self.plate_group.buttons()):
             self._add_plate_tab(len(self.plate_group.buttons()))
         self.plate_group.button(cur).setChecked(True)

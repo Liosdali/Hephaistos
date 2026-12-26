@@ -237,3 +237,16 @@ def test_toolbar_duplicate_copies_selection(win):
     win.select_object(a.id)
     win.on_tool("duplicate")
     assert [o.mesh for o in win.scene.objects].count(a.mesh) == 2
+
+
+def test_opening_smaller_project_removes_plate_tabs(win, tmp_path):
+    from hephaistos.core import project as P
+    s = Scene()
+    s.add("a", trimesh.creation.box((5, 5, 5)))
+    P.save(s, tmp_path / "tek.hep")
+    win.add_plate()
+    win.add_plate()
+    win.open_project(tmp_path / "tek.hep")
+    assert len(win.plate_group.buttons()) == win.scene.plate_count == 1
+    win.add_plate()
+    assert [b.text() for b in win.plate_group.buttons()] == ["Plaka 1", "Plaka 2"] and win.current_plate == 1
