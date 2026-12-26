@@ -229,3 +229,11 @@ def test_project_keeps_support_points(win, tmp_path):
     assert len(b) == len(o.anchors) > 0
     assert np.allclose(b.points, o.anchors.points) and np.allclose(b.normals, o.anchors.normals)
     assert (b.kinds == o.anchors.kinds).all()
+
+
+def test_toolbar_duplicate_copies_selection(win):
+    a = add(win, trimesh.creation.box((5, 5, 5)), "A")
+    add(win, trimesh.creation.box((6, 6, 6)), "B")
+    win.select_object(a.id)
+    win.on_tool("duplicate")
+    assert [o.mesh for o in win.scene.objects].count(a.mesh) == 2

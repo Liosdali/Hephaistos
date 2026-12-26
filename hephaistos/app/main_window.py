@@ -491,7 +491,7 @@ class MainWindow(QMainWindow):
         elif key == "slice":
             self._module_changed(1)
         elif key == "duplicate":
-            self.duplicate_last()
+            self.duplicate_selected()
         else:
             self.hint.setText(f"“{dict((k, l) for k, l, _ in TOOLS)[key].replace(chr(10), ' ')}” henüz uygulanmadı — bkz. docs/PROGRESS.md")
 
@@ -624,7 +624,8 @@ class MainWindow(QMainWindow):
             self.history.push(SetAttribute(objs, "locked", [lock] * len(objs), "kilitle" if lock else "kilidi aç"))
 
     def duplicate_selected(self) -> None:
-        objs = self.explicit_selection()
+        """Seçili nesneleri çoğaltır; seçim yoksa plakadaki son nesneyi."""
+        objs = self.explicit_selection() or self.scene.on_plate(self.current_plate)[-1:]
         if not objs:
             return
         copies = [c for o in objs for c in A.duplicate(o, 1)]
@@ -864,14 +865,6 @@ class MainWindow(QMainWindow):
         moved = sum(1 for p in plates if p != self.current_plate)
         self.hint.setText(f"{len(objs)} model dizildi" + (f" · {moved} model yeni plakaya taşındı" if moved else ""))
         self._history_changed()
-
-    def duplicate_last(self) -> None:
-        objs = self.scene.on_plate(self.current_plate)
-        if not objs:
-            return
-        copies = A.duplicate(objs[-1], 1)
-        self.history.push(AddObjects(self.scene, copies, "çoğalt"))
-        self.arrange_plate()
 
     def auto_orient(self) -> None:
         """Plakadaki her nesneyi en iyi puanlı yöne çevirir (geri alınabilir); ipucu satırında gerekçe."""
