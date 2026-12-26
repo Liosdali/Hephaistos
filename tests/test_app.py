@@ -464,7 +464,7 @@ def test_slice_view_background_and_cache(app, tmp_path):
     w._module_changed(0)
     w.on_tool("scale"); w.transform_panel.spins[2].setValue(6.0)
     w._module_changed(1)
-    while sv.sr is first and time.time() - t0 < 30:
+    while (sv.sr is None or sv.sr is first) and time.time() - t0 < 30:
         app.processEvents()
     assert sv.sr.n_layers == 120
     w.close()

@@ -57,7 +57,7 @@ def test_slice_formats_by_extension(tmp_path, monkeypatch):
     assert (tmp_path / "ks.3mf").exists()
     monkeypatch.setattr(uvtools, "find", lambda: None)
     assert main(["slice", str(p), "-o", str(tmp_path / "k.ctb")]) == 2  # UVtools yok → açık hata
-    assert (tmp_path / "k.goo").exists()  # ara .goo yine de üretildi
+    assert not (tmp_path / "k.goo").exists() and not (tmp_path / "k.ctb").exists()   # dilimlemeden önce söylenir
 
 
 def test_slice_hep_project_all_plates_uses_project_profiles(tmp_path):
