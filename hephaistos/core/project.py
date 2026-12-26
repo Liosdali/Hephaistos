@@ -4,6 +4,7 @@
   project.json       sürüm, yazıcı/reçine kimliği, plaka sayısı, nesneler (ad, matris, plaka, görünürlük,
                      mesh/destek dosya adları)
   meshes/<id>.npz    vertices (float32) + faces (int32), sıkıştırılmış
+  meshes/anc_<id>.npz  destek temas noktaları (points, normals, kinds; yerel koordinat) — isteğe bağlı
 Mesh'ler paylaşılıyorsa (Çoğalt) tek kez yazılır. Kayıt atomiktir (geçici dosya + yer değiştirme).
 """
 from __future__ import annotations
@@ -35,6 +36,18 @@ def _mesh_from(b: bytes) -> trimesh.Trimesh:
     return trimesh.Trimesh(d["vertices"].astype(np.float64), d["faces"].astype(np.int64), process=False)
 
 
+def _anchors_bytes(a) -> bytes:
+    buf = io.BytesIO()
+    np.savez_compressed(buf, points=a.points, normals=a.normals, kinds=a.kinds)
+    return buf.getvalue()
+
+
+def _anchors_from(b: bytes):
+    from .supports.points import Anchors
+    d = np.load(io.BytesIO(b))
+    return Anchors(d["points"], d["normals"], d["kinds"])
+
+
 def save(scene: Scene, path: str | Path, resin_id: str = "normal", extra: dict | None = None) -> None:
     path = Path(path)
     ids: dict[int, str] = {}
@@ -52,8 +65,13 @@ def save(scene: Scene, path: str | Path, resin_id: str = "normal", extra: dict |
                 if o.supports is not None:
                     sup = f"meshes/sup_{o.id}.npz"
                     z.writestr(sup, _mesh_bytes(o.supports))
+                anc = None
+                if o.anchors is not None:
+                    anc = f"meshes/anc_{o.id}.npz"
+                    z.writestr(anc, _anchors_bytes(o.anchors))
                 objs.append({"name": o.name, "mesh": ids[key], "matrix": np.asarray(o.matrix).tolist(),
-                             "plate": o.plate, "visible": o.visible, "supports": sup, "locked": bool(o.locked)})
+                             "plate": o.plate, "visible": o.visible, "supports": sup, "anchors": anc,
+                             "locked": bool(o.locked)})
             doc = {"version": VERSION, "app": "Hephaistos", "printer": scene.printer.data.get("id", "saturn3ultra"),
                    "resin": resin_id, "plate_count": scene.plate_count, "objects": objs, "extra": extra or {}}
             z.writestr("project.json", json.dumps(doc, ensure_ascii=False, indent=1))
@@ -75,7 +93,7 @@ def verify(path: str | Path) -> int:
             doc = json.loads(z.read("project.json").decode("utf-8"))
             names = set(z.namelist())
             for od in doc["objects"]:
-                for key in (od["mesh"], od.get("supports")):
+                for key in (od["mesh"], od.get("supports"), od.get("anchors")):
                     if key and key not in names:
                         raise ValueError(f"eksik parça: {key}")
             for key in {od["mesh"] for od in doc["objects"]}:
@@ -98,7 +116,8 @@ def load(path: str | Path) -> tuple[Scene, dict]:
                 cache[od["mesh"]] = _mesh_from(z.read(od["mesh"]))
             o = SceneObject(od["name"], cache[od["mesh"]], np.array(od["matrix"], float), plate=od["plate"],
                             visible=od.get("visible", True), locked=bool(od.get("locked", False)),
-                            supports=_mesh_from(z.read(od["supports"])) if od.get("supports") else None)
+                            supports=_mesh_from(z.read(od["supports"])) if od.get("supports") else None,
+                            anchors=_anchors_from(z.read(od["anchors"])) if od.get("anchors") else None)
             scene.objects.append(o)
     return scene, doc
 

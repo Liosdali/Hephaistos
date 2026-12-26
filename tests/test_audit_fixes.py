@@ -219,3 +219,13 @@ def test_lay_flat_after_uneven_scale(fn):
     o.matrix = T.scale(o, (1, 1, 3))
     o.matrix = fn(o, face)
     assert (o.world_mesh().triangles[:, :, 2].max(axis=1) < 1e-6).any()        # bir yüz tam plakada
+
+
+def test_project_keeps_support_points(win, tmp_path):
+    from hephaistos.core import project as P
+    o = supported_sphere(win)
+    P.save(win.scene, tmp_path / "a.hep")
+    b = P.load(tmp_path / "a.hep")[0].objects[0].anchors
+    assert len(b) == len(o.anchors) > 0
+    assert np.allclose(b.points, o.anchors.points) and np.allclose(b.normals, o.anchors.normals)
+    assert (b.kinds == o.anchors.kinds).all()
