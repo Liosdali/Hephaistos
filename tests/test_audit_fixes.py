@@ -250,3 +250,50 @@ def test_opening_smaller_project_removes_plate_tabs(win, tmp_path):
     assert len(win.plate_group.buttons()) == win.scene.plate_count == 1
     win.add_plate()
     assert [b.text() for b in win.plate_group.buttons()] == ["Plaka 1", "Plaka 2"] and win.current_plate == 1
+
+
+@pytest.mark.parametrize("bad", [{"exposure_s": "2,5"}, {"bottom_layers": "iki"}, {"normal": 3}])
+def test_bad_user_resin_is_skipped(bad):
+    import json
+    n = len(profiles.resins())
+    d = profiles.user_dir("resins")
+    d.mkdir(parents=True, exist_ok=True)
+    data = dict(profiles.resin().data, id="bozuk", **bad)
+    (d / "bozuk.json").write_text(json.dumps(data), "utf-8")
+    (d / "liste.json").write_text("[1, 2]", "utf-8")
+    (d / "sayi.json").write_text("5", "utf-8")
+    assert len(profiles.resins()) == n
+    with pytest.raises(ValueError):
+        profiles.save_user(data, "resins")
+
+
+def test_bad_user_printer_and_support_preset_are_skipped():
+    import json
+    from hephaistos.core.supports import presets as SP
+    n, m = len(profiles.printers()), len(SP.presets())
+    for kind, data in (("printers", dict(profiles.printer().data, id="bozuk", resolution=["a", 2])),
+                       ("supports", dict(SP.presets()[0], id="bozuk", spacing="iki"))):
+        profiles.user_dir(kind).mkdir(parents=True, exist_ok=True)
+        (profiles.user_dir(kind) / "bozuk.json").write_text(json.dumps(data), "utf-8")
+    assert len(profiles.printers()) == n and len(SP.presets()) == m
+
+
+def test_broken_project_shows_message(win, tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(MW.QMessageBox, "warning", lambda *a: seen.append(a[2]))
+    add(win, trimesh.creation.box((5, 5, 5)))
+    (tmp_path / "bozuk.hep").write_bytes(b"xx")
+    win.load_paths([tmp_path / "bozuk.hep"])
+    assert "bozuk.hep" in seen[0] and len(win.scene.objects) == 1
+
+
+def test_dropped_project_is_opened(win, tmp_path):
+    from types import SimpleNamespace
+    from PySide6.QtCore import QUrl
+    from hephaistos.core import project as P
+    s = Scene()
+    s.add("a", trimesh.creation.box((5, 5, 5)))
+    P.save(s, tmp_path / "a.hep")
+    urls = [QUrl.fromLocalFile(str(tmp_path / "a.hep"))]
+    win.dropEvent(SimpleNamespace(mimeData=lambda: SimpleNamespace(urls=lambda: urls)))
+    assert [o.name for o in win.scene.objects] == ["a"]

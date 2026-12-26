@@ -1249,8 +1249,12 @@ class MainWindow(QMainWindow):
         return answer == "discard"
 
     def open_project(self, path: str | Path, recovered: bool = False) -> bool:
-        """Projeyi açar; kullanıcı vazgeçerse sahneye dokunmadan False döner."""
-        scene, doc = P.load(path)
+        """Projeyi açar; dosya okunamazsa ya da kullanıcı vazgeçerse sahneye dokunmadan False döner."""
+        try:
+            scene, doc = P.load(path)
+        except Exception as ex:  # noqa: BLE001 — bozuk dosya: kullanıcıya göster
+            QMessageBox.warning(self, "Proje açılamadı", f"{Path(path).name}: {ex}")
+            return False
         if not recovered and not self._confirm_discard():
             return False
         self.scene = scene
@@ -1449,7 +1453,7 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, e) -> None:
         paths = [Path(u.toLocalFile()) for u in e.mimeData().urls()]
-        self.load_paths([p for p in paths if p.suffix.lower() in mesh_io.SUPPORTED])
+        self.load_paths([p for p in paths if p.suffix.lower() in (*mesh_io.SUPPORTED, ".hep", ".vxp")])
 
     # ------------------------------------------------------------ bilgi
     def stats(self) -> dict:

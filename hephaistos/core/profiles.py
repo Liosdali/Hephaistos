@@ -34,6 +34,16 @@ def _user(kind: str) -> dict[str, dict]:
 
 
 def validate(data: dict, kind: str) -> None:
+    """Profili denetler; eksik/yanlış türde ya da sınır dışı değerde ValueError."""
+    if not isinstance(data, dict):
+        raise ValueError("profil bir JSON nesnesi olmalı")
+    try:
+        _validate(data, kind)
+    except TypeError:
+        raise ValueError("sayı ya da liste beklenen bir alanda yanlış türde değer var") from None
+
+
+def _validate(data: dict, kind: str) -> None:
     keys = PRINTER_KEYS if kind == "printers" else RESIN_KEYS
     missing = [k for k in keys if k not in data]
     if missing:
@@ -54,6 +64,10 @@ def validate(data: dict, kind: str) -> None:
             if nx < 2 or ny < 2 or len(vals) != nx * ny or min(vals) <= 0:
                 raise ValueError("light_mask: en az 2×2 ızgara, points_x·points_y pozitif değer")
     else:
+        if not (isinstance(data["normal"], dict) and isinstance(data["bottom"], dict)):
+            raise ValueError("normal ve bottom hareket değerleri nesne olmalı")
+        if not 0 <= data["bottom_layers"]:
+            raise ValueError("alt katman sayısı negatif olamaz")
         if not (0 < data["exposure_s"] and 0 < data["bottom_exposure_s"] and 0 < data["layer_thickness_mm"] <= 0.3):
             raise ValueError("pozlama pozitif, katman kalınlığı 0–0.3 mm olmalı")
 

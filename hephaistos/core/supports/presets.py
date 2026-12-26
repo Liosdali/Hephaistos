@@ -65,7 +65,7 @@ def presets() -> list[dict]:
             try:
                 data = json.loads(f.read_text("utf-8"))
                 validate(data)
-            except (ValueError, OSError):
+            except (ValueError, TypeError, OSError):
                 continue
             user[data["id"]] = dict(data, user=True)
     out = [user.pop(b["id"], b) for b in BUILTIN]
