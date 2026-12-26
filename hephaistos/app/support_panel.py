@@ -21,10 +21,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import transform as T
-from ..core.commands import SetSupports
+from ..core.commands import SetAttribute, SetSupports
 from ..core.supports.base import BaseSettings, SupportSettings, auto_support
+from ..core.supports import regions as RG
 from ..core.supports.geometry import BarSettings
-from ..core.supports.points import AnchorSettings, Anchors, add_anchor, remove_near
+from ..core.supports.points import AnchorSettings, Anchors, _snap, add_anchor, remove_near
 from . import theme
 
 if TYPE_CHECKING:
@@ -154,6 +155,7 @@ class SupportPanel(QWidget):
         self.show_oh.toggled.connect(lambda on: self.win.set_overhang_view(on, self.angle.value()))
         self.angle.valueChanged.connect(lambda v: self.show_oh.isChecked() and self.win.set_overhang_view(True, v))
         lay.addWidget(self.show_oh)
+        self._build_region_ui(lay)
         self.run_btn = QPushButton("Otomatik Destek", objectName="accent")
         self.run_btn.clicked.connect(self.run_async)
         self.clear_btn = QPushButton("Desteği kaldır")
@@ -276,7 +278,10 @@ class SupportPanel(QWidget):
         self.edit_btn.setEnabled(any(o.anchors is not None for o in objs))
         if not self.edit_btn.isEnabled() and self.edit_btn.isChecked():
             self.edit_btn.setChecked(False)
-        state = f"{len(objs)} nesne seçili, {n} tanesi destekli" if objs else "Nesne yok"
+        n_reg = sum(o.no_support is not None for o in objs)
+        self.region_clear.setEnabled(n_reg > 0)
+        state = (f"{len(objs)} nesne seçili, {n} tanesi destekli" if objs else "Nesne yok") \
+            + (f" · {n_reg} nesnede desteksiz bölge" if n_reg else "")
         self.info.setText(state + (f"<br>{self._last}" if self._last else ""))
         if hasattr(self, "target_label"):     # seçim kartı, hedef etiketi, temas noktaları hep güncel (#7, #9)
             self._update_target_label()
@@ -303,22 +308,23 @@ class SupportPanel(QWidget):
         arasında durur (_Stopped) — sonuç uygulanmaz, sahne değişmez."""
         from ..core.supports.base import verify_support
         out = []
-        for k, (_, _, base_m, world) in enumerate(jobs):
+        for k, (o, _, base_m, world) in enumerate(jobs):
             if cancel is not None and cancel.is_set():
                 raise _Stopped()
             if progress is not None:
                 progress(k, len(jobs))
-            lifted, res = auto_support(world, s)
+            so = RG.exclude(s, o.no_support, base_m, world)
+            lifted, res = auto_support(world, so)
             new_m = tf.translation_matrix((0, 0, res.lift)) @ base_m
             sup = res.mesh()
             if sup is not None:  # bilgi paneli hacmi ana iş parçacığında hesaplamasın (önbelleğe alınır)
                 _ = sup.volume, sup.bounds
+            isl = (res.islands if res.islands is not None        # üretim zaten doğruladı
+                   else verify_support(lifted, sup) if sup is not None else [])
             out.append({"matrix": new_m, "mesh": sup, "paths": SupportPanel._local_paths(res, new_m),
                         "anchors": transform_anchors(res.anchors, np.linalg.inv(new_m)),
                         "n_anchors": len(res.anchors), "n_bars": len(res.structure.bars),
-                        # üretim zaten doğruladı; yalnızca doğrulanmadıysa yeniden hesapla
-                        "islands": (res.islands if res.islands is not None
-                                    else verify_support(lifted, sup) if sup is not None else [])})
+                        "islands": isl, "in_region": RG.count_inside(isl, so)})
         return out
 
     def _apply_results(self, jobs, results, seconds: float) -> dict:
@@ -341,10 +347,13 @@ class SupportPanel(QWidget):
         anchors = sum(r["n_anchors"] for r in results)
         bars = sum(r["n_bars"] for r in results)
         isl.sort(key=lambda i: i.z)
+        marked = sum(r.get("in_region", 0) for r in results)
         stats = {"anchors": anchors, "bars": bars, "seconds": seconds, "islands": isl, "stale": stale}
         self._refresh_selection()
         self._last = (f"Son üretim: {anchors} temas noktası, {bars} çubuk · {seconds:.1f} s<br>"
                       + self._verify_text(isl)
+                      + (f"<br><span style='color:{theme.ACCENT}'>{marked} ada desteksiz işaretlediğiniz bölgede: "
+                         "destek eklenmedi, baskı bozulabilir</span>" if marked else "")
                       + (f"<br>{stale} nesne hesaplama sırasında değiştiği için atlandı" if stale else ""))
         self.sync()
         return stats
@@ -723,6 +732,8 @@ class SupportPanel(QWidget):
         self._pump()
 
     def _edit_toggled(self, on: bool) -> None:
+        if on:
+            self.region_btn.setChecked(False)
         self.target_label.setVisible(on)
         self._update_target_label()
         self.mode_row.setVisible(on)
@@ -1073,6 +1084,93 @@ class SupportPanel(QWidget):
                                   "· Esc: seçimi bırak · Ctrl+Z: geri al")
         elif "destek seçili" in self.win.hint.text():   # seçim bitince eski sayı ipucunda kalmasın (#7)
             self.win.hint.setText(self._mode_hint() if self.edit_btn.isChecked() else "")
+
+    # ------------------------------------------------------------ desteksiz bölge fırçası
+    _region: dict | None = None        # süren darbe: nesne kimliği → {"o", "mesh", "pts"}
+
+    def _build_region_ui(self, lay) -> None:
+        row = QHBoxLayout()
+        self.region_btn = QPushButton("Desteksiz bölge")
+        self.region_btn.setCheckable(True)
+        self.region_btn.setToolTip("Ctrl+sürükle: boya · Ctrl+Shift+sürükle: sil\n"
+                                   "Otomatik Destek ve Tek tık hazırla boyalı yere destek koymaz")
+        self.region_btn.setStyleSheet(f"QPushButton:checked {{ background:{theme.NO_SUPPORT}; color:{theme.ACCENT_TEXT};"
+                                      " font-weight:700; }")
+        self.region_btn.toggled.connect(self._region_toggled)
+        self.region_radius = _spin(0.5, 30, 3.0, 1, " mm")
+        self.region_radius.setToolTip("Fırça yarıçapı")
+        self.region_clear = QPushButton("Temizle")
+        self.region_clear.setToolTip("Seçili nesnelerdeki bütün desteksiz bölge işaretlerini kaldırır")
+        self.region_clear.clicked.connect(self.clear_regions)
+        row.addWidget(self.region_btn, 1)
+        row.addWidget(self.region_radius)
+        row.addWidget(self.region_clear)
+        lay.addLayout(row)
+
+    def _region_toggled(self, on: bool) -> None:
+        if on:
+            self.edit_btn.setChecked(False)
+        vp = self.win.viewport
+        if vp is not None:
+            vp.brush_cb = self.region_brush if on else None
+        self._region = None
+        self.win.hint.setText("Desteksiz bölge: Ctrl+sürükle → boya · Ctrl+Shift+sürükle → sil" if on else "")
+
+    def region_brush(self, point, erase: bool, done: bool, oid: int | None = None) -> None:
+        """Darbe örnekleri toplanır; bırakınca (`done`) tek geri-al adımı olur. `oid`: testler için hedef."""
+        vp, r = self.win.viewport, self.region_radius.value()
+        if self._region is None:
+            self._region = {}
+        if point is not None:
+            oid = vp.last_pick_oid if oid is None else oid
+            o = next((x for x in self.win.scene.objects if x.id == oid), None)
+            if o is not None:
+                st = self._region.get(oid) or self._region.setdefault(oid, {"o": o, "mesh": o.world_mesh(), "pts": []})
+                p = np.asarray(point, float)
+                q, _ = _snap(st["mesh"], p)
+                # desteğe değen örnek modelin yüzeyinden uzaktır: boyanmaz
+                if np.linalg.norm(q - p) < 0.5 and all(np.linalg.norm(p - x) >= r / 2 for x in st["pts"]):
+                    st["pts"].append(p)
+                    if vp is not None and not erase:
+                        vp.show_region_stroke(RG.patch(st["mesh"], np.c_[st["pts"], np.full(len(st["pts"]), r)]),
+                                              o.plate)
+        if done:
+            stroke, self._region = self._region, None
+            if vp is not None:
+                vp.show_region_stroke(None)
+            objs, vals = [], []
+            for st in stroke.values():
+                if not st["pts"]:
+                    continue
+                o, pts = st["o"], np.array(st["pts"])
+                old = RG.to_world(o.no_support, o.matrix)
+                if erase:
+                    far = np.linalg.norm(old[:, None, :3] - pts[None], axis=2).min(axis=1) > r if len(old) else []
+                    new = old[far] if len(old) else old
+                    if len(new) == len(old):
+                        continue
+                else:
+                    if len(old):                # zaten boyalı yere aynı küre yığılmasın
+                        near = np.linalg.norm(old[:, None, :3] - pts[None], axis=2) < r / 2
+                        pts = pts[~(near & (old[:, 3:] >= r - 1e-6)).any(axis=0)]
+                        if not len(pts):
+                            continue
+                    new = np.vstack([old, np.c_[pts, np.full(len(pts), r)]])
+                objs.append(o)
+                vals.append(RG.to_local(new, o.matrix) if len(new) else None)
+            self._set_regions(objs, vals, "desteksiz bölge sil" if erase else "desteksiz bölge boya")
+
+    def clear_regions(self) -> None:
+        objs = [o for o in self.objects() if o.no_support is not None]
+        self._set_regions(objs, [None] * len(objs), "desteksiz bölgeleri temizle")
+
+    def _set_regions(self, objs, vals, text: str) -> None:
+        if not objs:
+            return
+        self.win.history.push(SetAttribute(objs, "no_support", vals, text))
+        self.sync()
+        if any(o.supports is not None for o in objs):
+            self.win.hint.setText("Bölge değişti: mevcut desteği güncellemek için Otomatik Destek'e yeniden basın")
 
     # ------------------------------------------------------------ fırça (Lychee support painting)
     _stroke: list | None = None

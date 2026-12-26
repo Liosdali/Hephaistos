@@ -45,6 +45,7 @@ class Viewport(QtInteractor):
         self._pick_meshes: dict[int, list] = {}   # çift tık / zemin tıklaması için: [(mesh, öteleme)]
         self._obj_plate: dict[int, int] = {}
         self._sigs: dict[int, object] = {}
+        self._paint: dict[int, object] = {}          # desteksiz bölge boyası (nesne kimliği → aktör)
         self._selected: set = set()
         self._see_through = None       # Kes önizlemesi: bu nesne yarı saydam, içindeki bağlantılar görünsün
         self.plate_count = 1
@@ -247,7 +248,7 @@ class Viewport(QtInteractor):
     _box = None
 
     def _brush_at(self, pos) -> None:
-        p = self.pick_surface((pos.x(), pos.y()))
+        p, self.last_pick_oid = self.pick((pos.x(), pos.y()))
         local = self.to_plate(p) if p is not None else None
         if local is not None:
             self.brush_cb(local, self._brush["erase"], False)
@@ -488,6 +489,15 @@ class Viewport(QtInteractor):
                             render_points_as_spheres=True, name="anchor_pts", pickable=False, reset_camera=False)
         self.render()
 
+    def show_region_stroke(self, patch, plate: int = 0) -> None:
+        """Süren desteksiz bölge darbesinin boyası (None: kaldır); bırakınca nesnenin kendi boyası çizilir."""
+        self.remove_actor("region_stroke", render=False)
+        if patch is not None:
+            a = self.add_mesh(to_pv(patch), color=theme.NO_SUPPORT, pickable=False, name="region_stroke",
+                              reset_camera=False)
+            a.position = (self.plate_offset(plate), 0, 0)
+        self.render()
+
     def clear_anchor_points(self) -> None:
         self.remove_actor("anchor_pts")
 
@@ -604,7 +614,8 @@ class Viewport(QtInteractor):
         a.prop.ambient = 0.35 if (on and oid in self._selected) else 0.0
         a.prop.opacity = op
         for s in acts[1:]:
-            s.prop.color = theme.SUPPORT if on else theme.SUPPORT_DIM
+            if s is not self._paint.get(oid):
+                s.prop.color = theme.SUPPORT if on else theme.SUPPORT_DIM
             s.prop.opacity = op
 
     def _restyle_objects(self) -> None:
@@ -657,9 +668,10 @@ class Viewport(QtInteractor):
         return self._sigs.get(oid)
 
     def set_object(self, oid: int, mesh: trimesh.Trimesh, supports: trimesh.Trimesh | None = None,
-                   selected: bool = False, overhang=None, plate: int = 0, sig=None) -> None:
+                   selected: bool = False, overhang=None, plate: int = 0, sig=None, painted=None) -> None:
         """`mesh`/`supports` plaka koordinatında; görünümde `plate` ötelemesiyle çizilir.
-        `overhang`: üçgen başına bool (destek isteyen yüzler) → vurgu renginde boyanır."""
+        `overhang`: üçgen başına bool (destek isteyen yüzler) → vurgu renginde boyanır.
+        `painted`: desteksiz işaretli yüzey parçası (regions.patch)."""
         self.remove_object(oid)
         if selected:
             self._selected.add(oid)
@@ -679,6 +691,10 @@ class Viewport(QtInteractor):
         if supports is not None and len(supports.faces):
             actors.append(self.add_mesh(to_pv(supports), color=theme.SUPPORT, smooth_shading=True,
                                         name=f"sup{oid}"))
+        if painted is not None:
+            self._paint[oid] = self.add_mesh(to_pv(painted), color=theme.NO_SUPPORT, pickable=False,
+                                             name=f"nosup{oid}")
+            actors.append(self._paint[oid])
         off = self.plate_offset(plate)
         for a in actors:
             a.position = (off, 0, 0)
@@ -729,6 +745,7 @@ class Viewport(QtInteractor):
         self._pick_meshes.pop(oid, None)
         self._obj_plate.pop(oid, None)
         self._sigs.pop(oid, None)
+        self._paint.pop(oid, None)
         for a in self._actors.pop(oid, []):
             self.remove_actor(a)
 

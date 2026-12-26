@@ -90,7 +90,7 @@ Progress = Callable[[str, str, str], None]   # (adım, durum: run|done|skip, ayr
 
 def _clone(o: SceneObject) -> SceneObject:
     return SceneObject(o.name, o.mesh, np.array(o.matrix, float), o.plate, o.visible, o.supports, o.anchors,
-                       locked=o.locked, id=o.id)
+                       locked=o.locked, no_support=o.no_support, id=o.id)
 
 
 def _strip_supports(w: SceneObject) -> None:
@@ -201,6 +201,7 @@ def run(objs: list[SceneObject], others: list[SceneObject], volume, plate_count:
             from .supports import presets as P
             from .supports.base import auto_support, verify_support
             from .supports.points import transform_anchors
+            from .supports.regions import exclude
             st = P.to_settings(P.get(s.support_preset))
             anchors_n = bars_n = islands_n = 0
             for i, w in enumerate(work):
@@ -208,7 +209,8 @@ def run(objs: list[SceneObject], others: list[SceneObject], volume, plate_count:
                 if w.locked:                        # kilitli: desteği ve Z konumu olduğu gibi kalır
                     continue
                 _strip_supports(w)
-                lifted, res = auto_support(w.world_mesh(), st)
+                world = w.world_mesh()
+                lifted, res = auto_support(world, exclude(st, w.no_support, w.matrix, world))
                 new_m = tf.translation_matrix((0, 0, res.lift)) @ w.matrix
                 sup = res.mesh()
                 if res.islands is not None:

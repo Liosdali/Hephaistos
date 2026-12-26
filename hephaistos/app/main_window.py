@@ -413,8 +413,6 @@ class MainWindow(QMainWindow):
             sp.clear_selection()
             return
         if not self.tool_panel.isHidden():
-            if getattr(self, "support_panel", None) and self.support_panel.edit_btn.isChecked():
-                self.support_panel.edit_btn.setChecked(False)
             self.tool_panel.hide()
             self._tool_panel_closed()
         elif not self.slice_view.isHidden():
@@ -575,8 +573,9 @@ class MainWindow(QMainWindow):
     def _leave_support_edit(self) -> None:
         """Elle düzenleme açık kalırsa 3B'de tıklama nesne seçmez (yüzey noktası toplar): panel kapanınca bitir."""
         sp = getattr(self, "support_panel", None)
-        if sp is not None and sp.edit_btn.isChecked():
+        if sp is not None:
             sp.edit_btn.setChecked(False)
+            sp.region_btn.setChecked(False)
 
     def _tool_panel_closed(self) -> None:
         self._leave_measure()
@@ -787,7 +786,7 @@ class MainWindow(QMainWindow):
 
         def clone(o):        # arka plan iş parçacığı canlı nesnelere dokunmasın
             return SceneObject(o.name, o.mesh, o.matrix.copy(), o.plate, o.visible, o.supports, o.anchors,
-                               locked=o.locked, id=o.id)
+                               locked=o.locked, no_support=o.no_support, id=o.id)
 
         ids = {id(o) for o in objs}
         clones = [clone(o) for o in objs]
@@ -1418,11 +1417,13 @@ class MainWindow(QMainWindow):
         sup = o.supports
         return (id(o.mesh), hash(o.mesh.vertices), hash(o.mesh.faces), o.matrix.tobytes(), o.plate,
                 None if sup is None else (id(sup), hash(sup.vertices)),
+                None if o.no_support is None else o.no_support.tobytes(),
                 (self.show_overhangs, self.overhang_angle) if self.show_overhangs else None,
                 self.thin_mm if self.show_thin else None)
 
     def _sync_viewport(self) -> None:
         """Tüm plakalar yan yana (Y2): plaka sayısı/etkin plaka + yalnız değişen nesneleri yeniden çiz."""
+        from ..core.supports.regions import patch, to_world
         vp = self.viewport
         if not vp:
             return
@@ -1440,7 +1441,7 @@ class MainWindow(QMainWindow):
             if vp.object_sig(o.id) != sig:
                 wm = o.world_mesh()
                 vp.set_object(o.id, wm, o.supports, overhang=self.overhang_faces(o, wm), selected=o.id in selected,
-                              plate=o.plate, sig=sig)
+                              plate=o.plate, sig=sig, painted=patch(wm, to_world(o.no_support, o.matrix)))
         vp.set_selected(selected)
 
     def _ensure_plate_tabs(self) -> None:

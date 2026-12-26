@@ -617,6 +617,10 @@ class CutPanel(QWidget):
             return []
         names = [f"{o.name} · parça 1", f"{o.name} · parça 2"] + [f"{o.name} · pim {i + 1}" for i in range(len(res.pins))]
         new = [SceneObject(nm, m, plate=o.plate) for nm, m in zip(names, [*res.parts, *res.pins])]
+        if o.no_support is not None:                # parçalar dünya koordinatında: desteksiz bölge ikisine de geçer
+            from ..core.supports.regions import to_world
+            for x in new[:len(res.parts)]:
+                x.no_support = to_world(o.no_support, o.matrix)
         w = self.win
         others = [x for x in w.scene.objects if x is not o]
         pl, count = A.place_new(new, others, w.scene.plate_count, w.current_plate, w.printer.build_volume)

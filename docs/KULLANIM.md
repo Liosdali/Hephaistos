@@ -99,6 +99,13 @@ Araçlar listede seçili nesnelere uygulanır; seçim yoksa plakadaki tüm nesne
 
 ---
 
+### Desteksiz bölge
+
+Destek panelinde **Desteksiz bölge**'yi açın, yarıçapı seçin; Ctrl+sürükle boyar, Ctrl+Shift+sürükle siler,
+*Temizle* seçili nesnelerdekini kaldırır (hepsi geri alınır). Boyalı yere *Otomatik Destek* ve *Tek tık hazırla*
+temas noktası koymaz; işaret modelle taşınır, `.hep`'e kaydolur, kopya ve kesilen parçalara geçer. Bölgede desteksiz
+ada kalırsa panel uyarır. Fırça küre biçimindedir: ince duvarda arka yüzü de kapsar. Elle eklenen nokta engellenmez.
+
 ### Hazır .goo dosyasını gezme
 
 Dosya → bir `.goo` seçin (ya da pencereye sürükleyin): DİLİMLEME ekranında katmanlar, kesit alanı, pozlama ve

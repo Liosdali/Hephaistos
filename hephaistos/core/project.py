@@ -71,7 +71,8 @@ def save(scene: Scene, path: str | Path, resin_id: str = "normal", extra: dict |
                     z.writestr(anc, _anchors_bytes(o.anchors))
                 objs.append({"name": o.name, "mesh": ids[key], "matrix": np.asarray(o.matrix).tolist(),
                              "plate": o.plate, "visible": o.visible, "supports": sup, "anchors": anc,
-                             "locked": bool(o.locked)})
+                             "locked": bool(o.locked),
+                             "no_support": None if o.no_support is None else np.asarray(o.no_support).tolist()})
             doc = {"version": VERSION, "app": "Hephaistos", "printer": scene.printer.data.get("id", "saturn3ultra"),
                    "resin": resin_id, "plate_count": scene.plate_count, "objects": objs, "extra": extra or {}}
             z.writestr("project.json", json.dumps(doc, ensure_ascii=False, indent=1))
@@ -116,6 +117,7 @@ def load(path: str | Path) -> tuple[Scene, dict]:
                 cache[od["mesh"]] = _mesh_from(z.read(od["mesh"]))
             o = SceneObject(od["name"], cache[od["mesh"]], np.array(od["matrix"], float), plate=od["plate"],
                             visible=od.get("visible", True), locked=bool(od.get("locked", False)),
+                            no_support=np.array(od["no_support"], float).reshape(-1, 4) if od.get("no_support") else None,
                             supports=_mesh_from(z.read(od["supports"])) if od.get("supports") else None,
                             anchors=_anchors_from(z.read(od["anchors"])) if od.get("anchors") else None)
             scene.objects.append(o)

@@ -14,6 +14,7 @@ MODEL_SELECTED = "#b8bbff"
 SUPPORT = "#ef8f7e"
 SUPPORT_SELECTED = "#ffe08a"   # seçili destek (onaylı tasarım A): destek rengiyle açıklıkça da ayrışır
 RAFT = "#e8806f"
+NO_SUPPORT = "#4fc3b5"          # desteksiz işaretli bölge (fırça): model ve destek renklerinden ayrışır
 PLATE = "#2e2e2e"
 GRID = "#3a3a3a"
 VOLUME = "#4a4a4a"

@@ -254,7 +254,8 @@ def duplicate(o: SceneObject, count: int) -> list[SceneObject]:
     """Nesnenin `count` kopyası (aynı mesh paylaşılır = bağlı kopya, matris kopyalanır). Temas noktaları (yerel)
     da taşınır: kopyanın desteği düzenlenebilir kalır."""
     return [SceneObject(f"{o.name} ({i + 2})", o.mesh, o.matrix.copy(), plate=o.plate,
-                        supports=None if o.supports is None else o.supports.copy(), anchors=o.anchors)
+                        supports=None if o.supports is None else o.supports.copy(), anchors=o.anchors,
+                        no_support=o.no_support)
             for i in range(count)]
 
 

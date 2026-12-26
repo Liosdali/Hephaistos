@@ -26,6 +26,7 @@ class SceneObject:
     supports: trimesh.Trimesh | None = None  # dünya koordinatında (matristen bağımsız)
     anchors: object = None  # destek temas noktaları (Anchors), nesnenin YEREL koordinatında
     locked: bool = False    # kilitli: taşı/döndür/ölçekle/yönlendir/diz/plakaya dokunmaz (PreForm "lock")
+    no_support: np.ndarray | None = None  # desteksiz bölgeler, YEREL (k, 4): merkez + yarıçap (supports/regions.py)
     id: int = field(default_factory=lambda: next(_ids))
 
     def world_mesh(self) -> trimesh.Trimesh:
