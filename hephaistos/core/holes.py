@@ -49,15 +49,21 @@ def _tool(point, direction, diameter: float, depth: float, kind: str = "round", 
 def drill(mesh: trimesh.Trimesh, point, direction, diameter: float = 2.0, depth: float = 5.0,
           kind: str = "round", length: float = 0.0) -> trimesh.Trimesh:
     """Tek delik açar (boolean çıkarma)."""
-    return _from_manifold(_to_manifold(mesh) - _tool(point, direction, diameter, depth, kind, length))
+    return drill_many(mesh, [dict(point=point, direction=direction, diameter=diameter, depth=depth, kind=kind,
+                                  length=length)])
 
 
 def drill_many(mesh: trimesh.Trimesh, holes: list[dict]) -> trimesh.Trimesh:
+    """Delikleri açar. Açık mesh önce onarılır; kapalı hale gelmiyorsa ValueError (boş model dönmez)."""
     import manifold3d as mf
+    from .modeling import _manifold_or_repair
     if not holes:
         return mesh.copy()
     tools = mf.Manifold.batch_boolean([_tool(**h) for h in holes], mf.OpType.Add)
-    return _from_manifold(_to_manifold(mesh) - tools)
+    out = _from_manifold(_manifold_or_repair(mesh) - tools)
+    if not len(out.faces):
+        raise ValueError("Delik açılamadı: model kapalı bir hacim değil")
+    return out
 
 
 def auto_drain_holes(outer: trimesh.Trimesh, inner: trimesh.Trimesh, diameter: float = 2.0,

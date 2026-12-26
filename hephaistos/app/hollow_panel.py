@@ -129,6 +129,13 @@ class HollowPanel(QWidget):
                               infill_thickness=self.rib.value())
 
     def run(self) -> dict:
+        try:
+            return self._run()
+        except ValueError as e:                     # komut henüz uygulanmadı: sahne değişmez
+            self.info.setText(f"<span style='color:{theme.ACCENT}'>{e} — önce Onar'ı deneyin</span>")
+            return {}
+
+    def _run(self) -> dict:
         objs = self.objects()
         if not objs:
             return {}

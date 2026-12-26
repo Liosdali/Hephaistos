@@ -130,3 +130,30 @@ def test_repair_does_not_hollow_overlapping_parts():
         b.apply_translation((dx, 0, 0))
         fixed, _ = repair(trimesh.util.concatenate([a, b]))
         assert all(x.volume > 0 for x in fixed.split(repair=False))
+
+
+def test_drilling_open_mesh_repairs_it_first():
+    from hephaistos.core.holes import drill, drill_many
+    hole = dict(point=(0, 0, -10), direction=(0, 0, 1.0), diameter=2.0, depth=5.0)
+    for out in (drill_many(open_box(), [hole]), drill(open_box(), **hole)):
+        assert out.is_watertight and 7900 < out.volume < 8000
+
+
+def test_drilling_unusable_mesh_is_an_error():
+    from hephaistos.core.holes import drill_many
+    tri = trimesh.Trimesh([[0, 0, 0], [5, 0, 0], [0, 5, 0]], [[0, 1, 2]], process=False)
+    with pytest.raises(ValueError):
+        drill_many(tri, [dict(point=(1, 1, 0), direction=(0, 0, 1.0), diameter=1.0, depth=2.0)])
+
+
+def test_hollow_panel_keeps_model_when_drilling_fails(win, monkeypatch):
+    from hephaistos.app import hollow_panel as HP
+
+    def fail(*_a):
+        raise ValueError("model kapalı değil")
+    monkeypatch.setattr(HP.H, "drill_many", fail)
+    o = add(win, trimesh.creation.icosphere(subdivisions=3, radius=10))
+    mesh = o.mesh
+    win.hollow_panel.set_mode("hollow")
+    assert win.hollow_panel.run() == {}
+    assert o.mesh is mesh and not win.history.can_undo and "kapalı değil" in win.hollow_panel.info.text()
