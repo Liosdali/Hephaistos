@@ -6,9 +6,10 @@ Son: yapılan adımların günlüğü. Tüm değişiklikler SetMeshes ile tek ge
 """
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 import numpy as np
 from PySide6.QtWidgets import (
     QCheckBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
@@ -48,6 +49,8 @@ def is_healthy(h: analysis.Health) -> bool:
 
 
 class RepairPanel(QWidget):
+    _checked = Signal(object, object)         # arka plan denetimi bitti (mesh, Health | None: denetlenemedi)
+
     def __init__(self, win: "MainWindow"):
         super().__init__()
         self.win = win
@@ -108,6 +111,9 @@ class RepairPanel(QWidget):
         lay.addWidget(self.thin_info)
         lay.addWidget(self.log)
         self.last_report: R.RepairReport | None = None
+        self._health: tuple | None = None     # (mesh, Health): denetim büyük modelde saniyeler sürer, yinelenmesin
+        self._checking = None                 # arka planda denetlenen mesh
+        self._checked.connect(self._on_checked)
 
     def objects(self):
         return self.win.selected_objects()
@@ -123,15 +129,50 @@ class RepairPanel(QWidget):
         o = objs[0]
         more = f" (+{len(objs) - 1} nesne daha onarılacak)" if len(objs) > 1 else ""
         self.target.setText(o.name + more)
-        h = analysis.check(o.mesh)
+        if self._health is None or self._health[0] is not o.mesh:
+            if self.win.background_jobs:
+                self._check_async(o.mesh)
+                return
+            self._health = (o.mesh, analysis.check(o.mesh))
+        h = self._health[1]
+        if h is None:
+            self._set_status("Denetlenemedi", theme.ACCENT)
+            return
         ok = is_healthy(h)
-        self.status.setText("Sorun bulunmadı" if ok else "Onarım gerekiyor")
-        self.status.setStyleSheet(f"font-weight:600; color:{'#7fcf7f' if ok else theme.ACCENT};")
+        self._set_status("Sorun bulunmadı" if ok else "Onarım gerekiyor", "#7fcf7f" if ok else theme.ACCENT)
         self.report.show()
         for (la, lb), (a, b, bad) in zip(self.cells, health_rows(h)):
             la.setText(a)
             lb.setText(b)
             lb.setStyleSheet(f"color:{theme.ACCENT if bad else theme.TEXT};")
+
+    def _set_status(self, text: str, color: str) -> None:
+        self.status.setText(text)
+        self.status.setStyleSheet(f"font-weight:600; color:{color};")
+
+    def _check_async(self, mesh) -> None:
+        self.report.hide()
+        self._set_status("Denetleniyor…", theme.MUTED)
+        if self._checking is mesh:
+            return
+        self._checking = mesh
+
+        def work():
+            try:
+                h = analysis.check(mesh)
+            except Exception:  # noqa: BLE001 — panel "Denetleniyor"da kalmasın
+                import traceback
+                traceback.print_exc()
+                h = None
+            self._checked.emit(mesh, h)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_checked(self, mesh, h) -> None:
+        if mesh is not self._checking:        # bu arada başka model seçildi
+            return
+        self._checking, self._health = None, (mesh, h)
+        self.sync()
 
     def _thin_changed(self) -> None:
         on, mm = self.thin_check.isChecked(), self.thin_mm.value()
@@ -156,28 +197,49 @@ class RepairPanel(QWidget):
         objs = self.objects()
         if not objs:
             return None
-        news, logs = [], []
-        for o in objs:
-            m, rep = R.repair(o.mesh, make_solid=self.solid.isChecked())
-            if self.shells.isChecked():
-                m, n = R.filter_small_shells(m)
-                if n:
-                    rep.log(f"{n} küçük kabuk silindi")
-            news.append(m)
-            logs.append(f"{o.name}: " + ("; ".join(rep.steps) or "değişiklik gerekmedi"))
-            self.last_report = rep
-        self.win.history.push(SetMeshes(objs, news, "otomatik onar"))
-        self.log.setText("\n".join(logs))
-        self.sync()
-        return self.last_report
+        solid, shells = self.solid.isChecked(), self.shells.isChecked()
+        self.last_report = None
+
+        def compute(copies):
+            out = []
+            for c in copies:
+                m, rep = R.repair(c.mesh, make_solid=solid)
+                if shells:
+                    m, n = R.filter_small_shells(m)
+                    if n:
+                        rep.log(f"{n} küçük kabuk silindi")
+                out.append((m, rep))
+            return out, analysis.check(out[0][0])
+
+        def apply(res):
+            out, health = res
+            self._health = (out[0][0], health)
+            self.last_report = out[-1][1]
+            self.log.setText("\n".join(f"{o.name}: " + ("; ".join(rep.steps) or "değişiklik gerekmedi")
+                                       for o, (_, rep) in zip(objs, out)))
+            self.win.history.push(SetMeshes(objs, [m for m, _ in out], "otomatik onar"))
+            self.sync()
+
+        self.win.run_job("Onar", objs, compute, apply)
+        return self.last_report               # arka planda çalışıyorsa henüz None
 
     def run_decimate(self) -> None:
         objs = self.objects()
         if not objs:
             return
         before = sum(len(o.mesh.faces) for o in objs)
-        news = [R.decimate(o.mesh, ratio=self.ratio.value() / 100) for o in objs]
-        self.win.history.push(SetMeshes(objs, news, "mesh azalt"))
-        after = sum(len(o.mesh.faces) for o in objs)
-        self.log.setText(f"Üçgen: {before:,} → {after:,}".replace(",", "."))
-        self.sync()
+        ratio = self.ratio.value() / 100
+
+        def compute(copies):
+            news = [R.decimate(c.mesh, ratio=ratio) for c in copies]
+            return news, analysis.check(news[0])
+
+        def apply(res):
+            news, health = res
+            self._health = (news[0], health)
+            after = sum(len(m.faces) for m in news)
+            self.log.setText(f"Üçgen: {before:,} → {after:,}".replace(",", "."))
+            self.win.history.push(SetMeshes(objs, news, "mesh azalt"))
+            self.sync()
+
+        self.win.run_job("Mesh azalt", objs, compute, apply)

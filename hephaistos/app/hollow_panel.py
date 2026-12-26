@@ -129,46 +129,56 @@ class HollowPanel(QWidget):
                               infill_thickness=self.rib.value())
 
     def run(self) -> dict:
-        try:
-            return self._run()
-        except ValueError as e:                     # komut henüz uygulanmadı: sahne değişmez
-            self.info.setText(f"<span style='color:{theme.ACCENT}'>{e} — önce Onar'ı deneyin</span>")
-            return {}
-
-    def _run(self) -> dict:
         objs = self.objects()
         if not objs:
             return {}
-        t0 = time.time()
-        news, n_holes, cavity = [], 0, 0.0
-        for o in objs:
-            world = o.world_mesh()
-            if self.mode == "hollow":
-                res = hollow(world, self.settings())
-                out, cavity = res.mesh, cavity + res.cavity_volume
-                if self.auto_drain.isChecked() and res.inner is not None:
-                    hs = (H.drain_every_cavity(world, res.inner, self.diameter.value())
-                          if self.infill.currentData() else
-                          H.auto_drain_holes(world, res.inner, self.diameter.value(), self.count.value()))
-                    out = H.drill_many(out, hs)
+        mode, s, auto = self.mode, self.settings(), self.auto_drain.isChecked()
+        infill, diameter, count = self.infill.currentData(), self.diameter.value(), self.count.value()
+        stats: dict = {}                      # arka planda çalışıyorsa iş bitince dolar
+
+        def compute(copies):
+            t0 = time.time()
+            news, n_holes, cavity = [], 0, 0.0
+            for c in copies:
+                world = c.world_mesh()
+                if mode == "hollow":
+                    res = hollow(world, s)
+                    out, cavity = res.mesh, cavity + res.cavity_volume
+                    if auto and res.inner is not None:
+                        hs = (H.drain_every_cavity(world, res.inner, diameter) if infill else
+                              H.auto_drain_holes(world, res.inner, diameter, count))
+                        out = H.drill_many(out, hs)
+                        n_holes += len(hs)
+                else:
+                    hs = trap_holes(world, H.find_traps(world), diameter)
+                    out = H.drill_many(world, hs)
                     n_holes += len(hs)
-            else:
-                hs = trap_holes(world, H.find_traps(world), self.diameter.value())
-                out = H.drill_many(world, hs)
-                n_holes += len(hs)
-            news.append(to_local(o, out))
-        self.win.history.push(SetMeshes(objs, news, "boşalt" if self.mode == "hollow" else "delik aç"))
-        stats = {"holes": n_holes, "cavity_ml": cavity / 1000, "seconds": time.time() - t0}
-        msg = f"{n_holes} delik açıldı · {stats['seconds']:.1f} s"
-        if self.mode == "hollow":
-            msg = f"Boşluk {stats['cavity_ml']:.2f} ml · " + msg
-        self.info.setText(msg)
+                news.append(to_local(c, out))
+            return news, {"holes": n_holes, "cavity_ml": cavity / 1000, "seconds": time.time() - t0}
+
+        def apply(res):
+            news, st = res
+            stats.update(st)
+            self.win.history.push(SetMeshes(objs, news, "boşalt" if mode == "hollow" else "delik aç"))
+            msg = f"{st['holes']} delik açıldı · {st['seconds']:.1f} s"
+            self.info.setText(f"Boşluk {st['cavity_ml']:.2f} ml · " + msg if mode == "hollow" else msg)
+
+        self.win.run_job("Boşalt" if mode == "hollow" else "Delik aç", objs, compute, apply, self._failed)
         return stats
 
+    def _failed(self, e: Exception) -> None:   # komut uygulanmadı: sahne değişmez
+        tip = " — önce Onar'ı deneyin" if isinstance(e, ValueError) else ""
+        self.info.setText(f"<span style='color:{theme.ACCENT}'>{str(e) or type(e).__name__}{tip}</span>")
+
     def check(self) -> list:
-        found = []
-        for o in self.objects():
-            found += H.find_traps(o.world_mesh())
+        found: list = []                      # arka planda çalışıyorsa iş bitince dolar
+        objs = self.objects()
+        if objs:
+            self.win.run_job("Tuzak denetimi", objs, lambda copies: [t for c in copies for t in H.find_traps(c.world_mesh())],
+                             lambda res: (found.extend(res), self._show_traps(res)), self._failed)
+        return found
+
+    def _show_traps(self, found: list) -> None:
         if not found:
             self.info.setText("Reçine tuzağı veya vantuz bulunmadı")
         else:
@@ -177,4 +187,3 @@ class HollowPanel(QWidget):
             self.info.setText(f"<span style='color:{theme.ACCENT}'>{n_t} kapalı tuzak, {n_v} vantuz</span>"
                               f" — toplam {sum(t.volume for t in found) / 1000:.2f} ml. Delik açmak için "
                               "'Delik' aracını kullanın.")
-        return found

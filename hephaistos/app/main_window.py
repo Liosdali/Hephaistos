@@ -104,15 +104,14 @@ class MainWindow(QMainWindow):
     _ladder_done = Signal(str)      # pozlama merdiveni arka plan işi bitti → ipucu metni
     _dim_done = Signal(str)         # ölçü testi arka plan işi bitti
     _fit_done = Signal(int, object)  # uygunluk denetimi bitti (nesil, denetimler)
-    _arrange_done = Signal(int, object)  # Diz arka plan işi bitti (nesil, sonuç | hata metni)
+    _job_done = Signal(object)  # run_job arka plan işi bitti (iş kaydı)
 
     def __init__(self, use_3d: bool = True):
         super().__init__()
         # gerçek pencerede ağır işler (Diz) arka planda çalışır; ekransız testlerde (use_3d=False) eşzamanlı
         self.background_jobs = use_3d
-        self._arranging = False
-        self._arrange_gen = 0
-        self._arrange_done.connect(self._on_arrange_done)
+        self._job: dict | None = None   # süren run_job işi (aynı anda bir tane)
+        self._job_done.connect(self._finish_job)
         from ..core import settings as S
         self.settings = S.load()
         try:
@@ -774,27 +773,18 @@ class MainWindow(QMainWindow):
         Büyük parçalarda yerleşim saniyeler sürer: gerçek pencerede arka planda hesaplanır (pencere donmaz),
         sonuç nesneler bu arada değişmediyse tek geri-al adımıyla uygulanır. `block=None` → pencereye göre.
         Döner: iş başladı mı (sürerken ikinci istek ya da dizilecek nesne yoksa False)."""
-        if self._arranging:
-            return False
         on = self.scene.on_plate(self.current_plate)
         objs = [o for o in on if not o.locked]
         if not objs:
             if on:
                 self.hint.setText("Diz: plakadaki tüm nesneler kilitli — dizmek için kilidi açın (sağ tık)")
             return False
-        from ..core.scene import SceneObject
-
-        def clone(o):        # arka plan iş parçacığı canlı nesnelere dokunmasın
-            return SceneObject(o.name, o.mesh, o.matrix.copy(), o.plate, o.visible, o.supports, o.anchors,
-                               locked=o.locked, no_support=o.no_support, id=o.id)
-
         ids = {id(o) for o in objs}
-        clones = [clone(o) for o in objs]
-        fixed = [clone(o) for o in self.scene.objects if id(o) not in ids]
+        fixed = [self._job_copy(o) for o in self.scene.objects if id(o) not in ids]
         partial = len(objs) < len(on)
         pc, cur, vol = self.scene.plate_count, self.current_plate, self.printer.build_volume
 
-        def compute():
+        def compute(clones):
             index = {id(c): i for i, c in enumerate(clones)}
             if partial:      # kilitliler yerinde kalır: serbestler çevrelerine yerleşir
                 pl, _count = A.place_new(clones, fixed, pc, cur, vol, base_margin=2.5, nest_shapes=True)
@@ -807,61 +797,82 @@ class MainWindow(QMainWindow):
                 plates = [remap.get(p.plate, p.plate) for p in pl]
             return [(index[id(p.obj)], p.matrix, q) for p, q in zip(pl, plates)]
 
-        snap = [(o, o.matrix.copy(), o.mesh) for o in objs]
-        if block is None:
-            block = not self.background_jobs
-        if block:
-            self._apply_arrange(snap, compute())
-            return True
-        self._arranging = True
-        self._arrange_gen += 1
-        gen = self._arrange_gen
-        self.hint.setText(f"Diziliyor… ({len(objs)} model)")
-        self._arrange_job = self.jobs.start("Diz")
+        return self.run_job("Diz", objs, compute, lambda out: self._apply_arrange(objs, out), block=block)
+
+    # ------------------------------------------------------------ uzun işler
+    @staticmethod
+    def _job_copy(o):
+        """Arka plan iş parçacığı canlı nesneye dokunmasın (mesh paylaşılır: yerinde değiştirilmez)."""
+        from ..core.scene import SceneObject
+        return SceneObject(o.name, o.mesh, o.matrix.copy(), o.plate, o.visible, o.supports, o.anchors,
+                           locked=o.locked, no_support=o.no_support, id=o.id)
+
+    def run_job(self, title: str, objs: list, compute, apply, fail=None, block: bool | None = None) -> bool:
+        """Saniyeler süren işi pencereyi dondurmadan yapar (Diz, Yönlendir, Boşalt, Onar…).
+
+        `compute(kopyalar)` arka planda çalışır; `apply(sonuç)` arayüz iş parçacığında, yalnız nesneler bu arada
+        değişmediyse. Hatada `fail(istisna)`. `block=None` → pencereye göre (testlerde eşzamanlı).
+        Döner: iş başladı mı (bir iş sürerken False)."""
+        if self._job is not None:
+            self.hint.setText(f"Önce süren iş bitsin: {self._job['title']}")
+            return False
+        copies = [self._job_copy(o) for o in objs]
+        job = {"title": title, "snap": [(o, c.matrix, o.mesh) for o, c in zip(objs, copies)], "apply": apply,
+               "fail": fail, "token": None, "error": None, "result": None}
+        self._job = job
 
         def work():
             try:
-                res = (snap, compute())
+                job["result"] = compute(copies)
             except Exception as e:  # noqa: BLE001 — arayüzde göster
-                res = f"{type(e).__name__}: {e}"
-            self._arrange_done.emit(gen, res)
+                import traceback
+                traceback.print_exc()
+                job["error"] = e
+
+        if not self.background_jobs if block is None else block:
+            work()
+            self._finish_job(job)
+            return True
+        self.hint.setText(f"{title}: hesaplanıyor… ({len(objs)} model)")
+        job["token"] = self.jobs.start(title)
 
         import threading
-        threading.Thread(target=work, daemon=True).start()
+        threading.Thread(target=lambda: (work(), self._job_done.emit(job)), daemon=True).start()
         return True
 
-    def _on_arrange_done(self, gen: int, res) -> None:
-        if gen != self._arrange_gen:
-            return
-        self._arranging = False
-        job, self._arrange_job = getattr(self, "_arrange_job", None), None
-        if isinstance(res, str):
-            self.hint.setText(f"Dizilemedi: {res}")
-            if job is not None:
-                self.jobs.finish(job, "Dizilemedi")
-            return
-        if job is not None:
-            self.jobs.finish(job, f"{len(res[1])} model dizildi")
-        snap, out = res
+    def _finish_job(self, job: dict) -> None:
+        self._job = None
+        title, e, token = job["title"], job["error"], job["token"]
         alive = {id(o) for o in self.scene.objects}
-        if any(id(o) not in alive or o.mesh is not mesh or not np.allclose(o.matrix, m) for o, m, mesh in snap):
-            self.hint.setText("Dizerken nesneler değişti — sonuç uygulanmadı, yeniden Diz'e basın")
+        if e is not None:
+            text = f"{title} yapılamadı: {str(e) or type(e).__name__}"
+        elif any(id(o) not in alive or o.mesh is not mesh or not np.allclose(o.matrix, m) for o, m, mesh in job["snap"]):
+            text = f"{title}: nesneler bu arada değişti, sonuç uygulanmadı. Yeniden deneyin"
+        else:
+            if token is not None:
+                self.jobs.finish(token)
+            self.hint.setText(f"{title} bitti")
+            job["apply"](job["result"])
             return
-        self._apply_arrange(snap, out)
+        if token is not None:
+            self.jobs.finish(token, f"{title}: uygulanmadı")
+        self.hint.setText(text)
+        if e is not None and job["fail"]:
+            job["fail"](e)
 
-    def wait_arrange(self, timeout: float = 120.0) -> bool:
-        """Testler için: arka plandaki Diz bitene kadar olay döngüsünü çalıştır."""
+    def wait_job(self, timeout: float = 120.0) -> bool:
+        """Testler için: arka plandaki iş bitene kadar olay döngüsünü çalıştır."""
         import time
         from PySide6.QtWidgets import QApplication
         t = time.time()
-        while self._arranging and time.time() - t < timeout:
+        while self._job is not None and time.time() - t < timeout:
             QApplication.processEvents()
             time.sleep(0.01)
         QApplication.processEvents()
-        return not self._arranging
+        return self._job is None
 
-    def _apply_arrange(self, snap, out) -> None:
-        objs = [snap[i][0] for i, _, _ in out]
+    def _apply_arrange(self, objs, out) -> None:
+        objs = [objs[i] for i, _, _ in out]
         plates = [q for _, _, q in out]
         self.history.push(SetPlacements(objs, [m for _, m, _ in out], plates, "diz"))
         while self.scene.plate_count < max(plates) + 1:
@@ -881,16 +892,22 @@ class MainWindow(QMainWindow):
         if not objs:
             self.hint.setText("Yönlendirilecek model yok (kilitliler atlanır)")
             return
-        new, notes = [], []
-        for o in objs:
-            best = candidates(o.world_mesh())[0]
-            tmp_matrix = best.rotation @ o.matrix
-            from ..core.scene import SceneObject
-            tmp = SceneObject(o.name, o.mesh, tmp_matrix)
-            new.append(T.drop_to_plate(tmp))
-            notes.append(f"{o.name}: {best.describe()}")
-        self.history.push(SetMatrices(objs, new, "otomatik yönlendir"))
-        self.hint.setText(notes[0] if len(notes) == 1 else f"{len(notes)} model yönlendirildi — {notes[0]}")
+
+        def compute(copies):
+            new, notes = [], []
+            for c in copies:
+                best = candidates(c.world_mesh())[0]
+                c.matrix = best.rotation @ c.matrix
+                new.append(T.drop_to_plate(c))
+                notes.append(f"{c.name}: {best.describe()}")
+            return new, notes
+
+        def apply(res):
+            new, notes = res
+            self.history.push(SetMatrices(objs, new, "otomatik yönlendir"))
+            self.hint.setText(notes[0] if len(notes) == 1 else f"{len(notes)} model yönlendirildi — {notes[0]}")
+
+        self.run_job("Yönlendir", objs, compute, apply)
 
     def undo(self) -> None:
         if not self.history.undo():

@@ -860,3 +860,11 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **shrink_wrap** — Denetimde silinmişti, `03-tasarim.md`'de Boolean paneli için planlı olduğundan geri kondu.
 - **Sınır** — Fırça küre biçimli: ince duvarın arka yüzünü de kapsar. Dosya gezgininde ada denetimi yok. CLI günlüğe yazmaz.
   Boolean birleşiminde yalnız ilk nesnenin bölgeleri kalır. Gerçek baskıyla denenmedi.
+
+## 2026-12-27 — Uzun işler pencereyi dondurmuyor
+- **Ortak iş** — `MainWindow.run_job`: Diz'in arka plan düzeni genelleştirildi; Yönlendir, Onar, Mesh azalt, Boşalt, Delik aç ve
+  Tuzak denetimi de onu kullanır. Aynı anda bir iş; nesne bu arada taşınır, silinir ya da değişirse sonuç uygulanmaz.
+  Testlerde (3B kapalı) eşzamanlıdır.
+- **Onar paneli** — Sağlık denetimi arka planda ve model başına bir kez. Boşaltılmış 648 bin yüzde paneli açmak 2-8 s donduruyordu.
+- **Sınır** — Hesap durdurulamaz (Durdur yok). Yeni modelin ekrana yüklenmesi ve çizimi hâlâ arayüzde: çok büyük modelde sonuç
+  gelirken kısa takılma kalır. İnce yer görünümü de hâlâ arayüz iş parçacığında.

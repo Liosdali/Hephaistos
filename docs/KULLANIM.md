@@ -106,6 +106,11 @@ Destek panelinde **Desteksiz bölge**'yi açın, yarıçapı seçin; Ctrl+sürü
 temas noktası koymaz; işaret modelle taşınır, `.hep`'e kaydolur, kopya ve kesilen parçalara geçer. Bölgede desteksiz
 ada kalırsa panel uyarır. Fırça küre biçimindedir: ince duvarda arka yüzü de kapsar. Elle eklenen nokta engellenmez.
 
+### Uzun işler
+
+Diz, Yönlendir, Onar, Mesh azalt, Boşalt, Delik aç ve Tuzak denetimi arka planda çalışır; pencere donmaz, altta süre
+görünür. Aynı anda biri çalışır. O sırada modeli taşır, siler ya da değiştirirseniz sonuç uygulanmaz ve bu söylenir.
+
 ### Baskı günlüğü
 
 DİLİMLEME → **Baskı günlüğü…** Uygulamadan dışa aktarılan her yazıcı dosyası (kalibrasyon testleri dahil) tarih,

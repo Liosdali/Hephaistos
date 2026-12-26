@@ -162,7 +162,7 @@ def test_arrange_async_does_not_block_and_applies_one_step(app, tmp_path, monkey
     h = len(w.history.history())
     assert w.arrange_plate(block=False) is True
     assert w.arrange_plate(block=False) is False          # sürerken ikinci istek yok sayılır
-    assert w.wait_arrange()
+    assert w.wait_job()
     assert w.history.history()[h:] == ["diz"]
     xs = sorted(float(o.world_bounds()[0][0]) for o in w.scene.objects)
     assert xs[1] - xs[0] > 1 and xs[2] - xs[1] > 1
