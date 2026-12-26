@@ -470,7 +470,8 @@ class MainWindow(QMainWindow):
         self.slice_view.setVisible(slicing)
         if slicing:
             self.slice_view.load(block=not self.isVisible())  # görünür pencerede arka planda
-            self.hint.setText("Kaydırıcı: katman seç · Dışa aktar: .goo (yazıcı) veya .zip (PNG katmanları)")
+            self.hint.setText("Kaydırıcı: katman seç · Sahneye dön: plakanın dilimi" if self.slice_view.goo_path else
+                              "Kaydırıcı: katman seç · Dışa aktar: .goo (yazıcı) veya .zip (PNG katmanları)")
         else:
             self.hint.setText(HINTS["default"])
 
@@ -489,6 +490,7 @@ class MainWindow(QMainWindow):
         elif key == "export":
             self.export_parts_dialog()
         elif key == "slice":
+            self.slice_view.close_goo()             # Dilimle: açık .goo dosyası değil, sahne
             self._module_changed(1)
         elif key == "duplicate":
             self.duplicate_selected()
@@ -672,10 +674,17 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def open_files(self) -> None:
-        paths, _ = QFileDialog.getOpenFileNames(self, "Aç", "", "Modeller ve projeler (*.stl *.obj *.3mf *.ply *.hep *.vxp)")
+        paths, _ = QFileDialog.getOpenFileNames(self, "Aç", "", "Modeller, projeler ve dilimler "
+                                                "(*.stl *.obj *.3mf *.ply *.hep *.vxp *.goo)")
         self.load_paths([Path(p) for p in paths])
 
     def load_paths(self, paths: list[Path]) -> None:
+        goos = [p for p in paths if Path(p).suffix.lower() == ".goo"]
+        if goos:                                    # dilim dosyası: sahneye eklenmez, DİLİMLEME'de gezilir
+            self.slice_view.open_goo(goos[0])
+            paths = [p for p in paths if Path(p).suffix.lower() != ".goo"]
+            if not paths:
+                return
         heps = [p for p in paths if Path(p).suffix.lower() == ".hep"]
         if heps:
             if not self.open_project(heps[0]):
@@ -1379,6 +1388,7 @@ class MainWindow(QMainWindow):
 
     def _fit_action(self, tool: str) -> None:
         if tool == "slice":
+            self.slice_view.close_goo()
             self._module_changed(1)
         elif tool == "repair":
             self.on_tool("repair")
@@ -1453,7 +1463,7 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, e) -> None:
         paths = [Path(u.toLocalFile()) for u in e.mimeData().urls()]
-        self.load_paths([p for p in paths if p.suffix.lower() in (*mesh_io.SUPPORTED, ".hep", ".vxp")])
+        self.load_paths([p for p in paths if p.suffix.lower() in (*mesh_io.SUPPORTED, ".hep", ".vxp", ".goo")])
 
     # ------------------------------------------------------------ bilgi
     def stats(self) -> dict:

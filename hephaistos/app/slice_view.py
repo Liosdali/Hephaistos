@@ -3,6 +3,7 @@
 Sol: seçili katmanın LCD görüntüsü (önizleme çözünürlüğünde, plaka çerçevesiyle).
 Sağ: dikey katman kaydırıcısı ve yan panel — katman no / z / kesit alanı, toplam süre, hacim, ağırlık,
 maliyet, ayrılma (peel) uyarıları ve vurgu renkli "Dışa aktar" (.goo / .zip).
+Dosya kipi (`open_goo`): diskteki bir .goo salt okunur gezilir; sahneye ve önbelleğine dokunmaz.
 Önizleme hızlı olsun diye yazıcı çözünürlüğü k kat küçültülerek rasterleştirilir (k ≥ 1, genişlik ≤ 1600).
 """
 from __future__ import annotations
@@ -17,10 +18,11 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-    QFileDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy, QSlider, QVBoxLayout,
+    QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QSizePolicy, QSlider, QVBoxLayout,
     QWidget,
 )
 
+from ..core.formats import goo as G
 from ..core.slicing.export_goo import (
     analyze_layers, estimate_print, export_goo, format_duration, layer_exposures, resin_cost,
 )
@@ -53,6 +55,17 @@ def island_components(bm: np.ndarray, prev: np.ndarray, min_px: int = 2) -> list
         if stats[lab, cv2.CC_STAT_AREA] >= min_px and lab not in touched:
             out.append(labels == lab)
     return out
+
+
+def read_goo(path: str | Path) -> dict:
+    """.goo dosyasını gezgin için okur: dosya, katman alanları (mm²) ve alan sıçramaları."""
+    g = G.GooFile.read(path)
+    if not g.layers:
+        raise ValueError("dosyada katman yok")
+    p = g.params
+    px_mm2 = p["x_size"] / p["x_resolution"] * p["y_size"] / p["y_resolution"]
+    areas = np.array([G.lit_pixels(la.data) for la in g.layers]) * px_mm2
+    return {"goo": g, "goo_areas": areas, "goo_report": analyze_layers(areas, p["layer_thickness"])}
 
 
 def confirm_islands(sr, i: int, printer, pres) -> list[np.ndarray]:
@@ -135,6 +148,8 @@ class SliceView(QWidget):
         self._export_progress.connect(self._on_export_progress)
         self._export_done.connect(self._on_export_done)
         self._export_busy = False
+        self.goo_path: Path | None = None          # dolu: dosya kipi (sahne değil, diskteki .goo gösterilir)
+        self.goo: G.GooFile | None = None          # None: dosya henüz okunuyor
         self.last_exported: list = []
         self.setObjectName("sliceView")  # yalnız kendi arka planı; alt öğelerin stilini ezme
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -166,7 +181,15 @@ class SliceView(QWidget):
         self.export_btn = QPushButton("Dışa aktar…", objectName="accent")
         self.export_btn.setToolTip("Birden fazla dolu plaka varsa hepsi tek seferde: ad_plaka1.goo, ad_plaka2.goo …")
         self.export_btn.clicked.connect(self.export_dialog)
-        for w in (title, self.layer_info, self.summary, self.warnings):
+        self.file_label = QLabel()
+        self.file_label.setWordWrap(True)
+        self.file_label.setStyleSheet(f"color:{theme.ACCENT}; font-weight:700;")
+        self.file_back = QPushButton("Sahneye dön")
+        self.file_back.setToolTip("Dosyayı kapatır; geçerli plakanın dilimini gösterir")
+        self.file_back.clicked.connect(self.close_goo)
+        self.file_label.hide()
+        self.file_back.hide()
+        for w in (title, self.file_label, self.file_back, self.layer_info, self.summary, self.warnings):
             sv.addWidget(w)
         sv.addStretch(1)
         # baskı simülasyonu (Lychee "print simulation"): katmanları alttan üste oynat
@@ -233,7 +256,9 @@ class SliceView(QWidget):
         self.load(block=False)
 
     def load(self, block: bool = True) -> bool:
-        """Geçerli plakayı dilimler; nesne yoksa boş durum gösterir."""
+        """Geçerli plakayı dilimler; nesne yoksa boş durum gösterir. Dosya kipinde açık .goo gösterilir."""
+        if self.goo_path is not None:
+            return True
         win = self.win
         self.mesh = win.scene.plate_mesh(win.current_plate)
         if self.mesh is None:
@@ -273,6 +298,91 @@ class SliceView(QWidget):
         threading.Thread(target=work, daemon=True).start()
         return True
 
+    # ------------------------------------------------------------ dosya kipi (.goo gezgini, salt okunur)
+    def open_goo(self, path: str | Path, block: bool = False) -> None:
+        """Diskteki .goo'yu gezer. Okuma arka planda; bozuk dosyada uyarı verip sahneye döner."""
+        self._gen += 1                             # süren dilimleme bu görünümün üstüne yazmasın
+        gen, self.goo_path, self.goo = self._gen, Path(path), None
+        self.sr = self._cache_key = None
+        self.play_btn.setChecked(False)
+        self.slider.setRange(0, 0)
+        self._set_file_mode(True)
+        self.image.setPixmap(QPixmap())
+        self.image.setText("Dosya okunuyor…")
+        self.win._module_changed(1)
+
+        def work():
+            try:
+                res = read_goo(path)
+            except Exception as e:  # noqa: BLE001 — bozuk dosya: arayüzde göster
+                res = {"error": str(e)}
+            return res
+
+        if block:
+            self._finished(gen, None, work())
+        else:
+            threading.Thread(target=lambda: self._done.emit(gen, None, work()), daemon=True).start()
+
+    def close_goo(self) -> None:
+        """Dosya kipinden çıkar ve sahnenin dilimini gösterir."""
+        if self.goo_path is None:
+            return
+        self._gen += 1
+        self.goo_path = self.goo = None
+        self.play_btn.setChecked(False)
+        self._set_file_mode(False)
+        if not self.isHidden():
+            self.load(block=not self.win.isVisible())
+
+    def _set_file_mode(self, on: bool) -> None:
+        self.file_label.setText(f"Dosya: {self.goo_path.name}" if on else "")
+        self.file_label.setToolTip(str(self.goo_path) if on else "")
+        self.file_label.setVisible(on)
+        self.file_back.setVisible(on)
+        self.reslice_btn.setVisible(not on)
+        for w in (self.layer_info, self.summary, self.warnings):
+            w.setText("")
+        if on:
+            self._set_export_enabled(False)
+
+    def _show_goo(self, res: dict) -> None:
+        self.goo, self.areas, rep = res["goo"], res["goo_areas"], res["goo_report"]
+        p, n = self.goo.params, len(self.goo.layers)
+        lh = p["layer_thickness"]
+        head = {k: G.text(self.goo.header[k]) for k in ("printer_name", "profile_name", "software_info", "file_time")}
+        self.summary.setText(self._table([
+            ("Yazıcı", head["printer_name"]), ("Reçine", head["profile_name"]),
+            ("Katman", f"{n} × {lh * 1000:.0f} µm"), ("Yükseklik", f"{n * lh:.2f} mm"),
+            ("Baskı süresi", format_duration(p["printing_time"])), ("Hacim", f"{p['total_volume'] / 1000:.2f} ml"),
+            ("Ağırlık", f"{p['total_weight']:.2f} g"),
+            ("Maliyet", f"~{p['total_price']:.2f} {G.text(p['price_unit'])}"),
+            ("Yazılım", head["software_info"]), ("Tarih", head["file_time"])]))
+        warn = [f"En büyük kesit {rep['max_area_mm2']:.0f} mm² (z {rep['max_z']:.2f} mm)"]
+        blank = np.flatnonzero(self.areas == 0)
+        if len(blank):
+            warn.append(f"<span style='color:{theme.ACCENT}'>Boş katman: {len(blank)} (ilk: "
+                        + ", ".join(str(i + 1) for i in blank[:3]) + ")</span>")
+        warn += self._jump_lines(rep)
+        warn.append("Salt okunur · ada denetimi dosyada yapılmaz")
+        self.warnings.setText("<br>".join(warn))
+        self.image.setText("")
+        self.image.setStyleSheet("")
+        self.slider.blockSignals(True)
+        self.slider.setRange(0, n - 1)
+        self.slider.setValue(n - 1)
+        self.slider.blockSignals(False)
+        self.show_layer(n - 1)
+
+    def goo_image(self, i: int) -> np.ndarray:
+        """Dosyadaki katmanın önizlemesi; küçültme alan ortalamalı (ince detay kaybolmaz)."""
+        import cv2
+        bm = self.goo.layer_bitmap(i)
+        k = max(1, math.ceil(bm.shape[1] / PREVIEW_MAX_W))
+        bm = cv2.resize(bm, (bm.shape[1] // k, bm.shape[0] // k), interpolation=cv2.INTER_AREA)
+        img = np.repeat(np.maximum(bm, 34)[:, :, None], 3, axis=2)
+        img[[0, -1], :] = img[:, [0, -1]] = 90
+        return img[::-1]
+
     def _set_export_enabled(self, on: bool) -> None:
         self.export_btn.setEnabled(on)
         self.export_all_btn.setEnabled(on)
@@ -281,6 +391,14 @@ class SliceView(QWidget):
         if gen != self._gen:  # daha yeni bir dilimleme başlatıldı
             return
         self.reslice_btn.setEnabled(True)
+        if self.goo_path is not None:
+            if "error" in res:
+                name = self.goo_path.name
+                self.close_goo()
+                QMessageBox.warning(self.win, "Dosya açılamadı", f"{name}: {res['error']}")
+            else:
+                self._show_goo(res)
+            return
         if "error" in res:
             self.image.setText(f"Dilimleme hatası: {res['error']}")
             return
@@ -319,7 +437,6 @@ class SliceView(QWidget):
                 ("Ağırlık", f"{vol / 1000 * win.resin['density_g_ml']:.2f} g"),
                 ("Maliyet", f"~{resin_cost(vol, win.resin):.2f} {unit}")]
         self.summary.setText(self._table(rows))
-        jumps = self.report.get("jumps", [])
         warn = [f"En büyük kesit {self.report['max_area_mm2']:.0f} mm² (z {self.report['max_z']:.2f} mm)"]
         if self.island_layers:
             first = sorted(self.island_layers)[:3]
@@ -328,15 +445,21 @@ class SliceView(QWidget):
                         + ", ".join(str(i + 1) for i in first) + ")</span>")
         else:
             warn.append("Desteksiz ada yok")
-        warn += [f"<span style='color:{theme.ACCENT}'>Ani alan artışı: katman {j[0]} (z {j[1]:.2f}) "
-                 f"{j[3]:.0f}→{j[2]:.0f} mm²</span>" for j in jumps[:4]]
-        if len(jumps) > 4:
-            warn.append(f"… ve {len(jumps) - 4} uyarı daha")
+        warn += self._jump_lines(self.report)
         from ..core.suggest import suggestions
         for level, text in suggestions(self.areas, win.resin, win.printer):
             color = theme.ACCENT if level == "uyarı" else theme.MUTED
             warn.append(f"<span style='color:{color}'>{'⚠' if level == 'uyarı' else 'Öneri:'} {text}</span>")
         self.warnings.setText("<br>".join(warn))
+
+    @staticmethod
+    def _jump_lines(report: dict) -> list[str]:
+        jumps = report.get("jumps", [])
+        out = [f"<span style='color:{theme.ACCENT}'>Ani alan artışı: katman {j[0]} (z {j[1]:.2f}) "
+               f"{j[3]:.0f}→{j[2]:.0f} mm²</span>" for j in jumps[:4]]
+        if len(jumps) > 4:
+            out.append(f"… ve {len(jumps) - 4} uyarı daha")
+        return out
 
     @staticmethod
     def _table(rows) -> str:
@@ -355,16 +478,21 @@ class SliceView(QWidget):
         return img[::-1]  # y yukarı (önden görünüm, Tango gibi)
 
     def show_layer(self, i: int) -> None:
+        if self.goo is not None:
+            la = self.goo.layers[i].params
+            try:
+                img = self.goo_image(i)
+            except ValueError as e:                # tek bozuk katman gezinmeyi durdurmasın
+                self.image.setText(f"Katman {i + 1} okunamadı: {e}")
+                return
+            self._draw(img)
+            self.layer_info.setText(self._table([
+                ("Katman", f"{i + 1} / {len(self.goo.layers)}"), ("Z", f"{la['z']:.3f} mm"),
+                ("Kesit alanı", f"{self.areas[i]:.1f} mm²"), ("Pozlama", f"{la['exposure_time']:.2f} s")]))
+            return
         if self.sr is None or self.sr.n_layers == 0:
             return
-        img = np.ascontiguousarray(self.layer_image(i))
-        h, w, _ = img.shape
-        q = QImage(img.data, w, h, 3 * w, QImage.Format_RGB888).copy()
-        pm = QPixmap.fromImage(q)
-        size = self.image.size()
-        if size.width() > 10 and size.height() > 10:
-            pm = pm.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-        self.image.setPixmap(pm)
+        self._draw(self.layer_image(i))
         ex = layer_exposures(self.sr.n_layers, self.win.resin)[i]
         rows = [("Katman", f"{i + 1} / {self.sr.n_layers}"), ("Z", f"{(i + 1) * self.sr.layer_height:.3f} mm"),
                 ("Kesit alanı", f"{self.areas[i]:.1f} mm²"), ("Pozlama", f"{ex:.2f} s")]
@@ -373,9 +501,19 @@ class SliceView(QWidget):
                          f"<span style='color:{theme.ACCENT}'>{self.island_layers[i]}</span>"))
         self.layer_info.setText(self._table(rows))
 
+    def _draw(self, img: np.ndarray) -> None:
+        img = np.ascontiguousarray(img)
+        h, w, _ = img.shape
+        q = QImage(img.data, w, h, 3 * w, QImage.Format_RGB888).copy()
+        pm = QPixmap.fromImage(q)
+        size = self.image.size()
+        if size.width() > 10 and size.height() > 10:
+            pm = pm.scaled(size, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.image.setPixmap(pm)
+
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
-        if self.sr is not None:
+        if self.sr is not None or self.goo is not None:
             self.show_layer(self.slider.value())
 
     # ------------------------------------------------------------ dışa aktar

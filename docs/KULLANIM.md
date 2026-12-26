@@ -99,6 +99,12 @@ Araçlar listede seçili nesnelere uygulanır; seçim yoksa plakadaki tüm nesne
 
 ---
 
+### Hazır .goo dosyasını gezme
+
+Dosya → bir `.goo` seçin (ya da pencereye sürükleyin): DİLİMLEME ekranında katmanlar, kesit alanı, pozlama ve
+başlıktaki süre/hacim görünür, içteki boş katmanlar bildirilir. Salt okunurdur, sahneniz değişmez; ada denetimi
+yapılmaz. *Sahneye dön* dosyayı kapatır.
+
 ## 5. Yazıcılar ve reçineler
 
 - **Saturn 3 Ultra** sizin Tango baskılarınızla doğrulandı (katman sayısı, görüntü %99.9, süre ±1.5 s).

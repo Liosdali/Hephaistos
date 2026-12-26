@@ -311,6 +311,7 @@ class PreparePanel(QWidget):
         self.sync()
         if self._settings_used.slice:
             self._set_status("slice", "✓ açıldı", OK)
+            w.slice_view.close_goo()
             w._module_changed(1)
 
     def _publish_islands(self, objs, res: PR.PrepareResult) -> None:

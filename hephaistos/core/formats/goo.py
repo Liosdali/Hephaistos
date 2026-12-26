@@ -96,11 +96,13 @@ def text(v: bytes) -> str:
 
 @njit(cache=True, nogil=True)
 def _decode(data, out):
-    """data: [0x55, parçalar..., checksum]. out: düz uint8 dizi. Yazılan piksel sayısını döner."""
+    """data: [0x55, parçalar..., checksum]. out: düz uint8 dizi (boş dizi: yalnız sayılır).
+    Döner: (toplam piksel, yanan piksel)."""
     i = 1
     end = data.shape[0] - 1
     pos = 0
     prev = 0
+    lit = 0
     n = out.shape[0]
     while i < end:
         b = data[i]
@@ -137,13 +139,12 @@ def _decode(data, out):
                 run |= (np.int64(data[i + 1]) << 20) | (np.int64(data[i + 2]) << 12) | (np.int64(data[i + 3]) << 4)
                 i += 4
         stop = pos + run
-        if stop > n:
-            stop = n
         if val != 0:
-            out[pos:stop] = val
+            lit += run
+            out[min(pos, n):min(stop, n)] = val
         pos = stop
         prev = val
-    return pos
+    return pos, lit
 
 
 @njit(cache=True, nogil=True)
@@ -205,10 +206,18 @@ def decode_layer(data: bytes, width: int, height: int) -> np.ndarray:
     if arr.size < 2 or arr[0] != LAYER_MAGIC:
         raise ValueError("geçersiz GOO katman verisi (0x55 yok)")
     out = np.zeros(width * height, dtype=np.uint8)
-    written = _decode(arr, out)
+    written = min(_decode(arr, out)[0], out.size)
     if written != width * height:
         raise ValueError(f"katman piksel sayısı uyuşmuyor: {written} != {width * height}")
     return out.reshape(height, width)
+
+
+def lit_pixels(data: bytes) -> int:
+    """Katmanda yanan (> 0) piksel sayısı — bitmap'i açmadan, yalnız RLE parçalarını toplar."""
+    arr = np.frombuffer(data, dtype=np.uint8)
+    if arr.size < 2 or arr[0] != LAYER_MAGIC:
+        raise ValueError("geçersiz GOO katman verisi (0x55 yok)")
+    return int(_decode(arr, np.empty(0, np.uint8))[1])
 
 
 def encode_layer(bitmap: np.ndarray) -> bytes:
