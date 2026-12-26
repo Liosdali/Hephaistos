@@ -18,7 +18,7 @@ from shapely.ops import unary_union
 
 from .geometry import BarSettings, SupportStructure, build_bars
 from ..analysis import find_islands_in, island_slices
-from .points import AnchorSettings, Anchors, generate_anchors, project_islands
+from .points import AnchorSettings, Anchors, apply_exclusions, generate_anchors, project_islands
 
 
 @dataclass
@@ -188,9 +188,11 @@ def auto_support(mesh: trimesh.Trimesh, s: SupportSettings | None = None,
             P, N = P[d > 0.3], N[d > 0.3]
         if not len(P):
             break
-        extra = Anchors(P, N, np.full(len(P), 1))
+        extra = apply_exclusions(m, Anchors(P, N, np.full(len(P), 1)), s.anchors)
+        if not len(extra):
+            break
         st.extend(build_bars(m, extra, bar_s))
-        anchors = Anchors(np.vstack([anchors.points, P]), np.vstack([anchors.normals, N]),
+        anchors = Anchors(np.vstack([anchors.points, extra.points]), np.vstack([anchors.normals, extra.normals]),
                           np.concatenate([anchors.kinds, extra.kinds]))
         # destek eklemek yeni ada doğurmaz (çubuklar tabana/modele bağlı, bileşenler yalnız birleşir):
         # yalnızca kalan adaların katmanlarını yeniden sına

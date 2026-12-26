@@ -333,3 +333,11 @@ def test_prepare_counts_only_real_repairs():
         return PR.run([SceneObject("k", mesh)], [], (218.88, 122.88, 260), 1, 0, s).notes["repair"]
     assert note(trimesh.creation.box()) == "onarım gerekmedi"
     assert note(open_box()) == "1 model onarıldı"
+
+
+def test_verify_rounds_respect_unsupported_area():
+    from hephaistos.core.supports.base import SupportSettings, auto_support
+    st = SupportSettings()
+    st.anchors.exclude_spheres = [(np.array([0, 0, st.z_lift]), 3.0)]
+    _, res = auto_support(trimesh.creation.icosphere(subdivisions=3, radius=8), st)
+    assert (np.linalg.norm(res.anchors.points - [0, 0, st.z_lift], axis=1) > 3).all()
