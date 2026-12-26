@@ -18,6 +18,7 @@ doğrudan yazıcı dosyası (.goo) üreten bir masaüstü uygulamasıdır. Başk
 
 Ayarlar, kullanıcı profilleri ve otomatik kayıt `%LOCALAPPDATA%\Hephaistos` klasöründedir.
 Uygulama beklenmedik şekilde kapanırsa bir sonraki açılışta kurtarma önerilir.
+Kaydedilmemiş iş varken pencereyi kapatınca ya da başka proje açınca *Kaydet / Kaydetme / Vazgeç* sorulur.
 
 ---
 
@@ -71,8 +72,8 @@ Her işlem `Ctrl+Z` ile geri alınır; *Geçmiş* panelinden herhangi bir adıma
 | Parçayı Dışa Aktar | — | seçili parçaları (destekli/desteksiz) STL/3MF/OBJ kaydet |
 | Otomatik Onar | `H` | delik, ters normal, manifold olmayan kenar onarımı; mesh azaltma |
 | Taşı / Döndür / Ölçekle | `M` / `R` / `S` | sayısal değer; hızlı +90°, en büyük yüz aşağı, ayna |
-| Çoğalt | `Ctrl+D` (listede) | seçili nesneleri kopyala |
-| Plakaya | — | nesneleri plakaya indir |
+| Çoğalt | `Ctrl+D` (listede) | seçili nesneleri kopyala (seçim yoksa plakadaki son nesneyi) |
+| Plakaya | — | nesneleri (destekleri varsa destekleriyle birlikte) plakaya indir |
 | Yönlendir | `O` | en iyi baskı yönü (destek, çıkıntı, ayrılma kuvveti, ada sayısı) |
 | Diz | `A` | plakaya gerçek şekline göre yerleştir (halka deliğine, L köşesine parça girer; desteksizler 90° adımlarla döndürülür), sığmayanları yeni plakaya |
 | Boşalt / Delik / Petek | `B` | duvar kalınlığı, gyroid / bal peteği dolgu, drenaj |
@@ -105,7 +106,7 @@ Araçlar listede seçili nesnelere uygulanır; seçim yoksa plakadaki tüm nesne
   Saturn 3/4/4 Ultra/4 Ultra 16K, Mars 4/4 Ultra/4 Max/5/5 Ultra ve Jupiter 2 var. Öbür markalardan
   Anycubic M7 Pro/M7 Max/Mono 4 Ultra ve Phrozen Mighty Revo var.
 - .goo okumayan yazıcılarda (Anycubic, Phrozen) dışa aktarma penceresi yazıcının biçimini (.pwsz, .ctb …)
-  önerir. Dosya önce .goo yazılır, sonra **UVtools** ile çevrilir; UVtools'u ayrıca kurmanız gerekir
+  önerir. Dosya geçici bir .goo üzerinden **UVtools** ile çevrilir; UVtools'u ayrıca kurmanız gerekir
   (`winget install UVtools`).
 - Reçineler: *Normal* (sizin kanıtlanmış ayarınız) dışındakiler **başlangıç değeridir**, kalibrasyon yapın.
   Marka reçineleri (ELEGOO, Siraya Tech, Liqcreate) üreticinin yayımladığı Saturn 3 Ultra değerleriyle
@@ -187,6 +188,7 @@ Genişliği 10.00 mm'ye en yakın olan, delikleri açık ve kanatları sağlam o
 
 ```
 hephaistos slice model.stl -o cikti.goo [--supports] [--tree] [--repair] [--printer saturn3ultra] [--resin normal]
+hephaistos slice a.stl b.stl -o cikti.goo        # birden çok model tek plakaya yan yana dizilir
 hephaistos slice proje.hep -o cikti.goo --all     # her dolu plaka ayrı dosya (projenin yazıcı/reçinesiyle)
 hephaistos slice tango.vxp -o cikti.goo --plate 2
 hephaistos info cikti.goo

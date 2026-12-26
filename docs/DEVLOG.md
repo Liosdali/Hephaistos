@@ -834,3 +834,16 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   Plaka Tanımları *Yuva testi…*: mıknatıs ve pim yuvası, ağız plakaya / yukarı. Karar (Mete): yatırma şimdilik aynı,
   test sonucuna göre yüzü yukarı seçeneği eklenecek. Test düğmeleri ayrı satırda.
 
+## 2026-12-26 — Denetim düzeltmeleri
+- **Neden** — Genel denetimde 20 bulgu çıktı (her biri çalıştırılarak); Mete hepsinin düzeltilmesini istedi.
+- **Baskıyı etkileyenler** — Dilim önbelleği köşe toplamına bakıyordu: 90° döndürülen parça eski yerleşimle .goo'ya
+  yazılıyordu → içerik özeti. Dilimleme sürerken eski dilim dışa aktarılabiliyordu. Köşeler tam kesit düzlemindeyken
+  yuvarlama yüzünden katman boş kalıyordu (`_count`/`_slice` aralığı ±1). *Plakaya* destekleri z<0'a itiyordu
+  (`transform.rest_on_plate`). Onar, kısmen örtüşen gövdeyi oyuk yapıyordu. Yüze yatırma eşit olmayan ölçekte eğikti.
+- **Veri kaybı** — Kaydedilmemiş iş sorusu; .ctb vb. için ara .goo geçici klasörde (`uvtools.via_goo`); açık mesh'te
+  delik önce onarır; küçük kabuk filtresi büyük açık gövdeyi silmez; `.hep` temas noktalarını saklar.
+- **Diğer** — Uygunluk denetimi destekleri sayar; Çoğalt seçime bakar; fazla plaka sekmeleri kalkar; bozuk profil /
+  .hep iletiyle geçilir; .hep/.vxp sürüklenir; CLI çok modeli yan yana dizer. Kullanılmayan fonksiyonlar silindi
+  (`shrink_wrap`, `scale_to_size`, `remove_in_box`, `move_anchor`, `apply_compensation` …).
+- **Sınır** — Tümüyle içte kalan kapalı gövde hâlâ boşluk sayılır (boşaltılmış model ile gömülü katı parça
+  ayırt edilemiyor). "Desteksiz bölge" fırçasının arayüzü yok. Gerçek baskıyla denenmedi. Testler: `test_audit_fixes.py`.
