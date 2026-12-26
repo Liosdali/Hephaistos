@@ -250,7 +250,7 @@ class SliceView(QWidget):
             self.slider.setRange(0, 0)
             return False
         self.image.setStyleSheet("")
-        key = (len(self.mesh.vertices), float(np.round(self.mesh.vertices.sum(), 4)), len(self.mesh.faces),
+        key = (hash(self.mesh.vertices), hash(self.mesh.faces),
                win.printer["id"], win.resin["layer_thickness_mm"])
         if key == self._cache_key and self.sr is not None:      # sahne değişmedi: yeniden dilimleme yok
             self._apply(None)
