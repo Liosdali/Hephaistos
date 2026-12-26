@@ -60,3 +60,19 @@ def test_rotated_part_is_sliced_again(win):
     win.slice_view.load(block=True)
     seg = win.slice_view.sr.layer_segments(5)
     assert np.ptp(seg[:, 0]) == pytest.approx(10, abs=0.01) and np.ptp(seg[:, 1]) == pytest.approx(40, abs=0.01)
+
+
+def test_old_slice_is_not_exported_while_slicing(win, app, tmp_path):
+    sv = win.slice_view
+    add(win, trimesh.creation.box((10, 10, 1)))
+    win.scene.plate_count = 2
+    sv.load(block=True)
+    add(win, trimesh.creation.box((5, 5, 2)), "k2")
+    sv.load(block=False)
+    assert not sv.export_btn.isEnabled() and not sv.export_all_btn.isEnabled()
+    assert sv.export_jobs(tmp_path / "a.goo", only_current=True)[0][2] is None
+    t0 = time.time()
+    while sv.sr is None and time.time() - t0 < 30:
+        app.processEvents()
+        time.sleep(0.01)
+    assert sv.sr.n_layers == 40 and sv.export_btn.isEnabled() and sv.export_all_btn.isEnabled()

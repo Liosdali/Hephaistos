@@ -246,7 +246,7 @@ class SliceView(QWidget):
             self.image.setStyleSheet(f"color:{theme.MUTED};")
             for w in (self.layer_info, self.summary, self.warnings):
                 w.setText("")
-            self.export_btn.setEnabled(False)
+            self._set_export_enabled(False)
             self.slider.setRange(0, 0)
             return False
         self.image.setStyleSheet("")
@@ -262,7 +262,8 @@ class SliceView(QWidget):
             return True
         self.image.setPixmap(QPixmap())
         self.image.setText("Dilimleniyor…")
-        self.export_btn.setEnabled(False)
+        self.sr = None                       # eski dilim yeni sahneyle dışa aktarılmasın
+        self._set_export_enabled(False)
         self.reslice_btn.setEnabled(False)
 
         def work():
@@ -274,6 +275,10 @@ class SliceView(QWidget):
 
         threading.Thread(target=work, daemon=True).start()
         return True
+
+    def _set_export_enabled(self, on: bool) -> None:
+        self.export_btn.setEnabled(on)
+        self.export_all_btn.setEnabled(on)
 
     def _finished(self, gen: int, key, res: dict) -> None:
         if gen != self._gen:  # daha yeni bir dilimleme başlatıldı
@@ -300,7 +305,7 @@ class SliceView(QWidget):
         self.slider.setValue(max(0, n - 1))
         self.slider.blockSignals(False)
         self._summary()
-        self.export_btn.setEnabled(True)
+        self._set_export_enabled(True)
         self.export_all_btn.setVisible(self.win.scene.plate_count > 1)
         self.reslice_btn.setEnabled(True)
         self.show_layer(self.slider.value())
@@ -410,7 +415,7 @@ class SliceView(QWidget):
     def export_async(self, jobs: list[tuple]) -> None:
         """Arka planda dışa aktarır. jobs: [(yol, mesh, slice_result|None)]; ilerleme çubuğu toplam katmanla."""
         self._export_busy = True
-        self.export_btn.setEnabled(False)
+        self._set_export_enabled(False)
         self.progress.setRange(0, 0)  # ilk dilimleme süresince belirsiz
         self.progress.show()
         printer, resin = self.win.printer, self.win.resin
@@ -439,7 +444,7 @@ class SliceView(QWidget):
     def _on_export_done(self, paths: list, error: str) -> None:
         self._export_busy = False
         self.progress.hide()
-        self.export_btn.setEnabled(self.sr is not None)
+        self._set_export_enabled(self.sr is not None)
         if error:
             self.win.hint.setText(f"Dışa aktarma hatası: {error}")
         else:
