@@ -309,16 +309,3 @@ def array_points(shape: str, clicks, spacing: float) -> np.ndarray:
 def remove_near(a: Anchors, point, radius: float = 1.0) -> Anchors:
     keep = np.linalg.norm(a.points - np.asarray(point, float), axis=1) > radius
     return Anchors(a.points[keep], a.normals[keep], a.kinds[keep])
-
-
-def remove_in_box(a: Anchors, lo, hi) -> Anchors:
-    """CTRL + pencere ile toplu silme (dünya koordinatında eksen hizalı kutu)."""
-    inside = np.all((a.points >= np.asarray(lo, float)) & (a.points <= np.asarray(hi, float)), axis=1)
-    return Anchors(a.points[~inside], a.normals[~inside], a.kinds[~inside])
-
-
-def move_anchor(mesh: trimesh.Trimesh, a: Anchors, index: int, point) -> Anchors:
-    p, n = _snap(mesh, point)
-    P, N, K = a.points.copy(), a.normals.copy(), a.kinds.copy()
-    P[index], N[index], K[index] = p, n, KIND_MANUAL
-    return Anchors(P, N, K)

@@ -232,9 +232,6 @@ class SliceView(QWidget):
         self._cache_key = None
         self.load(block=False)
 
-    def preview_scale(self) -> int:
-        return max(1, math.ceil(self.win.printer.resolution[0] / PREVIEW_MAX_W))
-
     def load(self, block: bool = True) -> bool:
         """Geçerli plakayı dilimler; nesne yoksa boş durum gösterir."""
         win = self.win

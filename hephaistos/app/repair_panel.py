@@ -152,9 +152,6 @@ class RepairPanel(QWidget):
             return f"{self.thin_mm.value():g} mm'den ince yer yok"
         return f"İnce alan {area:.1f} mm² · en ince {tmin:.2f} mm"
 
-    def report_text(self) -> str:
-        return chr(10).join(f"{a.text()}: {b.text()}" for a, b in self.cells)
-
     def run_repair(self) -> R.RepairReport | None:
         objs = self.objects()
         if not objs:

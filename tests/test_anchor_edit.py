@@ -3,8 +3,7 @@ import pytest
 import trimesh
 
 from hephaistos.core.supports.base import auto_support
-from hephaistos.core.supports.points import (KIND_MANUAL, AnchorSettings, add_anchor, generate_anchors, move_anchor,
-                                             remove_in_box, remove_near)
+from hephaistos.core.supports.points import (KIND_MANUAL, AnchorSettings, add_anchor, generate_anchors, remove_near)
 
 
 def lifted_box():
@@ -39,15 +38,11 @@ def test_add_snaps_to_surface_and_kind():
     assert np.allclose(b.normals[-1], [0, 0, -1])
 
 
-def test_remove_near_and_box_and_move():
+def test_remove_near():
     m = lifted_box()
     a = generate_anchors(m)
     b = remove_near(a, a.points[0], 0.01)
     assert len(b) == len(a) - 1
-    c = remove_in_box(a, (-10, -10, 4), (0, 10, 6))
-    assert len(c) < len(a) and np.all(c.points[:, 0] > 0)
-    d = move_anchor(m, a, 0, (8, 8, 3))
-    assert d.points[0] == pytest.approx([8, 8, 5])
 
 
 def test_auto_support_with_user_anchors():

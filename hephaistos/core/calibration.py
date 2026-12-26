@@ -379,12 +379,3 @@ def compute_compensation(m: dict, printer=None, bottom_layers: int = 4) -> tuple
             out["elephant_foot"] = {"layers": int(bottom_layers), "pixels": n}
         notes.append(f"fil ayağı kenar başına {flare:+.3f} mm ({n} px)")
     return out, notes
-
-
-def apply_compensation(resin, comp: dict):
-    """Hesaplanan alanları reçine profiline yazar (iç içe sözlükler birleştirilir). Yeni Resin döner."""
-    from . import profiles
-    data = dict(resin.data)
-    for k, v in comp.items():
-        data[k] = {**(data.get(k) or {}), **v} if isinstance(v, dict) else v
-    return profiles.Resin(data)

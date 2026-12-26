@@ -43,8 +43,6 @@ def load() -> Settings:
         s.recent_projects = [str(r) for r in s.recent_projects][:MAX_RECENT]
         if not isinstance(s.prepare, dict):
             s.prepare = {}
-        if not isinstance(s.prepare, dict):
-            s.prepare = {}
         return s
     except (OSError, ValueError, TypeError):
         return Settings()

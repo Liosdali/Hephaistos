@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 import numpy as np
 import trimesh
@@ -46,9 +46,6 @@ class Health:
         if self.duplicate_faces:
             out.append(f"{self.duplicate_faces} tekrarlı üçgen")
         return out
-
-    def as_dict(self) -> dict:
-        return asdict(self) | {"ok": self.ok, "problems": self.problems()}
 
 
 def edge_keys(edges_sorted: np.ndarray, n_vertices: int) -> np.ndarray:
@@ -349,8 +346,8 @@ def island_slices(mesh: trimesh.Trimesh, layer_height: float = 0.05, only_layers
         need = np.unique(np.concatenate([layers, layers - 1])).astype(float)
         z0 = 0.5 * layer_height
         zs = tri[:, :, 2]
-        i0 = np.ceil((zs.min(axis=1) - z0) / layer_height) - 1     # ±1: slicer._count ile aynı yuvarlama payı
-        i1 = np.floor((zs.max(axis=1) - z0) / layer_height) + 1
+        i0 = np.ceil((zs.min(axis=1) - z0) / layer_height)
+        i1 = np.floor((zs.max(axis=1) - z0) / layer_height)
         sel = np.searchsorted(need, i1, side="right") > np.searchsorted(need, i0, side="left")
         tri, normals = tri[sel], normals[sel]
     top = float(mesh.bounds[1][2]) if len(mesh.faces) else 0.0

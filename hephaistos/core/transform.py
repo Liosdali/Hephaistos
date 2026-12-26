@@ -58,17 +58,6 @@ def scale(obj: SceneObject, factors, about=None) -> np.ndarray:
     return tf.translation_matrix(c) @ s @ tf.translation_matrix(-c) @ obj.matrix
 
 
-def scale_to_size(obj: SceneObject, target, uniform: bool = True) -> np.ndarray:
-    """Hedef boyuta (mm) ölçekle; uniform=True ise verilen ilk eksene göre orantılı."""
-    cur = size(obj)
-    tgt = np.array([np.nan if t is None else t for t in target], float)
-    ratios = tgt / cur
-    if uniform:
-        return scale(obj, ratios[~np.isnan(ratios)][0])
-    ratios[np.isnan(ratios)] = 1.0
-    return scale(obj, ratios)
-
-
 def mirror(obj: SceneObject, axis: str) -> np.ndarray:
     return tf.reflection_matrix(pivot(obj), np.asarray(AXES[axis], float)) @ obj.matrix
 

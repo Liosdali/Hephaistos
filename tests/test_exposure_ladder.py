@@ -127,8 +127,6 @@ def test_compute_compensation_recovers_known_errors():
     assert comp["xy_compensation"] == pytest.approx({"outer_mm": -0.03, "hole_mm": 0.02}, abs=1e-3)
     assert comp["z_bleed"]["depth_mm"] == pytest.approx(0.08, abs=1e-3)
     assert comp["elephant_foot"] == {"layers": 4, "pixels": 5} and len(notes) == 5
-    r = C.apply_compensation(profiles.resin(), comp)
-    assert r["xy_compensation"]["hole_mm"] == pytest.approx(0.02) and r["shrinkage_pct"]["z"] == pytest.approx(0.2)
     assert C.compute_compensation({}, None) == ({}, [])                 # ölçüm yok → değişiklik yok
 
 

@@ -42,14 +42,6 @@ def test_scale_keeps_plate_contact():
         T.scale(o, 0)
 
 
-def test_scale_to_size():
-    o = obj()
-    apply(o, T.scale_to_size(o, (None, None, 60)))
-    assert T.size(o) == pytest.approx((20, 40, 60))
-    apply(o, T.scale_to_size(o, (5, None, None), uniform=False))
-    assert T.size(o) == pytest.approx((5, 40, 60))
-
-
 def test_mirror_flips_and_keeps_volume():
     o = SceneObject("w", trimesh.creation.cone(5, 10))
     o.mesh.apply_translation((3, 0, 0))
