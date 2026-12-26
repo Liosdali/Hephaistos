@@ -881,6 +881,7 @@ def test_export_converts_with_uvtools_for_non_goo_printer(app, tmp_path, monkeyp
         Path(dst).write_bytes(b"x")
         return Path(dst)
 
+    monkeypatch.setattr(uvtools, "find", lambda: Path("UVtoolsCmd.exe"))
     monkeypatch.setattr(uvtools, "convert", fake_convert)
     p = profiles.printer("anycubic_m7pro")
     box = trimesh.creation.box((5, 5, 0.2))

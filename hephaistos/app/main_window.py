@@ -1120,12 +1120,11 @@ class MainWindow(QMainWindow):
         def work():
             try:
                 p = Path(path)
-                goo_p = p.with_suffix(".goo")
-                _, bands = C.export_ladder(goo_p, printer, resin)
-                if p.suffix.lower() not in ("", ".goo"):
+                if p.suffix.lower() in ("", ".goo"):
+                    _, bands = C.export_ladder(p.with_suffix(".goo"), printer, resin)
+                else:
                     from ..core.formats import uvtools
-                    uvtools.convert(goo_p, p)
-                    goo_p.unlink(missing_ok=True)
+                    _, bands = uvtools.via_goo(p, lambda goo: C.export_ladder(goo, printer, resin))
                 msg = (f"Pozlama merdiveni {p.name}: " + C.describe_ladder(bands) + " — bantlar alttan üste; "
                        "blok 10.00 mm'den genişse fazla, kanat/delik bozuksa az pozlama")
                 try:

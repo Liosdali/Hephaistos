@@ -157,3 +157,23 @@ def test_hollow_panel_keeps_model_when_drilling_fails(win, monkeypatch):
     win.hollow_panel.set_mode("hollow")
     assert win.hollow_panel.run() == {}
     assert o.mesh is mesh and not win.history.can_undo and "kapalı değil" in win.hollow_panel.info.text()
+
+
+def test_conversion_leaves_existing_goo_alone(win, tmp_path, monkeypatch):
+    from hephaistos.cli import main
+    from hephaistos.core import calibration as C
+    from hephaistos.core.formats import uvtools
+    monkeypatch.setattr(uvtools, "find", lambda: tmp_path / "UVtoolsCmd.exe")
+    monkeypatch.setattr(uvtools, "convert", lambda a, b: b.write_bytes(b"ctb" if a.exists() else b""))
+    monkeypatch.setattr(C, "export_ladder", lambda p, *_a: (p.write_bytes(b"goo"), []))
+    mine = tmp_path / "parca.goo"
+    mine.write_bytes(b"benim")
+    out = tmp_path / "parca.ctb"
+    stl = tmp_path / "k.stl"
+    trimesh.creation.box((5, 5, 1)).export(stl)
+    for write in (lambda: win.slice_view.write_file(out, box_at((5, 5, 1), (20, 20, 0.5)), win.printer, win.resin),
+                  lambda: win.export_ladder(out, block=True),
+                  lambda: main(["slice", str(stl), "-o", str(out)])):
+        write()
+        assert out.read_bytes() == b"ctb" and mine.read_bytes() == b"benim"
+        out.unlink()

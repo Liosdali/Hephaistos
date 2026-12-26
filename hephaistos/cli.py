@@ -144,10 +144,18 @@ def cmd_slice(a) -> int:
     if (resin.get("adaptive_lift") or {}).get("enabled"):
         from .core.slicing.export_goo import PER_LAYER_RISK
         print(f"UYARI (uyarlamalı kaldırma açık): {PER_LAYER_RISK}", file=sys.stderr)
-    goo_path = out if ext == ".goo" else out.with_suffix(".goo")
-    g = export_goo(mesh, goo_path, printer, resin, progress=progress)
+    if ext in ("", ".goo"):
+        out = out.with_suffix(".goo")
+        g = export_goo(mesh, out, printer, resin, progress=progress)
+    else:
+        from .core.formats import uvtools
+        try:
+            g = uvtools.via_goo(out, lambda goo: export_goo(mesh, goo, printer, resin, progress=progress))
+        except uvtools.UVtoolsNotFound as ex:
+            print(f"hata: {ex}", file=sys.stderr)
+            return 2
     p = g.params
-    print(f"{goo_path}: {p['total_layers']} katman · {p['total_volume'] / 1000:.2f} ml · "
+    print(f"{out}: {p['total_layers']} katman · {p['total_volume'] / 1000:.2f} ml · "
           f"{p['total_weight']:.2f} g · ~{p['total_price']:.2f} {resin.get('price_unit', '$')} · tahmini baskı {format_duration(p['printing_time'])} "
           f"· {time.time() - t0:.1f} s'de dilimlendi")
     rpt = getattr(g, "report", None)
@@ -156,14 +164,6 @@ def cmd_slice(a) -> int:
         for (i, z, area, prev, ratio) in rpt["jumps"][:5]:
             print(f"  uyarı: katman {i} (z={z} mm) alan {prev:.0f} → {area:.0f} mm² (×{ratio:.1f}) — ani kesit artışı, ayrılma riski",
                   file=sys.stderr)
-    if ext != ".goo":
-        from .core.formats import uvtools
-        try:
-            uvtools.convert(goo_path, out)
-            print(f"{out}: UVtools ile dönüştürüldü")
-        except uvtools.UVtoolsNotFound as ex:
-            print(f"hata: {ex}", file=sys.stderr)
-            return 2
     return 0
 
 

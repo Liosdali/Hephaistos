@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 
@@ -33,15 +34,30 @@ def find() -> Path | None:
     return None
 
 
+def _require() -> Path:
+    exe = find()
+    if exe is None:
+        raise UVtoolsNotFound("UVtools bulunamadı. Kurun (winget install UVtools) ya da UVTOOLS_CMD ortam "
+                              "değişkeniyle UVtoolsCmd.exe yolunu belirtin.")
+    return exe
+
+
+def via_goo(path: Path, write):
+    """`write(goo_yolu)` ile geçici klasöre .goo yazar, `path` biçimine dönüştürür. Döner: write'ın sonucu."""
+    _require()                                       # uzun dilimlemeden önce
+    with tempfile.TemporaryDirectory(prefix="hephaistos_") as d:
+        goo = Path(d) / f"{path.stem}.goo"
+        out = write(goo)
+        convert(goo, path)
+    return out
+
+
 def build_command(exe: Path, src: Path, dst: Path) -> list[str]:
     return [str(exe), "convert", str(src), dst.suffix.lstrip(".").lower(), str(dst)]
 
 
 def convert(src: str | Path, dst: str | Path, timeout: int = 1800) -> Path:
-    exe = find()
-    if exe is None:
-        raise UVtoolsNotFound("UVtools bulunamadı. Kurun (winget install UVtools) ya da UVTOOLS_CMD ortam "
-                              "değişkeniyle UVtoolsCmd.exe yolunu belirtin.")
+    exe = _require()
     src, dst = Path(src), Path(dst)
     r = subprocess.run(build_command(exe, src, dst), capture_output=True, text=True, timeout=timeout)
     if r.returncode != 0 or not dst.exists():

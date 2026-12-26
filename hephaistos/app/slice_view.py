@@ -385,7 +385,7 @@ class SliceView(QWidget):
     @staticmethod
     def write_file(path: str | Path, mesh, printer, resin, progress=None, sr=None, parts=None):
         """Tek dosya yazar: .zip → PNG katmanları; .goo (ya da uzantısız) → doğrudan .goo; başka uzantı (ctb, pwsz …)
-        → önce aynı adla .goo, sonra UVtools ile dönüştürülür ve ara .goo silinir. Dönüş: (yazılan yol, sonuç)."""
+        → geçici .goo, sonra UVtools ile dönüştürülür. Dönüş: (yazılan yol, sonuç)."""
         path = Path(path)
         ext = path.suffix.lower()
         if ext == ".zip":
@@ -395,14 +395,14 @@ class SliceView(QWidget):
             from ..core.formats import vector_slices as V
             fn = V.export_svg if ext == ".svg" else V.export_cli
             return path, fn(mesh, path, printer, resin, progress=progress)
-        goo_path = path.with_suffix(".goo")
-        out = export_goo(mesh, goo_path, printer, resin, progress=progress, slice_result=sr, preview_meshes=parts)
+
+        def write(p):
+            return export_goo(mesh, p, printer, resin, progress=progress, slice_result=sr, preview_meshes=parts)
         if ext in ("", ".goo"):
-            return goo_path, out
+            goo_path = path.with_suffix(".goo")
+            return goo_path, write(goo_path)
         from ..core.formats import uvtools
-        uvtools.convert(goo_path, path)
-        goo_path.unlink(missing_ok=True)
-        return path, out
+        return path, uvtools.via_goo(path, write)
 
     def export(self, path: str | Path, mesh=None, sr=None, progress=None):
         """Eşzamanlı dışa aktarma (testler/CLI benzeri kullanım). `mesh`/`sr` verilmezse geçerli plaka."""
