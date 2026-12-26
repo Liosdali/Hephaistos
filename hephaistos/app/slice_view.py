@@ -148,6 +148,7 @@ class SliceView(QWidget):
         self._export_progress.connect(self._on_export_progress)
         self._export_done.connect(self._on_export_done)
         self._export_busy = False
+        self._journal_ok = True
         self.goo_path: Path | None = None          # dolu: dosya kipi (sahne değil, diskteki .goo gösterilir)
         self.goo: G.GooFile | None = None          # None: dosya henüz okunuyor
         self.last_exported: list = []
@@ -224,6 +225,10 @@ class SliceView(QWidget):
         self.export_all_btn.setToolTip("Yalnızca etkin plaka: ad_plakaN.goo")
         self.export_all_btn.clicked.connect(self.export_current_dialog)
         sv.addWidget(self.export_all_btn)
+        self.journal_btn = QPushButton("Baskı günlüğü…")
+        self.journal_btn.setToolTip("Dışa aktarılan yazıcı dosyaları: ayarlar, süre, maliyet; sonucu ve notu siz girersiniz")
+        self.journal_btn.clicked.connect(self.open_journal)
+        sv.addWidget(self.journal_btn)
         h.addWidget(side)
 
     # ------------------------------------------------------------ baskı simülasyonu
@@ -340,6 +345,8 @@ class SliceView(QWidget):
         self.file_label.setVisible(on)
         self.file_back.setVisible(on)
         self.reslice_btn.setVisible(not on)
+        self.export_btn.setVisible(not on)
+        self.export_all_btn.setVisible(not on and self.win.scene.plate_count > 1)
         for w in (self.layer_info, self.summary, self.warnings):
             w.setText("")
         if on:
@@ -516,6 +523,10 @@ class SliceView(QWidget):
         if self.sr is not None or self.goo is not None:
             self.show_layer(self.slider.value())
 
+    def open_journal(self) -> None:
+        from .journal_dialog import JournalDialog
+        JournalDialog(self.win).exec()
+
     # ------------------------------------------------------------ dışa aktar
     @staticmethod
     def write_file(path: str | Path, mesh, printer, resin, progress=None, sr=None, parts=None):
@@ -553,18 +564,22 @@ class SliceView(QWidget):
         self._set_export_enabled(False)
         self.progress.setRange(0, 0)  # ilk dilimleme süresince belirsiz
         self.progress.show()
-        printer, resin = self.win.printer, self.win.resin
+        printer, resin, project = self.win.printer, self.win.resin, self.win.project_name
+        from ..core import journal
 
         def work():
             done_paths = []
+            self._journal_ok = True
             try:
                 for k, job in enumerate(jobs):
                     path, mesh, sr = job[:3]
                     parts = job[3] if len(job) > 3 else None
                     def prog(i, n, k=k):
                         self._export_progress.emit(k, len(jobs), i, n)
-                    p, _ = self.write_file(path, mesh, printer, resin, prog, sr, parts)
+                    p, out = self.write_file(path, mesh, printer, resin, prog, sr, parts)
                     done_paths.append(str(p))
+                    if isinstance(out, G.GooFile):         # yazıcı dosyası (.goo ya da UVtools ile çevrilen)
+                        self._journal_ok &= journal.record(p, project, printer, resin, out)
                 self._export_done.emit(done_paths, "")
             except Exception as e:  # noqa: BLE001 — kullanıcıya göster
                 self._export_done.emit(done_paths, str(e))
@@ -583,7 +598,8 @@ class SliceView(QWidget):
         if error:
             self.win.hint.setText(f"Dışa aktarma hatası: {error}")
         else:
-            self.win.hint.setText("Dışa aktarıldı: " + ", ".join(Path(p).name for p in paths))
+            self.win.hint.setText("Dışa aktarıldı: " + ", ".join(Path(p).name for p in paths)
+                                  + ("" if self._journal_ok else " · baskı günlüğüne yazılamadı"))
         self.last_exported = paths
 
     def all_plate_jobs(self, base: str | Path) -> list[tuple]:

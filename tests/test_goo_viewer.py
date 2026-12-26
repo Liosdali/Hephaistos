@@ -49,7 +49,7 @@ def test_goo_file_is_browsed_without_touching_scene(win, box_goo):
     dirty, sv = win.dirty, win.slice_view
     sv.open_goo(box_goo, block=True)
     assert not sv.isHidden() and not sv.file_back.isHidden() and "kutu.goo" in sv.file_label.text()
-    assert sv.slider.maximum() == 19 and not sv.export_btn.isEnabled() and not sv.export_all_btn.isEnabled()
+    assert sv.export_btn.isHidden() and sv.slider.maximum() == 19 and not sv.export_btn.isEnabled() and not sv.export_all_btn.isEnabled()
     assert sv.areas[5] == pytest.approx(400, rel=0.01) and "Boş katman" not in sv.warnings.text()
     sv.slider.setValue(0)
     assert "1 / 20" in sv.layer_info.text() and "0.050 mm" in sv.layer_info.text()
@@ -62,7 +62,7 @@ def test_goo_file_is_browsed_without_touching_scene(win, box_goo):
     assert sv.goo is not None                                # sekme değişince dosya kapanmaz
     assert win.dirty == dirty and len(win.scene.objects) == 1
     sv.close_goo()
-    assert sv.sr.n_layers == 40 and sv.export_btn.isEnabled() and sv.file_back.isHidden()
+    assert sv.sr.n_layers == 40 and sv.export_btn.isEnabled() and not sv.export_btn.isHidden() and sv.file_back.isHidden()
 
 
 def test_blank_layer_is_reported(win, box_goo, tmp_path):

@@ -106,6 +106,13 @@ Destek panelinde **Desteksiz bölge**'yi açın, yarıçapı seçin; Ctrl+sürü
 temas noktası koymaz; işaret modelle taşınır, `.hep`'e kaydolur, kopya ve kesilen parçalara geçer. Bölgede desteksiz
 ada kalırsa panel uyarır. Fırça küre biçimindedir: ince duvarda arka yüzü de kapsar. Elle eklenen nokta engellenmez.
 
+### Baskı günlüğü
+
+DİLİMLEME → **Baskı günlüğü…** Uygulamadan dışa aktarılan her yazıcı dosyası (kalibrasyon testleri dahil) tarih,
+reçine, pozlama, katman, süre, ml ve maliyetle kendiliğinden kaydolur. Baskıdan sonra *Tuttu / Tutmadı* seçin, not
+yazın. Sonucu girilmemiş dosyayı yeniden aktarırsanız aynı satır güncellenir. Komut satırı kaydetmez. Dosya:
+`%LOCALAPPDATA%\Hephaistos\print_journal.json`.
+
 ### Hazır .goo dosyasını gezme
 
 Dosya → bir `.goo` seçin (ya da pencereye sürükleyin): DİLİMLEME ekranında katmanlar, kesit alanı, pozlama ve

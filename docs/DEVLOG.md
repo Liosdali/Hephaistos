@@ -846,4 +846,17 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
   .hep iletiyle geçilir; .hep/.vxp sürüklenir; CLI çok modeli yan yana dizer. Kullanılmayan fonksiyonlar silindi
   (`shrink_wrap`, `scale_to_size`, `remove_in_box`, `move_anchor`, `apply_compensation` …).
 - **Sınır** — Tümüyle içte kalan kapalı gövde hâlâ boşluk sayılır (boşaltılmış model ile gömülü katı parça
-  ayırt edilemiyor). "Desteksiz bölge" fırçasının arayüzü yok. Gerçek baskıyla denenmedi. Testler: `test_audit_fixes.py`.
+  ayırt edilemiyor). "Desteksiz bölge" arayüzü sonraki girişte eklendi. Gerçek baskıyla denenmedi. Testler: `test_audit_fixes.py`.
+
+## 2026-12-26 — Desteksiz bölge, baskı günlüğü, .goo gezgini
+- **Desteksiz bölge** — `SceneObject.no_support`: yerel koordinatta küreler (`supports/regions.py`). `auto_support` ve
+  *Tek tık hazırla* `exclude_spheres` ile uyar; `.hep`'e yazılır, kopya ve kesilen parçalara geçer. 3B boya
+  `regions.patch` ile yüzeyden kesilir (kaba üçgenler bölünür; 327 bin yüzde 40 küre 0,14 s). Bölgede kalan ada
+  panelde ayrıca söylenir.
+- **Baskı günlüğü** — `core/journal.py`: uygulamadan dışa aktarılan yazıcı dosyaları ve kalibrasyon testleri; sonuç/not
+  `app/journal_dialog.py`. Bozuk dosya silinmez, `print_journal.bozuk-*.json` olur; günlük yazılamazsa dışa aktarma sürer.
+- **.goo gezgini** — `SliceView.open_goo`: salt okunur dosya kipi, sahne değişmez. Alan RLE parçalarından sayılır
+  (`goo.lit_pixels`), 300 MB'lık Tango dosyası 0,8 s'de açılır. İçteki boş katmanlar bildirilir.
+- **shrink_wrap** — Denetimde silinmişti, `03-tasarim.md`'de Boolean paneli için planlı olduğundan geri kondu.
+- **Sınır** — Fırça küre biçimli: ince duvarın arka yüzünü de kapsar. Dosya gezgininde ada denetimi yok. CLI günlüğe yazmaz.
+  Boolean birleşiminde yalnız ilk nesnenin bölgeleri kalır. Gerçek baskıyla denenmedi.

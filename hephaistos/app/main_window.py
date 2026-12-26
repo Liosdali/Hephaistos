@@ -1089,6 +1089,7 @@ class MainWindow(QMainWindow):
                           lambda p, pr, rs: C.export_connector_test(p, pr, resin=rs)[0], C.CONNECTOR_GUIDE)
 
     def _export_test(self, title, path, block, printer, resin, make, guide) -> None:
+        from ..core import journal
         printer, resin = printer or self.printer, resin or self.resin
         self._test_title = title
 
@@ -1096,6 +1097,7 @@ class MainWindow(QMainWindow):
             try:
                 p = Path(path).with_suffix(".goo")
                 g = make(p, printer, resin)
+                journal.record(p, title, printer, resin, g)
                 p.with_suffix(".txt").write_text(f"{p.name} — {printer['name']} · {resin['name']}\n\n"
                                                  + guide + "\n", encoding="utf-8")
                 msg = (f"{title} {p.name}: {g.params['total_layers']} katman, "
@@ -1117,16 +1119,19 @@ class MainWindow(QMainWindow):
         """Pozlama merdiveni (seçili yazıcı + reçine) — arka planda. Bant tablosu ipucu satırında, ayrı pencerede
         ve dosyanın yanında .txt olarak (baskıyı incelerken hangi bandın hangi pozlama olduğu elde kalsın)."""
         from ..core import calibration as C
+        from ..core import journal
         printer, resin = printer or self.printer, resin or self.resin
 
         def work():
             try:
                 p = Path(path)
                 if p.suffix.lower() in ("", ".goo"):
-                    _, bands = C.export_ladder(p.with_suffix(".goo"), printer, resin)
+                    p = p.with_suffix(".goo")
+                    g, bands = C.export_ladder(p, printer, resin)
                 else:
                     from ..core.formats import uvtools
-                    _, bands = uvtools.via_goo(p, lambda goo: C.export_ladder(goo, printer, resin))
+                    g, bands = uvtools.via_goo(p, lambda goo: C.export_ladder(goo, printer, resin))
+                journal.record(p, "Pozlama merdiveni", printer, resin, g)
                 msg = (f"Pozlama merdiveni {p.name}: " + C.describe_ladder(bands) + " — bantlar alttan üste; "
                        "blok 10.00 mm'den genişse fazla, kanat/delik bozuksa az pozlama")
                 try:
