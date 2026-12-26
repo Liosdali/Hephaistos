@@ -120,11 +120,15 @@ def _shells_orientation(m: trimesh.Trimesh) -> trimesh.Trimesh:
     if len(bodies) <= 1:
         return _orient(m)
     bodies = [_orient(b) for b in bodies]
-    # Bir kapalı gövde başka bir kapalı gövdenin içindeyse (boşaltma iç kabuğu) ters çevrilmeli
+    # Bir kapalı gövde başka bir kapalı gövdenin tümüyle içindeyse (boşaltma iç kabuğu) ters çevrilmeli;
+    # kısmen örtüşen gövdeler (çok parçalı figür) dolu kalır
     closed = [b for b in bodies if b.is_watertight]
     for b in closed:
-        pt = b.vertices[0]
-        inside = sum(1 for o in closed if o is not b and o.bounding_box.contains([pt])[0] and o.contains([pt])[0])
+        # shortcut: 64 örnek köşe + 6 uç nokta; daha ince bir taşma kaçarsa örnek sayısını artır
+        v = b.vertices
+        pts = v[np.r_[np.linspace(0, len(v) - 1, min(len(v), 64)).astype(int), v.argmin(axis=0), v.argmax(axis=0)]]
+        inside = sum(1 for o in closed if o is not b and (o.bounds[0] <= b.bounds[0]).all()
+                     and (b.bounds[1] <= o.bounds[1]).all() and o.contains(pts).all())
         if inside % 2 == 1 and b.volume > 0:
             b.invert()
     return trimesh.util.concatenate(bodies)

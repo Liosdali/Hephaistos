@@ -120,3 +120,13 @@ def test_drop_keeps_supports_on_plate(win, how):
         win.on_tool("onplate")
     assert o.supports.bounds[0][2] == pytest.approx(0, abs=1e-6)
     assert o.world_bounds()[0][2] == pytest.approx(5, abs=1e-3)      # desteklerin üstünde kalır
+
+
+def test_repair_does_not_hollow_overlapping_parts():
+    from hephaistos.core.repair import repair
+    a = trimesh.creation.icosphere(subdivisions=3, radius=10)
+    for dx in (9, -9):
+        b = trimesh.creation.icosphere(subdivisions=3, radius=6)
+        b.apply_translation((dx, 0, 0))
+        fixed, _ = repair(trimesh.util.concatenate([a, b]))
+        assert all(x.volume > 0 for x in fixed.split(repair=False))
