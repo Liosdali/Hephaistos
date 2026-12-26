@@ -323,3 +323,13 @@ def test_small_shell_filter_keeps_large_open_body():
     assert n == 1 and len(out.faces) == 11
     out, n = filter_small_shells(crumb)                    # her şey küçükse (ör. metre birimli dosya) silinmez
     assert n == 0 and len(out.faces) == 12
+
+
+def test_prepare_counts_only_real_repairs():
+    from hephaistos.core import prepare as PR
+    s = PR.PrepareSettings(orient=False, support=False, arrange=False)
+
+    def note(mesh):
+        return PR.run([SceneObject("k", mesh)], [], (218.88, 122.88, 260), 1, 0, s).notes["repair"]
+    assert note(trimesh.creation.box()) == "onarım gerekmedi"
+    assert note(open_box()) == "1 model onarıldı"

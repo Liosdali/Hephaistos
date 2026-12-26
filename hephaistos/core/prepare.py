@@ -134,7 +134,7 @@ def run(objs: list[SceneObject], others: list[SceneObject], volume, plate_count:
                 check()
                 m, rep = R.repair(w.mesh)
                 m, n_small = R.filter_small_shells(m)
-                changed += bool(rep.steps) or n_small > 0
+                changed += rep.changed or n_small > 0
                 w.mesh = m
                 say(step, "run", f"{i + 1} / {len(work)}")
             notes[step] = f"{changed} model onarıldı" if changed else "onarım gerekmedi"

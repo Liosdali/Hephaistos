@@ -19,6 +19,9 @@ import trimesh
 from .analysis import Health, check
 
 
+NO_ISSUE = "sorun bulunamadı"
+
+
 @dataclass
 class RepairReport:
     before: Health
@@ -27,6 +30,10 @@ class RepairReport:
 
     def log(self, msg: str) -> None:
         self.steps.append(msg)
+
+    @property
+    def changed(self) -> bool:
+        return self.steps != [NO_ISSUE]
 
 
 def _clean(m: trimesh.Trimesh, rep: RepairReport, merge_tol: float) -> trimesh.Trimesh:
@@ -208,7 +215,7 @@ def repair(mesh: trimesh.Trimesh, merge_tol: float = 1e-5, max_hole_fill: bool =
 
     rep.after = check(m)
     if not rep.steps:
-        rep.log("sorun bulunamadı")
+        rep.log(NO_ISSUE)
     return m, rep
 
 
