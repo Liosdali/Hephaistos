@@ -64,7 +64,7 @@ def test_calibration_export_is_logged(win, tmp_path, monkeypatch):
     from hephaistos.core import calibration as C
     from hephaistos.core.slicing.export_goo import export_goo
     m = win.scene.plate_mesh(0)
-    monkeypatch.setattr(C, "export_ladder", lambda p, pr, rs: (export_goo(m, p, pr, rs), []))
+    monkeypatch.setattr(C, "export_ladder", lambda p, pr, rs, _ex: (export_goo(m, p, pr, rs), []))
     win.export_ladder(tmp_path / "merdiven", block=True)
     assert [e["project"] for e in journal.load()] == ["Pozlama merdiveni"]
 

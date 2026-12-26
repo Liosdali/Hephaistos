@@ -1024,15 +1024,19 @@ class MainWindow(QMainWindow):
         pozlamaya dayandığından önce firmware riski uyarısı ve onay (PER_LAYER_RISK)."""
         from PySide6.QtWidgets import QApplication, QFileDialog
         from ..core import profiles as P
-        from .plate_settings import confirm_per_layer_risk
-        if not confirm_per_layer_risk(QApplication.activeModalWidget() or self, "Pozlama merdiveni"):
+        from .plate_settings import LadderDialog, confirm_per_layer_risk
+        parent = QApplication.activeModalWidget() or self
+        if not confirm_per_layer_risk(parent, "Pozlama merdiveni"):
+            return
+        dlg = LadderDialog(parent, resin or self.resin)
+        if dlg.exec() != LadderDialog.Accepted:
             return
         printer = printer or self.printer
         ext = P.output_format(printer)
         filters = "ELEGOO GOO (*.goo)" if ext == "goo" else f"{printer['name']} (*.{ext}) — UVtools ile;;ELEGOO GOO (*.goo)"
         fn, _ = QFileDialog.getSaveFileName(self, "Pozlama merdivenini kaydet", f"pozlama_merdiveni.{ext}", filters)
         if fn:
-            self.export_ladder(fn, printer=printer, resin=resin)
+            self.export_ladder(fn, printer=printer, resin=resin, exposures=dlg.exposures())
 
     def _on_ladder_done(self, msg: str) -> None:
         """Sonuç ipucu satırında kaybolmasın: bant tablosu ayrı (kipsiz) pencerede de gösterilir."""
@@ -1132,7 +1136,7 @@ class MainWindow(QMainWindow):
             import threading
             threading.Thread(target=work, daemon=True).start()
 
-    def export_ladder(self, path, block: bool = False, printer=None, resin=None) -> None:
+    def export_ladder(self, path, block: bool = False, printer=None, resin=None, exposures=None) -> None:
         """Pozlama merdiveni (seçili yazıcı + reçine) — arka planda. Bant tablosu ipucu satırında, ayrı pencerede
         ve dosyanın yanında .txt olarak (baskıyı incelerken hangi bandın hangi pozlama olduğu elde kalsın)."""
         from ..core import calibration as C
@@ -1144,10 +1148,10 @@ class MainWindow(QMainWindow):
                 p = Path(path)
                 if p.suffix.lower() in ("", ".goo"):
                     p = p.with_suffix(".goo")
-                    g, bands = C.export_ladder(p, printer, resin)
+                    g, bands = C.export_ladder(p, printer, resin, exposures)
                 else:
                     from ..core.formats import uvtools
-                    g, bands = uvtools.via_goo(p, lambda goo: C.export_ladder(goo, printer, resin))
+                    g, bands = uvtools.via_goo(p, lambda goo: C.export_ladder(goo, printer, resin, exposures))
                 journal.record(p, "Pozlama merdiveni", printer, resin, g)
                 msg = (f"Pozlama merdiveni {p.name}: " + C.describe_ladder(bands) + " — bantlar alttan üste; "
                        "blok 10.00 mm'den genişse fazla, kanat/delik bozuksa az pozlama")

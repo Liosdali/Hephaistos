@@ -63,6 +63,7 @@ QPushButton#accent {{
     background: {ACCENT}; color: {ACCENT_TEXT}; border: 0; padding: 7px; font-weight: 700;
 }}
 QPushButton#accent:hover {{ background: #f4917f; }}
+QPushButton#accent:disabled {{ background: #3d3d3d; color: #6a6a6a; }}
 QPushButton#plateTab {{
     background: {CHROME}; border: 0; padding: 4px 12px; color: #bdbdbd;
 }}

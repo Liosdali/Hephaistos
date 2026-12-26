@@ -182,8 +182,9 @@ yukarı basın.
 
 Plaka Tanımları → reçineyi seçin → **Pozlama merdiveni…** (ya da
 `hephaistos calibration --ladder --resin siraya_fast -o merdiven.goo`). Plaka Tanımları penceresi açık kalır; merdiven o an seçili yazıcı ve reçineyle yazılır. 20 mm'lik bir kule .goo olarak kaydedilir; bant tablosu ayrı bir pencerede gösterilir ve dosyanın yanına aynı adla `.txt` olarak kaydedilir.
-Kulenin her **3 mm'lik bandı farklı pozlamayla** basılır. Pozlamalar reçinenin önerilen aralığından
-otomatik seçilir ve **alttan üste azalır**; kendi değerlerinizi `--exposures 3.2,2.9,2.6` ile verebilirsiniz.
+Kaydetmeden önce açılan pencerede en düşük ve en yüksek pozlamayı, bant sayısını (2–8) seçin; reçinenin önerilen
+aralığı hazır gelir, bantların kaç saniye olacağı altta listelenir. Kulenin her **3 mm'lik bandı farklı pozlamayla**
+basılır, pozlama **alttan üste azalır**. Komut satırında: `--exposures 3.2,2.9,2.6`.
 Bant numarası, sol yüzdeki küçük çıkıntıların sayısıdır.
 
 | Bakılacak | Anlamı |

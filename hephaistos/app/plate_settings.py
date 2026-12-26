@@ -129,6 +129,64 @@ class MeasureDialog(QDialog):
         return {k: w.value() for k, w in self.inputs.items() if w.value() > 0}
 
 
+class LadderDialog(QDialog):
+    """Pozlama merdiveninin değerleri: en düşük, en yüksek, bant sayısı. Reçinenin önerilen aralığıyla açılır."""
+
+    def __init__(self, parent, resin):
+        from ..core.calibration import default_ladder_exposures
+        super().__init__(parent)
+        self.setWindowTitle("Pozlama merdiveni")
+        self.setStyleSheet(theme.QSS + f"QDialog {{ background:{theme.CHROME}; }}")
+        start = default_ladder_exposures(resin)
+        info = QLabel(f"{resin['name']} · profildeki pozlama {resin['exposure_s']:g} s")
+        info.setStyleSheet(f"color:{theme.MUTED};")
+        self.lo, self.hi = QDoubleSpinBox(), QDoubleSpinBox()
+        for w, v in ((self.lo, start[-1]), (self.hi, start[0])):
+            w.setRange(0.3, 60)
+            w.setSingleStep(0.05)
+            w.setSuffix(" s")
+            w.setValue(v)
+        self.steps = QSpinBox()
+        self.steps.setRange(2, 8)
+        self.steps.setValue(len(start))
+        form = QFormLayout()
+        form.addRow("En düşük pozlama", self.lo)
+        form.addRow("En yüksek pozlama", self.hi)
+        form.addRow("Bant sayısı", self.steps)
+        self.table = QLabel()
+        self.table.setMinimumWidth(300)
+        self.table.setWordWrap(True)
+        self.ok, cancel = QPushButton("Kaydet…", objectName="accent"), QPushButton("İptal")
+        self.ok.clicked.connect(self.accept)
+        cancel.clicked.connect(self.reject)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(cancel)
+        row.addWidget(self.ok)
+        lay = QVBoxLayout(self)
+        lay.addWidget(info)
+        lay.addLayout(form)
+        lay.addWidget(self.table)
+        lay.addLayout(row)
+        for w in (self.lo, self.hi, self.steps):
+            w.valueChanged.connect(self._refresh)
+        self._refresh()
+
+    def exposures(self) -> list[float]:
+        """Alttan üste bant pozlamaları (büyükten küçüğe)."""
+        from ..core.calibration import ladder_exposures
+        return ladder_exposures(self.lo.value(), self.hi.value(), self.steps.value())
+
+    def _refresh(self) -> None:
+        ex, n = self.exposures(), self.steps.value()
+        error = ("En yüksek pozlama en düşükten büyük olmalı" if self.hi.value() <= self.lo.value() else
+                 f"Aralık {n} bant için dar: değerler 0,05 s'ye yuvarlanınca aynı çıkıyor" if len(ex) < n else "")
+        self.ok.setEnabled(not error)
+        self.table.setText(f"<span style='color:{theme.ACCENT}'>{error}</span>" if error else "<br>".join(
+            f"bant {i}: <b>{e:g} s</b>" + (" (en alt)" if i == 1 else " (en üst)" if i == n else "")
+            for i, e in reversed(list(enumerate(ex, 1)))))
+
+
 class PlateSettingsDialog(QDialog):
     _filling = False
     def __init__(self, parent: QWidget | None, printer: profiles.Printer, resin: profiles.Resin):

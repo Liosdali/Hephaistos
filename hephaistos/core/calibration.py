@@ -55,16 +55,20 @@ LADDER_FINS = (0.2, 0.3, 0.4, 0.6)       # blok yan yüzüne bitişik ince kanat
 LADDER_BLOCK = (10.0, 8.0)               # kumpasla ölçülecek blok (X genişlik, Y derinlik)
 
 
+def ladder_exposures(lo: float, hi: float, k: int) -> list[float]:
+    """lo–hi arasını k eşit adıma böler (0,05 s'ye yuvarlı), BÜYÜKTEN küçüğe; yuvarlanınca aynı düşenler tekleşir."""
+    step = (hi - lo) / max(1, k - 1)
+    vals = [round((lo + i * step) * 20) / 20 for i in range(k)]
+    return sorted({max(0.3, v) for v in vals}, reverse=True)
+
+
 def default_ladder_exposures(resin, k: int = 6) -> list[float]:
     """Reçinenin önerilen aralığını (yoksa pozlama ±%20) %20 genişleterek k adım; BÜYÜKTEN küçüğe (alttan üste).
     Az pozlanan bant kopsa bile altındakiler kalır ve kopma noktası alt sınırı gösterir."""
     rng = resin.get("exposure_range_s") if hasattr(resin, "get") else None
     e = float(resin["exposure_s"])
     lo, hi = (float(rng[0]), float(rng[1])) if rng else (e * 0.8, e * 1.2)
-    lo, hi = lo * 0.8, hi * 1.2
-    step = (hi - lo) / max(1, k - 1)
-    vals = [round((lo + i * step) * 20) / 20 for i in range(k)]   # 0.05 s adım
-    return sorted({max(0.3, v) for v in vals}, reverse=True)
+    return ladder_exposures(lo * 0.8, hi * 1.2, k)
 
 
 def exposure_ladder(exposures: list[float], band_mm: float = 3.0, base_mm: float = 2.0

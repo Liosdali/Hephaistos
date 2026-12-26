@@ -93,6 +93,10 @@ def test_per_layer_features_warn_before_enabling(tmp_path, monkeypatch, capsys):
     w.export_ladder_dialog()
     assert asked[-1] == "Pozlama merdiveni" and not opened              # reddedilince kaydet penceresi açılmaz
     answer[0] = True
+    monkeypatch.setattr(PS.LadderDialog, "exec", lambda self: PS.LadderDialog.Rejected)
+    w.export_ladder_dialog()
+    assert not opened                                                   # değer penceresinde İptal
+    monkeypatch.setattr(PS.LadderDialog, "exec", lambda self: PS.LadderDialog.Accepted)
     w.export_ladder_dialog()
     assert opened
     from hephaistos import cli
@@ -205,3 +209,38 @@ def test_socket_test_button_cli_and_export(tmp_path, monkeypatch):
     assert w.hint.text().startswith("Yuva yönü testi y.goo")
     out = tmp_path / "c.goo"
     assert cli.main(["calibration", "--sockets", "-o", str(out)]) == 0 and out.exists()
+
+
+def test_ladder_dialog_values_reach_the_file(tmp_path, monkeypatch):
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication, QFileDialog
+    QApplication.instance() or QApplication([])
+    monkeypatch.setenv("HEPHAISTOS_DATA", str(tmp_path / "data"))
+    from hephaistos.app import plate_settings as PS
+    from hephaistos.app.main_window import MainWindow
+    w = MainWindow(use_3d=False)
+    d = PS.LadderDialog(w, w.resin)
+    assert d.exposures() == C.default_ladder_exposures(w.resin) and d.ok.isEnabled()      # önerilen aralık hazır
+    d.lo.setValue(2.0)
+    d.hi.setValue(3.0)
+    d.steps.setValue(3)
+    assert d.exposures() == [3.0, 2.5, 2.0] and "bant 1: <b>3 s</b> (en alt)" in d.table.text()
+    d.hi.setValue(2.05)                                                 # 3 bant için dar: iki değer aynı olurdu
+    assert not d.ok.isEnabled() and "dar" in d.table.text()
+    d.hi.setValue(1.5)
+    assert not d.ok.isEnabled() and "büyük olmalı" in d.table.text()
+
+    def pick(self):
+        self.lo.setValue(2.0), self.hi.setValue(3.0), self.steps.setValue(3)
+        return PS.LadderDialog.Accepted
+    monkeypatch.setattr(PS.LadderDialog, "exec", pick)
+    monkeypatch.setattr(PS, "confirm_per_layer_risk", lambda *_a: True)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(tmp_path / "m.goo"), ""))
+    run = w.export_ladder
+    monkeypatch.setattr(w, "export_ladder", lambda *a, **k: run(*a, block=True, **k))
+    w.export_ladder_dialog()
+    g = goo.GooFile.read(tmp_path / "m.goo")
+    assert [round(g.layers[int(z / 0.05)].params["exposure_time"], 2) for z in (3.5, 6.5, 9.5)] == [3.0, 2.5, 2.0]
+    w.dirty = False
+    w.close()

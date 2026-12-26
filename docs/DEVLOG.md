@@ -868,3 +868,9 @@ göre toplu seçim, C silme kipi) tuvalde sunuldu, A seçildi.
 - **Onar paneli** — Sağlık denetimi arka planda ve model başına bir kez. Boşaltılmış 648 bin yüzde paneli açmak 2-8 s donduruyordu.
 - **Sınır** — Hesap durdurulamaz (Durdur yok). Yeni modelin ekrana yüklenmesi ve çizimi hâlâ arayüzde: çok büyük modelde sonuç
   gelirken kısa takılma kalır. İnce yer görünümü de hâlâ arayüz iş parçacığında.
+
+## 2026-12-27 — Pozlama merdiveninde değer seçimi
+- **Pencere** — `plate_settings.LadderDialog`: en düşük, en yüksek pozlama ve bant sayısı (2-8); reçinenin önerilen aralığıyla açılır,
+  bantları alttan üste listeler. Aralık bant sayısına dar gelirse kaydetme kapanır. Hesap `calibration.ladder_exposures`.
+- **Tema** — Kapalı vurgu düğmesi artık gri: açık gibi görünüyordu.
+- **Sınır** — Değerler eşit aralıklı; tek tek yazmak için komut satırında `--exposures`. Gerçek baskıyla denenmedi.
