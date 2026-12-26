@@ -209,3 +209,13 @@ def test_supports_outside_plate_do_not_fit():
     assert s.fits(o)
     o.supports = box_at((5, 5, 5), (0, 60, 2.5))
     assert not s.fits(o)
+
+
+@pytest.mark.parametrize("fn", [lambda o, i: T.lay_flat_face(o, i), lambda o, i: T.lay_flat_largest(o)])
+def test_lay_flat_after_uneven_scale(fn):
+    w = trimesh.intersections.slice_mesh_plane(trimesh.creation.box((10, 30, 10)), [-1, 0, -1], [0, 0, 0], cap=True)
+    face = int(w.facets[int(np.argmax(w.facets_area))][0])
+    o = SceneObject("w", w)
+    o.matrix = T.scale(o, (1, 1, 3))
+    o.matrix = fn(o, face)
+    assert (o.world_mesh().triangles[:, :, 2].max(axis=1) < 1e-6).any()        # bir yüz tam plakada

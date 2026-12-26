@@ -110,15 +110,15 @@ def lay_flat(obj: SceneObject, normal_world) -> np.ndarray:
 
 def lay_flat_face(obj: SceneObject, face_index: int) -> np.ndarray:
     """Seçilen üçgenin yüzeyine yatırır (yüz seçerek plakaya oturtma)."""
-    n_world = obj.matrix[:3, :3] @ obj.mesh.face_normals[face_index]
+    n_world = np.linalg.inv(obj.matrix[:3, :3]).T @ obj.mesh.face_normals[face_index]    # normal: ters devrik
     return lay_flat(obj, n_world)
 
 
 def lay_flat_largest(obj: SceneObject) -> np.ndarray:
     """En büyük düz yüzey grubunu (facet) plakaya yatırır."""
-    m = obj.mesh
+    m = obj.world_mesh()          # alan ve normal ölçeklenmiş halden
     if len(m.facets):
-        n_local = m.facets_normal[int(np.argmax(m.facets_area))]
+        n = m.facets_normal[int(np.argmax(m.facets_area))]
     else:
-        n_local = m.face_normals[int(np.argmax(m.area_faces))]
-    return lay_flat(obj, obj.matrix[:3, :3] @ n_local)
+        n = m.face_normals[int(np.argmax(m.area_faces))]
+    return lay_flat(obj, n)
