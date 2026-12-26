@@ -242,13 +242,13 @@ def filter_small_shells(mesh: trimesh.Trimesh, min_volume: float = 0.5, min_face
     bodies = mesh.split(only_watertight=False, repair=False)  # repair=True iç kabuk yönünü bozar
     keep, removed = [], 0
     for b in bodies:
-        vol = b.volume if b.is_watertight else 0.0
+        vol = b.volume if b.is_watertight else float(np.prod(b.extents))   # açık gövdenin hacmi yok: kutusu
         if keep_inner and b.is_watertight and vol < 0:
             keep.append(b)
         elif len(b.faces) < min_faces or abs(vol) < min_volume:
             removed += 1
         else:
             keep.append(b)
-    if not removed:
+    if not removed or not keep:          # hepsi küçükse (yanlış birim) model silinmez
         return mesh.copy(), 0
     return trimesh.util.concatenate(keep), removed

@@ -314,3 +314,12 @@ def test_cli_places_models_side_by_side_on_chosen_printer(tmp_path):
     trimesh.creation.box((100, 60, 2)).export(files[1])
     with pytest.raises(SystemExit, match="sığmıyor"):
         _load_meshes(files, False, 1, p)
+
+
+def test_small_shell_filter_keeps_large_open_body():
+    from hephaistos.core.repair import filter_small_shells
+    crumb = box_at((0.2, 0.2, 0.2), (40, 0, 0))
+    out, n = filter_small_shells(trimesh.util.concatenate([open_box(), crumb]))
+    assert n == 1 and len(out.faces) == 11
+    out, n = filter_small_shells(crumb)                    # her şey küçükse (ör. metre birimli dosya) silinmez
+    assert n == 0 and len(out.faces) == 12
