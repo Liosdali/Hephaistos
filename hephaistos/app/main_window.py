@@ -677,7 +677,8 @@ class MainWindow(QMainWindow):
     def load_paths(self, paths: list[Path]) -> None:
         heps = [p for p in paths if Path(p).suffix.lower() == ".hep"]
         if heps:
-            self.open_project(heps[0])
+            if not self.open_project(heps[0]):
+                return
             paths = [p for p in paths if Path(p).suffix.lower() != ".hep"]
             if not paths:
                 return
@@ -1229,8 +1230,36 @@ class MainWindow(QMainWindow):
             return
         self.hint.setText(f"Kaydedildi ve doğrulandı: {path}")
 
-    def open_project(self, path: str | Path, recovered: bool = False) -> None:
+    def _ask_unsaved(self) -> str:
+        """Kaydedilmemiş iş sorusu → "save" | "discard" | "cancel" (düğmeler Türkçe)."""
+        box = QMessageBox(QMessageBox.Question, "Kaydedilmemiş değişiklikler",
+                          f"“{self.project_name}” projesindeki değişiklikler kaydedilsin mi?", parent=self)
+        save = box.addButton("Kaydet", QMessageBox.AcceptRole)
+        drop = box.addButton("Kaydetme", QMessageBox.DestructiveRole)
+        cancel = box.addButton("Vazgeç", QMessageBox.RejectRole)
+        box.setDefaultButton(save)
+        box.setEscapeButton(cancel)
+        box.exec()
+        return {save: "save", drop: "discard"}.get(box.clickedButton(), "cancel")
+
+    def _confirm_discard(self) -> bool:
+        """Sahne bırakılmadan önce: devam edilebilir mi? Görünmeyen pencerede (selftest, betik) sorulmaz."""
+        if not (self.dirty and self.scene.objects and self.isVisible()):
+            return True
+        answer = self._ask_unsaved()
+        if answer == "save":
+            self.save_project_dialog()
+            return not self.dirty                    # kayıt penceresi kapatıldıysa ya da kayıt başarısızsa kal
+        if answer == "discard":
+            self.dirty = False
+            P.clear_recovery()
+        return answer == "discard"
+
+    def open_project(self, path: str | Path, recovered: bool = False) -> bool:
+        """Projeyi açar; kullanıcı vazgeçerse sahneye dokunmadan False döner."""
         scene, doc = P.load(path)
+        if not recovered and not self._confirm_discard():
+            return False
         self.scene = scene
         self.printer = scene.printer
         rd = (doc.get("extra") or {}).get("resin_data")
@@ -1254,6 +1283,7 @@ class MainWindow(QMainWindow):
             self.viewport.clear_objects()
         self._history_changed()
         self.dirty = recovered  # yeni açılan proje temiz; kurtarılan proje kaydedilmemiş sayılır
+        return True
 
     def autosave(self) -> None:
         if self.dirty and self.scene.objects:
@@ -1264,6 +1294,9 @@ class MainWindow(QMainWindow):
                 pass
 
     def closeEvent(self, e) -> None:
+        if not self._confirm_discard():
+            e.ignore()
+            return
         if not self.dirty:
             P.clear_recovery()
         super().closeEvent(e)

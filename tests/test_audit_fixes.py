@@ -177,3 +177,26 @@ def test_conversion_leaves_existing_goo_alone(win, tmp_path, monkeypatch):
         write()
         assert out.read_bytes() == b"ctb" and mine.read_bytes() == b"benim"
         out.unlink()
+
+
+def test_unsaved_work_is_asked_before_close_and_open(win, tmp_path, monkeypatch):
+    from hephaistos.core import project as P
+    other = tmp_path / "diger.hep"
+    s = Scene()
+    s.add("diger", trimesh.creation.box((5, 5, 5)))
+    P.save(s, other)
+    answer = ["cancel"]
+    monkeypatch.setattr(MW.MainWindow, "_ask_unsaved", lambda self: answer[0])
+    win.show()
+    add(win, trimesh.creation.box((5, 5, 5)), "benim")
+    win.autosave()
+    assert not win.close() and win.isVisible()                                 # vazgeç: pencere açık kalır
+    assert not win.open_project(other) and win.scene.objects[0].name == "benim"
+    win.project_path = tmp_path / "kayit.hep"
+    answer[0] = "save"
+    assert win.open_project(other) and win.scene.objects[0].name == "diger"
+    assert P.load(tmp_path / "kayit.hep")[0].objects[0].name == "benim"
+    add(win, trimesh.creation.box((5, 5, 5)))
+    win.autosave()
+    answer[0] = "discard"
+    assert win.close() and not P.has_recovery()                                # bilerek atılan iş geri önerilmez
