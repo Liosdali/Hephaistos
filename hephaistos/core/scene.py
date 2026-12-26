@@ -84,7 +84,10 @@ class Scene:
         return [o for o in self.objects if o.plate == plate]
 
     def fits(self, obj: SceneObject, tol: float = 1e-6) -> bool:
+        """Nesne destekleriyle birlikte baskı hacminde mi?"""
         lo, hi = obj.world_bounds()
+        if obj.supports is not None and len(obj.supports.vertices):
+            lo, hi = np.minimum(lo, obj.supports.bounds[0]), np.maximum(hi, obj.supports.bounds[1])
         return bool(np.all(lo >= -tol) and np.all(hi <= self.volume + tol))
 
     def plate_parts(self, plate: int = 0) -> tuple:

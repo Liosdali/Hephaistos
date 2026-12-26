@@ -200,3 +200,12 @@ def test_unsaved_work_is_asked_before_close_and_open(win, tmp_path, monkeypatch)
     win.autosave()
     answer[0] = "discard"
     assert win.close() and not P.has_recovery()                                # bilerek atılan iş geri önerilmez
+
+
+def test_supports_outside_plate_do_not_fit():
+    s = Scene()
+    o = s.add("k", trimesh.creation.box((10, 10, 10)))
+    o.matrix = T.translate(o, (0.2 - o.world_bounds()[0][0], 0, 0))
+    assert s.fits(o)
+    o.supports = box_at((5, 5, 5), (0, 60, 2.5))
+    assert not s.fits(o)
