@@ -1,10 +1,11 @@
-"""Model düzenleme: Boolean (Tango "Boolean") ve etiket (Tango "Label")."""
+"""Model düzenleme: Boolean (Tango "Boolean"), dış yüzeyi sarma (shrink wrap) ve etiket (Tango "Label")."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import numpy as np
 import trimesh
+from scipy import ndimage
 
 from .holes import _from_manifold, _to_manifold
 
@@ -29,6 +30,29 @@ def boolean(a: trimesh.Trimesh, b: trimesh.Trimesh, op: str = "union") -> trimes
     ma, mb = _manifold_or_repair(a), _manifold_or_repair(b)
     r = {"union": ma + mb, "intersect": ma ^ mb, "difference": ma - mb}[op]
     return _from_manifold(r)
+
+
+def shrink_wrap(mesh: trimesh.Trimesh, voxel: float = 0.25, close_mm: float = 0.5,
+                smooth_iterations: int = 5) -> trimesh.Trimesh:
+    """Dış yüzeyi sarar: iç geometri/boşluklar ve `close_mm`'den dar aralıklar kapanır, tek dış kabuk kalır."""
+    from skimage import measure
+
+    from .hollow import occupancy
+
+    pad = int(np.ceil(close_mm / voxel)) + 3
+    grid, origin = occupancy(mesh, voxel, pad=pad)
+    if close_mm > 0:
+        grid = ndimage.binary_closing(grid, iterations=max(1, int(round(close_mm / voxel))))
+    grid = ndimage.binary_fill_holes(grid)
+    field = ndimage.gaussian_filter(np.pad(grid.astype(np.float32), 1), 0.6)
+    verts, faces, _, _ = measure.marching_cubes(field, level=0.5, spacing=(voxel, voxel, voxel))
+    verts = verts[:, ::-1] - voxel + origin + voxel / 2
+    out = trimesh.Trimesh(verts, faces, process=True)
+    if smooth_iterations:
+        trimesh.smoothing.filter_taubin(out, iterations=smooth_iterations)
+    if out.volume < 0:
+        out.invert()
+    return out
 
 
 def _font_path() -> str | None:

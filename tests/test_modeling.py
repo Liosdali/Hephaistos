@@ -1,7 +1,7 @@
 import pytest
 import trimesh
 
-from hephaistos.core.modeling import boolean, label, text_polygons
+from hephaistos.core.modeling import boolean, label, shrink_wrap, text_polygons
 
 
 def boxes():
@@ -28,6 +28,15 @@ def test_boolean_bad_op():
     a, b = boxes()
     with pytest.raises(ValueError):
         boolean(a, b, "xor")
+
+
+def test_shrink_wrap_removes_inner_shell():
+    outer = trimesh.creation.icosphere(subdivisions=3, radius=10)
+    inner = trimesh.creation.icosphere(subdivisions=3, radius=6)
+    inner.invert()
+    w = shrink_wrap(trimesh.util.concatenate([outer, inner]), voxel=0.3)
+    assert w.body_count == 1
+    assert w.volume == pytest.approx(outer.volume, rel=0.05)
 
 
 def test_text_polygons_size():
